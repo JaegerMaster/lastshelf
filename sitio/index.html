@@ -181,6 +181,7 @@ footer .fila{display:flex;flex-wrap:wrap;gap:12px 26px;align-items:center}
     <a href="#goals" data-t="nav.objetivos">Goals</a>
     <a href="#support" data-t="nav.donar">Donate</a>
     <a href="#faq" data-t="nav.faq">FAQ</a>
+    <a href="https://git.thelastshelf.org/thelastshelf/lastshelf" data-t="nav.codigo">Code</a>
     <a href="#download" data-t="nav.descargar">Download</a>
   </nav>
   <select class="idioma" id="idioma" aria-label="Language"><option value="en">English</option><option value="es">Español</option><option value="pt">Português</option></select>
@@ -381,12 +382,12 @@ footer .fila{display:flex;flex-wrap:wrap;gap:12px 26px;align-items:center}
 
 <script>
 // Enlaces: rellenar cuando exista el repositorio. Si están vacíos, el botón sale como "Pronto".
-const ENLACES = { exe: "", codigo: "", docker: "" };
+const ENLACES = { exe: "https://git.thelastshelf.org/thelastshelf/lastshelf/releases/latest", codigo: "https://git.thelastshelf.org/thelastshelf/lastshelf", docker: "https://git.thelastshelf.org/thelastshelf/lastshelf#docker" };
 let LANG_ACTUAL = "en", COLS = null, TODAS = false;
 
 const T = {
 es: {
- "nav.historia":"Historia","nav.mision":"Misión","nav.como":"Cómo funciona","nav.objetivos":"Objetivos","nav.faq":"Preguntas","nav.descargar":"Descargar",
+ "nav.codigo":"Código","nav.historia":"Historia","nav.mision":"Misión","nav.como":"Cómo funciona","nav.objetivos":"Objetivos","nav.faq":"Preguntas","nav.descargar":"Descargar",
  "hero.ante":"Gratis · Código abierto · Independiente","hero.titulo":"El último estante <em>en pie</em>.",
  "hero.bajada":"Elige exactamente los libros que quieres de los torrents públicos de libros, léelos y mantenlos vivos compartiéndolos. Sin cuentas, sin pagos, sin un solo punto de falla.",
  "hero.descargar":"Descargar","hero.como":"Cómo funciona",
@@ -457,7 +458,7 @@ es: {
  "pie.codigo":"Código fuente","pie.apoyo":"Apoyar","pie.contacto":"Contacto"
 },
 pt: {
- "nav.historia":"História","nav.mision":"Missão","nav.como":"Como funciona","nav.objetivos":"Objetivos","nav.faq":"Perguntas","nav.descargar":"Baixar",
+ "nav.codigo":"Código","nav.historia":"História","nav.mision":"Missão","nav.como":"Como funciona","nav.objetivos":"Objetivos","nav.faq":"Perguntas","nav.descargar":"Baixar",
  "hero.ante":"Grátis · Código aberto · Independente","hero.titulo":"A última estante <em>de pé</em>.",
  "hero.bajada":"Escolha exatamente os livros que você quer dos torrents públicos de livros, leia e mantenha-os vivos compartilhando. Sem contas, sem pagamentos, sem um único ponto de falha.",
  "hero.descargar":"Baixar","hero.como":"Como funciona",

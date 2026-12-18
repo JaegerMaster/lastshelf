@@ -885,8 +885,23 @@ const MSG = [
   ["^qBittorrent pide usuario y contraseña: (.*)$", "qBittorrent asks for a username and password: set them in Settings, or turn on “Bypass authentication for clients on localhost” in qBittorrent.", "O qBittorrent pede usuário e senha: coloque-os em Ajustes, ou ative «Ignorar autenticação para clientes no localhost» no qBittorrent."],
   ["^  (.+) · (.+) · (\\d+) seeders$", "  $1 · $2 · $3 seeders", "  $1 · $2 · $3 seeders"],
 ].map(([p, en, pt]) => [new RegExp(p), {en, pt}]);
+// Mensajes que ya llegan en inglés (servidor del catálogo): se traducen a es/pt. [regex, es, pt]
+const MSG_EN = [
+  [/^too many requests in a row: wait a moment$/, "demasiadas peticiones seguidas: espera un momento", "muitas requisições seguidas: espere um pouco"],
+  [/^this server needs a key: set it in Settings → Server key$/, "este servidor pide clave: ponla en Ajustes → Clave del servidor", "este servidor pede chave: coloque em Ajustes → Chave do servidor"],
+  [/^no cover$/, "sin portada", "sem capa"],
+  [/^not found$/, "no encontrado", "não encontrado"],
+  [/^unknown or expired job$/, "trabajo desconocido o caducado", "trabalho desconhecido ou expirado"],
+  [/^unknown route$/, "ruta desconocida", "rota desconhecida"],
+  [/^request too large$/, "petición demasiado grande", "requisição grande demais"],
+  [/^the server is calculating many plans right now: try again in a few minutes$/, "el servidor está calculando muchos planes ahora mismo: inténtalo en unos minutos", "o servidor está calculando muitos planos agora: tente em alguns minutos"],
+];
 function trMsg(linea) {
   linea = String(linea ?? "");
+  if (LANG !== "en") for (const [re, es, pt] of MSG_EN) {
+    const m = linea.match(re);
+    if (m) return (LANG === "pt" ? pt : es).replace(/\$(\d)/g, (_, i) => trMsg(m[i] || ""));
+  }
   if (LANG === "es") return linea;
   const hora = linea.match(/^(\d\d:\d\d )(.*)$/s);  // el registro del motor lleva la hora delante
   if (hora) return hora[1] + trMsg(hora[2]);
