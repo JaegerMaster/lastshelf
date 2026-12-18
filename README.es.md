@@ -74,7 +74,7 @@ Eliges un apodo y te llevas un token: **sin correo ni contraseña.** Foro en
 ### 🔒 Tuyo y privado
 Tus listas y ajustes se quedan en tu computadora. Sin cuentas, sin rastreo, sin anuncios. Lo único que
 el programa comparte es un conteo anónimo de lo que siembra (libros, bytes, torrents) para ver la salud
-del proyecto; se apaga con `"estadisticas_anonimas": false` en `mis_datos/config.json`.
+del proyecto; se apaga con `"anonymous_stats": false` en `data/config.json`.
 Español, English y Português; modo claro y oscuro.
 
 </td>
@@ -132,7 +132,7 @@ Se abre en tu navegador en http://127.0.0.1:8765. Después:
 ### 🐳 Docker
 
 ```sh
-cp .env.ejemplo .env      # pon tus contraseñas
+cp .env.example .env      # pon tus contraseñas
 docker compose up -d      # The Last Shelf + qBittorrent, ya conectados
 ```
 

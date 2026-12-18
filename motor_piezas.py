@@ -6,7 +6,7 @@ En vez de bajar el paquete entero (cientos de GB), pide solo las piezas del torr
 cubren el libro, lo extrae, comprueba su md5 y lo deja en tu carpeta. Esas piezas se
 quedan y se siguen compartiendo (sembrando) mientras el programa esté abierto.
 
-Usa libtorrent (pip install libtorrent). Guarda su estado en mis_datos/piezas/.
+Usa libtorrent (pip install libtorrent). Guarda su estado en data/pieces/.
 """
 import hashlib
 import json

@@ -1,6 +1,8 @@
+data/
 mis_datos/
 __pycache__/
 .env
+downloads/
 datos/
 descargas/
 qbittorrent/

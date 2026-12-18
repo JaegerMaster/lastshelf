@@ -6,7 +6,7 @@ lastshelf.py - El programa de cada usuario. Abre la interfaz en el navegador.
   python lastshelf.py            (abre http://127.0.0.1:8765)
 
 - Busca y ve fichas en el servidor del catálogo (no baja el índice).
-- Guarda tus listas ("quiero" / "no quiero") y reglas en la carpeta mis_datos/.
+- Guarda tus listas ("quiero" / "no quiero") y reglas en la carpeta data/.
 - Calcula el plan en el servidor y se lo pasa a TU qBittorrent, que baja solo
   los archivos elegidos y luego los sigue compartiendo (sembrando).
 """
@@ -37,10 +37,12 @@ import lastshelf_nucleo as fa  # noqa: E402
 
 # Empaquetado como .exe (PyInstaller): los datos van junto al ejecutable, no en la carpeta temporal.
 CASA = os.path.dirname(sys.executable) if getattr(sys, "frozen", False) else AQUI
-DATOS = os.environ.get("LASTSHELF_DATOS") or os.path.join(CASA, "mis_datos")
-# Login opcional (obligatorio si se abre a otras máquinas). Se fija con --usuario/--clave o
-# las variables LASTSHELF_USUARIO / LASTSHELF_CLAVE.
-ACCESO = {"usuario": os.environ.get("LASTSHELF_USUARIO", ""), "clave": os.environ.get("LASTSHELF_CLAVE", "")}
+DATOS = os.environ.get("LASTSHELF_DATA") or os.environ.get("LASTSHELF_DATOS") or os.path.join(CASA, "data")
+_DATOS_VIEJA = os.path.join(CASA, "mis_datos")  # versiones hasta la 1.1: se renombra sola a data/
+# Login opcional (obligatorio si se abre a otras máquinas). Se fija con --user/--password o
+# las variables LASTSHELF_USER / LASTSHELF_PASSWORD.
+ACCESO = {"usuario": os.environ.get("LASTSHELF_USER") or os.environ.get("LASTSHELF_USUARIO", ""),
+          "clave": os.environ.get("LASTSHELF_PASSWORD") or os.environ.get("LASTSHELF_CLAVE", "")}
 CONFIG_DEF = {
     "servidor": "https://catalog.thelastshelf.org",
     "qbit_url": "http://localhost:8080", "qbit_usuario": "", "qbit_clave": "",
@@ -52,23 +54,55 @@ CONFIG_DEF = {
     # versión, con un id al azar de esta instalación: sin IP guardada, sin nombres de libros. false = no mandar.
     "estadisticas_anonimas": True,
 }
-VERSION = "1.1.0"
+VERSION = "1.2.0"
+
+
+# En disco todo va en inglés (nombres de archivo y claves); por dentro el código usa sus nombres de siempre.
+ARCHIVOS = {"listas.json": "lists.json", "reglas.json": "rules.json", "fichas.json": "catalog_cache.json",
+            "nombres.json": "readable_names.json", "carpetas.json": "folders.json", "comunidad.json": "community.json",
+            "instalacion.json": "install.json", "verificados_enviados.json": "verified_sent.json",
+            "inventario.csv": "inventory.csv", "piezas": "pieces", "portadas": "covers"}
+CLAVES = {
+    "config.json": {"servidor": "server", "servidor_clave": "server_key", "qbit_usuario": "qbit_user", "qbit_clave": "qbit_password",
+                    "carpeta": "folder", "categoria": "category", "nombres_legibles": "readable_names", "piezas": "pieces",
+                    "puerto_piezas": "pieces_port", "carpeta_piezas": "pieces_folder", "estadisticas_anonimas": "anonymous_stats"},
+    "listas.json": {"quiero": "want", "no_quiero": "dont_want"},
+    "reglas.json": {"incluir": "include", "excluir": "exclude", "siempre": "always"},
+}
 
 
 def ruta(n):
-    return os.path.join(DATOS, n)
+    return os.path.join(DATOS, ARCHIVOS.get(n, n))
+
+
+def migrar_datos():
+    """De la 1.1 a la 1.2: mis_datos/ -> data/ y archivos con nombre en inglés. Solo renombra (no copia)."""
+    if not os.environ.get("LASTSHELF_DATA") and not os.environ.get("LASTSHELF_DATOS") \
+            and os.path.isdir(_DATOS_VIEJA) and not os.path.exists(DATOS):
+        os.rename(_DATOS_VIEJA, DATOS)
+    if os.path.isdir(DATOS):
+        for viejo, nuevo in ARCHIVOS.items():
+            a, b = os.path.join(DATOS, viejo), os.path.join(DATOS, nuevo)
+            if os.path.exists(a) and not os.path.exists(b):
+                os.rename(a, b)
 
 
 def leer_json(n, defecto):
     try:
         with open(ruta(n), encoding="utf-8") as fh:
-            return json.load(fh)
+            obj = json.load(fh)
     except (OSError, ValueError):
         return defecto
+    if n in CLAVES and isinstance(obj, dict):
+        inv = {v: k for k, v in CLAVES[n].items()}
+        obj = {inv.get(k, k): v for k, v in obj.items()}
+    return obj
 
 
 def guardar_json(n, obj):
     os.makedirs(DATOS, exist_ok=True)
+    if n in CLAVES and isinstance(obj, dict):
+        obj = {CLAVES[n].get(k, k): v for k, v in obj.items()}
     tmp = ruta(n) + ".tmp"
     with open(tmp, "w", encoding="utf-8") as fh:
         json.dump(obj, fh, ensure_ascii=False, indent=1)
@@ -76,16 +110,20 @@ def guardar_json(n, obj):
 
 
 # En Docker/servidores los ajustes pueden venir de variables de entorno (LASTSHELF_SERVIDOR, QBIT_URL, ...).
-ENTORNO = {"servidor": "LASTSHELF_SERVIDOR", "servidor_clave": "LASTSHELF_SERVIDOR_CLAVE", "qbit_url": "QBIT_URL",
-           "qbit_usuario": "QBIT_USUARIO", "qbit_clave": "QBIT_CLAVE", "carpeta": "LASTSHELF_CARPETA",
-           "carpeta_piezas": "LASTSHELF_CARPETA_PIEZAS", "puerto_piezas": "LASTSHELF_PUERTO_PIEZAS"}
+# (los nombres en español siguen funcionando por compatibilidad)
+ENTORNO = {"servidor": ("LASTSHELF_SERVER", "LASTSHELF_SERVIDOR"), "servidor_clave": ("LASTSHELF_SERVER_KEY", "LASTSHELF_SERVIDOR_CLAVE"),
+           "qbit_url": ("QBIT_URL",), "qbit_usuario": ("QBIT_USER", "QBIT_USUARIO"), "qbit_clave": ("QBIT_PASSWORD", "QBIT_CLAVE"),
+           "carpeta": ("LASTSHELF_FOLDER", "LASTSHELF_CARPETA"), "carpeta_piezas": ("LASTSHELF_PIECES_FOLDER", "LASTSHELF_CARPETA_PIEZAS"),
+           "puerto_piezas": ("LASTSHELF_PIECES_PORT", "LASTSHELF_PUERTO_PIEZAS")}
 
 
 def config():
     c = dict(CONFIG_DEF)
-    for k, v in ENTORNO.items():
-        if os.environ.get(v):
-            c[k] = os.environ[v]
+    for k, vs in ENTORNO.items():
+        for v in vs:
+            if os.environ.get(v):
+                c[k] = os.environ[v]
+                break
     c.update(leer_json("config.json", {}))
     return c
 
@@ -416,12 +454,12 @@ PORTADA_HOSTS = ("libgen.li", "libgen.rs", "libgen.is", "archive.org", "covers.o
 
 def obtener_portada(url):
     """Baja la portada desde aquí (sin las cabeceras del navegador, que algunos sitios bloquean)
-    y la guarda en mis_datos/portadas. Devuelve (bytes, tipo) o None."""
+    y la guarda en data/covers. Devuelve (bytes, tipo) o None."""
     import hashlib
     p = urllib.parse.urlparse(url)
     if p.scheme not in ("http", "https") or not any(h in (p.hostname or "") for h in PORTADA_HOSTS):
         return None
-    carpeta = os.path.join(DATOS, "portadas")
+    carpeta = os.path.join(DATOS, ARCHIVOS["portadas"])
     os.makedirs(carpeta, exist_ok=True)
     ruta = os.path.join(carpeta, hashlib.sha1(url.encode()).hexdigest())
     if os.path.exists(ruta):
@@ -535,12 +573,12 @@ def tapa_de_archivo(ruta):
 
 
 def portada_servidor(md5):
-    """La portada que guarda el servidor del catálogo (caché central). Se copia en mis_datos/portadas
+    """La portada que guarda el servidor del catálogo (caché central). Se copia en data/covers
     para no volver a pedirla. Devuelve (bytes, tipo) o None."""
     md5 = md5.lower()
     if not re.fullmatch(r"[0-9a-f]{32}", md5):
         return None
-    carpeta = os.path.join(DATOS, "portadas")
+    carpeta = ruta("portadas")
     ruta_l = os.path.join(carpeta, "md5_" + md5)
     if os.path.exists(ruta_l):
         if os.path.getsize(ruta_l):
@@ -849,7 +887,7 @@ _MD5S = {"datos": None, "cambios": 0}
 
 
 def md5_de_archivo(ruta):
-    """md5 del contenido (con caché en mis_datos/md5s.json por ruta+tamaño+fecha)."""
+    """md5 del contenido (con caché en data/md5s.json por ruta+tamaño+fecha)."""
     import hashlib
     if _MD5S["datos"] is None:
         _MD5S["datos"] = leer_json("md5s.json", {})
@@ -923,6 +961,11 @@ def mis_libros():
                         ((x["libro"] or {}).get("extension") or "").lower())
         if not x["formato"] and x.get("existe", True) and x.get("progreso", 1) >= 1:
             x["formato"] = _formato_por_contenido(x["ruta"])  # archivos sin extensión (aacid, md5...)
+    # Verificados: archivos completos cuyo contenido coincide con un registro del catálogo
+    # (su md5 calculado está en el catálogo, o qBittorrent / el motor ya comprobaron sus piezas).
+    _MIS["verificados"] = {m for x in libros if x.get("existe", True) and x.get("progreso", 1) >= 1 and x["origen"] != "carpeta"
+                           for m in [(x.get("md5_calc") or x["clave"] or "").lower()] if m in _MIS["meta"]} | \
+                          {x["md5_calc"].lower() for x in libros if x.get("md5_calc") and x["md5_calc"] in _MIS["meta"]}
     if _MD5S["cambios"]:
         guardar_json("md5s.json", _MD5S["datos"]); _MD5S["cambios"] = 0
     _MIS["rutas"] = {x["ruta"] for x in libros}
@@ -1402,15 +1445,16 @@ def iniciar(puerto=8765, abrir=True, host="127.0.0.1"):
 
 def main():
     ap = argparse.ArgumentParser(description="The Last Shelf (proyecto independiente): elige y baja solo lo que quieres de los torrents públicos de libros")
-    ap.add_argument("--puerto", type=int, default=8765)
-    ap.add_argument("--no-abrir", action="store_true")
+    ap.add_argument("--port", "--puerto", dest="puerto", type=int, default=8765)
+    ap.add_argument("--no-browser", "--no-abrir", dest="no_abrir", action="store_true")
     ap.add_argument("--host", default=os.environ.get("LASTSHELF_HOST", "127.0.0.1"),
                     help="0.0.0.0 para usarlo desde otras máquinas (pide usuario y clave)")
-    ap.add_argument("--usuario", default=None)
-    ap.add_argument("--clave", default=None)
+    ap.add_argument("--user", "--usuario", dest="usuario", default=None)
+    ap.add_argument("--password", "--clave", dest="clave", default=None)
     a = ap.parse_args()
     if a.clave is not None:
         ACCESO["usuario"], ACCESO["clave"] = a.usuario or "lastshelf", a.clave
+    migrar_datos()
     threading.Thread(target=_latidos, daemon=True).start()
     iniciar(a.puerto, not a.no_abrir, a.host)
 
@@ -1428,6 +1472,26 @@ def _cuanto_comparto():
     return {"books": libros, "bytes": sum(int(t.get("completed") or 0) for t in ts), "torrents": len(ts)}
 
 
+def _mandar_verificados(inst):
+    """Anónimo (id de instalación, no tu apodo): «estos archivos están íntegros». Solo los nuevos."""
+    nuevos = sorted(set(_MIS.get("verificados") or ()) - set(leer_json("verificados_enviados.json", [])))
+    for i in range(0, len(nuevos), 2000):
+        remoto("/api/c/verificar", {"instalacion": inst, "md5s": nuevos[i:i + 2000]}, timeout=30)
+        guardar_json("verificados_enviados.json", sorted(set(leer_json("verificados_enviados.json", [])) | set(nuevos[i:i + 2000])))
+
+
+def _latido_guardian():
+    """Solo si tienes apodo y activaste «mostrarme en el ranking»: qué torrents compartes (infohash y bytes)."""
+    if not _token_comunidad() or not comunidad("/api/c/yo").get("ranking"):
+        return
+    c, qb = config(), qbit()
+    cat = c["categoria"] or "lastshelf"
+    ts = json.loads(qb.get(f"/api/v2/torrents/info?category={urllib.parse.quote(cat)}"))
+    ts += json.loads(qb.get(f"/api/v2/torrents/info?category={urllib.parse.quote(cat + '-donado')}"))
+    libros = len(_MIS.get("verificados") or ())
+    comunidad("/api/c/guardian", {"torrents": [[t["hash"], int(t.get("completed") or 0)] for t in ts], "books": libros})
+
+
 def _latidos():
     """Latido anónimo para que el proyecto sepa cuánta gente comparte y cuánto (ver estadisticas_anonimas)."""
     import secrets
@@ -1440,8 +1504,11 @@ def _latidos():
                     inst = {"id": secrets.token_hex(16)}
                     guardar_json("instalacion.json", inst)
                 remoto("/api/latido", dict(_cuanto_comparto(), id=inst["id"], version=VERSION), timeout=30)
+                _mandar_verificados(inst["id"])
         except Exception:  # noqa: BLE001  sin qBittorrent o sin red: se intenta en el próximo
             pass
+        with contextlib.suppress(Exception):
+            _latido_guardian()
         time.sleep(1800)
 
 

@@ -71,7 +71,7 @@ h2{font:700 22px/1.25 var(--serif);margin:0 0 4px}
 <body>
 <header class="barra"><div class="ancho">
   <a class="marca" href="../"><img src="../logo.svg" alt="">The Last Shelf <span data-t="comunidad">Community</span></a>
-  <nav><a href="../" data-t="inicio">Home</a><a href="../#download" data-t="descargar">Download</a><a href="https://git.thelastshelf.org/thelastshelf/lastshelf" data-t="codigo">Code</a></nav>
+  <nav><a href="../" data-t="inicio">Home</a><a href="../guardians/" data-t="guardianes">Guardians</a><a href="../#download" data-t="descargar">Download</a><a href="https://git.thelastshelf.org/thelastshelf/lastshelf" data-t="codigo">Code</a></nav>
   <select id="idioma" aria-label="Language"><option value="en">English</option><option value="es">Español</option><option value="pt">Português</option></select>
 </div></header>
 
@@ -114,6 +114,7 @@ const EN = {
   necesitas:"Join the community (left) to post.", libro_t:"Book", libro_p:"Comments and reports from people who downloaded this file.", abrir_app:"Open in the app",
   "rep.broken":"Won't open / broken","rep.wrong_book":"Not this book","rep.bad_metadata":"Wrong details","rep.duplicate":"Duplicate","rep.bad_quality":"Poor quality","rep.malware":"Dangerous",
   verificado:"verified by {n}", algo_mal:"Something wrong with this file?", sin_com:"No comments yet.", nota:"Tell us what's wrong (optional):", mi_perfil:"My profile",
+  guardianes:"Guardians", avisos:"Replies for you", avisos_n:"{n} new replies", sin_avisos:"Nothing new. Replies to your threads and comments show up here.", en_libro:"on a book", en:"in",
 };
 const T = {
 es: {comunidad:"Comunidad", inicio:"Inicio", descargar:"Descargar", codigo:"Código", categorias:"Categorías", tu_cuenta:"Tú", reglas_t:"Reglas de la casa",
@@ -132,7 +133,8 @@ es: {comunidad:"Comunidad", inicio:"Inicio", descargar:"Descargar", codigo:"Cód
   ranking:"Mostrarme en el tablero de guardianes", borrar_cuenta:"Borrar mi apodo", borrar_cuenta_p:"¿Borrar tu apodo? Tus comentarios se borrarán. No se puede deshacer.",
   necesitas:"Únete a la comunidad (a la izquierda) para publicar.", libro_t:"Libro", libro_p:"Comentarios y reportes de quienes bajaron este archivo.", abrir_app:"Abrir en el programa",
   "rep.broken":"No abre / dañado","rep.wrong_book":"No es este libro","rep.bad_metadata":"Datos mal","rep.duplicate":"Duplicado","rep.bad_quality":"Mala calidad","rep.malware":"Peligroso",
-  verificado:"verificado por {n}", algo_mal:"¿Algo mal con este archivo?", sin_com:"Nadie ha comentado todavía.", nota:"Cuéntanos qué está mal (opcional):", mi_perfil:"Mi perfil"},
+  verificado:"verificado por {n}", algo_mal:"¿Algo mal con este archivo?", sin_com:"Nadie ha comentado todavía.", nota:"Cuéntanos qué está mal (opcional):", mi_perfil:"Mi perfil",
+  guardianes:"Guardianes", avisos:"Respuestas para ti", avisos_n:"{n} respuestas nuevas", sin_avisos:"Nada nuevo. Aquí salen las respuestas a tus temas y comentarios.", en_libro:"en un libro", en:"en"},
 pt: {comunidad:"Comunidade", inicio:"Início", descargar:"Baixar", codigo:"Código", categorias:"Categorias", tu_cuenta:"Você", reglas_t:"Regras da casa",
   regla1:"Seja gentil. Discorde de ideias, não de pessoas.", regla2:"Nada de dados pessoais, seus ou de ninguém.", regla3:"Nada de spam, anúncios ou links para malware.", regla4:"Livros, leitura e mantê-los vivos.",
   todo:"Tudo", "cat.general":"Geral", "cat.help":"Ajuda", "cat.requests":"Pedidos de livros", "cat.rescue":"Resgate de torrents", "cat.translations":"Traduções", "cat.meta":"Anúncios",
@@ -149,7 +151,8 @@ pt: {comunidad:"Comunidade", inicio:"Início", descargar:"Baixar", codigo:"Códi
   ranking:"Mostrar-me no quadro de guardiões", borrar_cuenta:"Apagar meu apelido", borrar_cuenta_p:"Apagar seu apelido? Seus comentários serão apagados. Não dá para desfazer.",
   necesitas:"Entre na comunidade (à esquerda) para publicar.", libro_t:"Livro", libro_p:"Comentários e avisos de quem baixou este arquivo.", abrir_app:"Abrir no app",
   "rep.broken":"Não abre / danificado","rep.wrong_book":"Não é este livro","rep.bad_metadata":"Dados errados","rep.duplicate":"Duplicado","rep.bad_quality":"Baixa qualidade","rep.malware":"Perigoso",
-  verificado:"verificado por {n}", algo_mal:"Algo errado com este arquivo?", sin_com:"Ninguém comentou ainda.", nota:"Conte o que está errado (opcional):", mi_perfil:"Meu perfil"},
+  verificado:"verificado por {n}", algo_mal:"Algo errado com este arquivo?", sin_com:"Ninguém comentou ainda.", nota:"Conte o que está errado (opcional):", mi_perfil:"Meu perfil",
+  guardianes:"Guardiões", avisos:"Respostas para você", avisos_n:"{n} respostas novas", sin_avisos:"Nada novo. Aqui aparecem as respostas aos seus tópicos e comentários.", en_libro:"em um livro", en:"em"},
 };
 let LANG = "en";
 const $ = s => document.querySelector(s);
@@ -192,8 +195,11 @@ async function pintarCuenta() {
       <div id="c-tengo" class="oculto"><div class="fila"><input id="c-token" placeholder="tls_…"></div><div class="fila"><button class="btn" id="c-usar">${esc(t("usar"))}</button></div></div>`;
     return;
   }
+  let nuevos = 0;
+  try { nuevos = (await api("/api/c/avisos?desde=" + (+localStorage.getItem("tls_avisos") || 0))).avisos.length; } catch (_) {}
   c.innerHTML = `<b>${esc(t("hola", {a: YO.apodo}))}</b>
     <p>${n(YO.comentarios)} ${esc(t("comentarios"))} · ${n(YO.reportes)} ${esc(t("reportes"))}</p>
+    <p><a href="#/avisos">🔔 ${esc(nuevos ? t("avisos_n", {n: nuevos}) : t("avisos"))}</a></p>
     <label style="display:flex;gap:8px;font-size:14px;color:var(--suave);align-items:center"><input type="checkbox" id="c-ranking" ${YO.ranking ? "checked" : ""}>${esc(t("ranking"))}</label>
     <div class="fila" style="flex-wrap:wrap"><button class="btn" id="c-mostrar">${esc(t("mostrar"))}</button><button class="btn" id="c-salir">${esc(t("salir"))}</button></div>
     <div id="c-tok" class="oculto"><p>${esc(t("tu_token"))}</p><div class="mono">${esc(TOKEN)}</div><div class="fila"><button class="btn" id="c-copiar">${esc(t("copiar"))}</button></div>
@@ -270,9 +276,20 @@ async function verLibro(md5) {
     <div id="posts" style="margin-top:18px">${d.comentarios_lista.map(postHtml).join("") || `<div class="vacio">${esc(t("sin_com"))}</div>`}</div>
     ${YO ? `<div style="margin-top:18px"><textarea id="r-txt" maxlength="4000" placeholder="${esc(t("texto"))}"></textarea><div style="margin-top:8px"><button class="btn pri" id="r-pub" data-md5="${md5}">${esc(t("publicar"))}</button></div></div>` : `<p class="sub" style="margin-top:18px">${esc(t("necesitas"))}</p>`}`;
 }
+async function verAvisos() {
+  pintarCats(null, "");
+  if (!YO) { $("#vista").innerHTML = `<p class="sub">${esc(t("necesitas"))}</p>`; return; }
+  const d = await api("/api/c/avisos?desde=0");
+  try { localStorage.setItem("tls_avisos", Math.floor(Date.now() / 1000)); } catch (_) {}
+  $("#vista").innerHTML = `<h1>${esc(t("avisos"))}</h1>` + (d.avisos.length ? d.avisos.map(a => `<div class="post"><div class="quien"><b>${esc(a.apodo)}</b> · ${hace(a.creado)} · ${a.hilo
+      ? `${esc(t("en"))} <a href="#/t/${a.hilo}">${esc(a.titulo)}</a>` : `<a href="#/book/${a.md5}">${esc(t("en_libro"))}</a>`}</div><div class="texto">${esc(a.texto)}</div></div>`).join("")
+    : `<div class="vacio">${esc(t("sin_avisos"))}</div>`);
+  pintarCuenta();
+}
 async function ruta() {
   const h = location.hash.replace(/^#\/?/, "").split("/");
   try {
+    if (h[0] === "avisos") return await verAvisos();
     if (h[0] === "t" && h[1]) return await verHilo(+h[1]);
     if (h[0] === "book" && /^[0-9a-f]{32}$/i.test(h[1] || "")) return await verLibro(h[1].toLowerCase());
     return await verLista(CATS.includes(h[1]) && h[0] === "c" ? h[1] : "");

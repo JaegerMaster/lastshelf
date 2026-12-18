@@ -790,9 +790,15 @@ Object.assign(TXT.pt, {"plan.calculando":"Calculando…","plan.espera":"O servid
 Object.assign(TXT.es, {"motor.pares":"{s} seeders · {p} conectados","motor.bajado":"{a} de {b} (solo las piezas de tus libros)","motor.paquete":"el paquete entero pesa {p}","motor.registro":"Registro"});
 Object.assign(TXT.en, {"motor.pares":"{s} seeders · {p} connected","motor.bajado":"{a} of {b} (only the pieces with your books)","motor.paquete":"the whole package is {p}","motor.registro":"Log"});
 Object.assign(TXT.pt, {"motor.pares":"{s} seeders · {p} conectados","motor.bajado":"{a} de {b} (só as peças dos seus livros)","motor.paquete":"o pacote inteiro tem {p}","motor.registro":"Registro"});
-Object.assign(TXT.es, {"apoyo.enlace":"Apoya a Last Shelf","apoyo.titulo":"Apoya a Last Shelf","apoyo.intro":"Last Shelf es gratis y no tiene anuncios. Los servidores del catálogo y las portadas cuestan dinero cada mes: si te sirve y puedes, cualquier aporte ayuda a que siga en pie.","apoyo.nota":"Compartir también es apoyar: deja Last Shelf abierto y prueba «Dona espacio». Nunca te pediremos datos de tarjeta ni contraseñas.","apoyo.copiar":"Copiar","apoyo.copiado":"Copiado"});
-Object.assign(TXT.en, {"apoyo.enlace":"Support Last Shelf","apoyo.titulo":"Support Last Shelf","apoyo.intro":"Last Shelf is free and has no ads. The catalog and cover servers cost money every month: if it helps you and you can, any contribution keeps it running.","apoyo.nota":"Seeding is support too: keep Last Shelf open and try “Donate space”. We will never ask for card details or passwords.","apoyo.copiar":"Copy","apoyo.copiado":"Copied"});
-Object.assign(TXT.pt, {"apoyo.enlace":"Apoie o Last Shelf","apoyo.titulo":"Apoie o Last Shelf","apoyo.intro":"O Last Shelf é grátis e sem anúncios. Os servidores do catálogo e das capas custam dinheiro todo mês: se ele te ajuda e você pode, qualquer contribuição ajuda a mantê-lo de pé.","apoyo.nota":"Compartilhar também é apoiar: deixe o Last Shelf aberto e experimente «Doar espaço». Nunca pediremos dados de cartão nem senhas.","apoyo.copiar":"Copiar","apoyo.copiado":"Copiado"});
+Object.assign(TXT.es, {"apoyo.pedir":"Ya guardas {n} libros. ¿Te sirve Last Shelf? Ayuda a pagar los servidores del catálogo.","apoyo.luego":"Ahora no",
+  "com.ranking":"Mostrarme en el tablero de guardianes (comparte qué torrents siembras, no qué libros)","com.ranking_on":"Saldrás en el tablero en tu próximo latido (máx. 30 min).","com.ranking_off":"Ya no sales en el tablero.","com.guardianes":"guardianes",
+  "apoyo.enlace":"Apoya a Last Shelf","apoyo.titulo":"Apoya a Last Shelf","apoyo.intro":"Last Shelf es gratis y no tiene anuncios. Los servidores del catálogo y las portadas cuestan dinero cada mes: si te sirve y puedes, cualquier aporte ayuda a que siga en pie.","apoyo.nota":"Compartir también es apoyar: deja Last Shelf abierto y prueba «Dona espacio». Nunca te pediremos datos de tarjeta ni contraseñas.","apoyo.copiar":"Copiar","apoyo.copiado":"Copiado"});
+Object.assign(TXT.en, {"apoyo.pedir":"You're keeping {n} books. Is Last Shelf useful to you? Help pay for the catalog servers.","apoyo.luego":"Not now",
+  "com.ranking":"Show me on the guardians board (shares which torrents you seed, not which books)","com.ranking_on":"You'll appear on the board at your next check-in (30 min max).","com.ranking_off":"You're no longer on the board.","com.guardianes":"guardians",
+  "apoyo.enlace":"Support Last Shelf","apoyo.titulo":"Support Last Shelf","apoyo.intro":"Last Shelf is free and has no ads. The catalog and cover servers cost money every month: if it helps you and you can, any contribution keeps it running.","apoyo.nota":"Seeding is support too: keep Last Shelf open and try “Donate space”. We will never ask for card details or passwords.","apoyo.copiar":"Copy","apoyo.copiado":"Copied"});
+Object.assign(TXT.pt, {"apoyo.pedir":"Você já guarda {n} livros. O Last Shelf te ajuda? Ajude a pagar os servidores do catálogo.","apoyo.luego":"Agora não",
+  "com.ranking":"Mostrar-me no quadro de guardiões (compartilha quais torrents você semeia, não quais livros)","com.ranking_on":"Você aparecerá no quadro no próximo sinal (máx. 30 min).","com.ranking_off":"Você não aparece mais no quadro.","com.guardianes":"guardiões",
+  "apoyo.enlace":"Apoie o Last Shelf","apoyo.titulo":"Apoie o Last Shelf","apoyo.intro":"O Last Shelf é grátis e sem anúncios. Os servidores do catálogo e das capas custam dinheiro todo mês: se ele te ajuda e você pode, qualquer contribuição ajuda a mantê-lo de pé.","apoyo.nota":"Compartilhar também é apoiar: deixe o Last Shelf aberto e experimente «Doar espaço». Nunca pediremos dados de cartão nem senhas.","apoyo.copiar":"Copiar","apoyo.copiado":"Copiado"});
 TXT.es["plan.viejo"] = "⚠ Cambiaste tus reglas o listas después de calcular este plan. Pulsa «Calcular plan» otra vez antes de enviar.";
 TXT.en["plan.viejo"] = "⚠ You changed your rules or lists after calculating this plan. Press “Calculate plan” again before sending.";
 TXT.pt["plan.viejo"] = "⚠ Você mudou suas regras ou listas depois de calcular este plano. Clique em «Calcular plano» de novo antes de enviar.";
@@ -1035,6 +1041,7 @@ function pintarResultados() {
   if (!r.resultados.length) $("#resultados").innerHTML = vacioHtml("🔍", esc(t("buscar.sin")));
   else if ($("#vista").value === "tabla") $("#resultados").innerHTML = tablaResultados(r.resultados);
   else $("#resultados").innerHTML = r.resultados.map(filaResultado).join("");
+  insigniasComunidad();
   const np = Math.ceil(r.total / r.por_pagina);
   $("#paginas").innerHTML = np > 1 ? Array.from({length: Math.min(np, 40)}, (_, i) =>
     `<button class="btn chico ${i + 1 === r.pagina ? "pri" : ""}" data-pag="${i + 1}">${i + 1}</button>`).join("") : "";
@@ -1116,8 +1123,21 @@ function filaResultado(l) {
     ${l.autor ? `<div class="linea aut" data-buscar-autor="${esc(l.autor)}">👤 ${esc(l.autor)}</div>` : ""}
     ${l.editorial || l.edicion ? `<div class="linea">🏢 ${esc([l.editorial, l.edicion].filter(Boolean).join(", "))}</div>` : ""}
     </div>${l.descripcion ? `<div class="desc">${esc(l.descripcion)}</div>` : ""}
-    <div class="abajo">${filaAbajo(l)}${chips(l)}</div>
+    <div class="abajo">${filaAbajo(l)}${chips(l)}<span class="comu-ins" data-md5="${esc(l.md5 || "")}"></span></div>
   </div>${botones(l)}</div>`;
+}
+/* ✔ verificado / ⚠ reportes / 💬 comentarios de la comunidad, en las listas de resultados */
+async function insigniasComunidad() {
+  const els = [...document.querySelectorAll(".comu-ins[data-md5]:empty")].filter(e => /^[0-9a-f]{32}$/.test(e.dataset.md5));
+  if (!els.length) return;
+  let d; try { d = await api("/api/c/resumenes", {md5s: [...new Set(els.map(e => e.dataset.md5))]}); } catch (_) { return; }
+  for (const e of els) {
+    const x = d[e.dataset.md5]; if (!x) continue;
+    const rep = Object.entries(x.reportes || {}), malo = rep.some(([k]) => k === "malware" || k === "broken" || k === "wrong_book");
+    e.innerHTML = (x.verificados ? `<span class="chip verde" title="${esc(t("com.verificado", {n: x.verificados}))}">✔ ${x.verificados}</span>` : "") +
+      (rep.length ? `<span class="chip ${malo ? "rojo" : "ambar"}" title="${esc(rep.map(([k, n]) => t("com.rep." + k) + " · " + n).join(", "))}">⚠ ${rep.reduce((a, [, n]) => a + n, 0)}</span>` : "") +
+      (x.comentarios ? `<span class="chip" title="${esc(t("com.titulo"))}">💬 ${x.comentarios}</span>` : "");
+  }
 }
 function tablaResultados(ls) {
   return `<table class="rayas tabla-res"><thead><tr><th></th><th>${t("tabla.titulo")}</th><th>${t("tabla.autor")}</th><th>${t("tabla.editorial")}</th>
@@ -1246,10 +1266,15 @@ async function pintarComunidad(md5) {
     <div>${coms || `<p class="gris">${esc(t("com.vacio"))}</p>`}</div>
     ${cuenta ? `<div style="margin-top:12px"><textarea id="com-texto" maxlength="4000" placeholder="${esc(t("com.escribe"))}"></textarea>
         <div class="fila"><button class="btn pri" id="com-publicar">${esc(t("com.publicar"))}</button>
-        <span class="gris" style="font-size:13px">${esc(t("com.como", {apodo: YO.apodo}))} · <a href="javascript:void 0" id="com-ver-token">${esc(t("com.ver_token"))}</a> · <a href="https://thelastshelf.org/community/" target="_blank" rel="noopener">${esc(t("com.foro"))}</a> · <a href="javascript:void 0" id="com-salir">${esc(t("com.salir"))}</a></span></div>
+        <span class="gris" style="font-size:13px">${esc(t("com.como", {apodo: YO.apodo}))} · <a href="javascript:void 0" id="com-ver-token">${esc(t("com.ver_token"))}</a> · <a href="https://thelastshelf.org/guardians/" target="_blank" rel="noopener">${esc(t("com.guardianes"))}</a> · <a href="https://thelastshelf.org/community/" target="_blank" rel="noopener">${esc(t("com.foro"))}</a> · <a href="javascript:void 0" id="com-salir">${esc(t("com.salir"))}</a></span></div>
+        <label class="gris" style="display:flex;gap:8px;align-items:center;font-size:13.5px;margin-top:8px"><input type="checkbox" id="com-ranking" ${YO.ranking ? "checked" : ""}>${esc(t("com.ranking"))}</label>
         <div id="com-token-caja" class="unirse oculto"><p class="gris" style="margin:0 0 6px">${esc(t("com.token_p"))}</p><code class="mono peq" style="word-break:break-all">${esc(YO.token)}</code>
         <div class="fila"><button class="btn" id="com-copiar">${esc(t("com.copiar"))}</button></div></div></div>` : unirse}`;
 }
+document.addEventListener("change", async ev => {
+  if (ev.target.id !== "com-ranking") return;
+  try { await api("/api/c/ajustes", {ranking: ev.target.checked}); aviso(t(ev.target.checked ? "com.ranking_on" : "com.ranking_off")); } catch (e) { aviso(e.message); }
+});
 document.addEventListener("click", async ev => {
   const caja = $("#comu"); if (!caja || !caja.contains(ev.target)) return;
   const md5 = caja.dataset.md5, el = ev.target, com = el.closest(".coment"), id = com && +com.dataset.id;
@@ -1495,6 +1520,7 @@ function pintarMis() {
   $("#mis-resumen").textContent = MIS.length ? t("mis.resumen", {n: miles(MIS.length), b: humano(bytes), l: miles(listos), f: miles(MIS.length - listos)}) : "";
   if (!MIS.length) { $("#mis-lista").innerHTML = vacioHtml("📖", t("mis.vacio"), `<a class="btn chico pri" href="#search">${esc(t("ir.buscar"))}</a><a class="btn chico" href="#download">${esc(t("ir.descargar"))}</a>`); return; }
   if (!ls.length) { $("#mis-lista").innerHTML = vacioHtml("🔍", esc(t("mis.nada"))); return; }
+  pedirApoyo(listos);
   const max = 600, vista = ls.slice(0, max);
   const datos = x => x.libro || {extension: x.formato, titulo: x.archivo.replace(/\.[^.]+$/, ""), md5: ""};
   const btnLeer = x => `<button class="btn chico pri" data-leer="${x.id}" ${x.progreso >= 1 && x.existe ? "" : "disabled"}>${esc(t(LEGIBLE.has(x.formato) ? "mis.leer" : "mis.abrir"))}</button>`;
@@ -1654,6 +1680,18 @@ function pintarQbit() {
   p.href = ok ? "#download" : "#settings";
   document.querySelectorAll(".pasos li.qb").forEach(li => li.classList.toggle("hecho", ok));
   $("#bv-qbit").innerHTML = ok ? `<span class="chip verde">✓ ${esc(t("qb.ok"))}</span>` : mal ? `<span class="chip rojo">${esc(t("qb.mal"))}</span>` : "";
+}
+function pedirApoyo(listos) {
+  let visto = false; try { visto = localStorage.getItem("apoyo_pedido") === "1"; } catch (_) {}
+  const caja = $("#apoyo-mis");
+  if (visto || listos < 20 || !(INFO.apoyo || []).length) { if (caja) caja.remove(); return; }
+  if (caja) return;
+  $("#mis-resumen").insertAdjacentHTML("afterend", `<div id="apoyo-mis" class="caja" style="margin:10px 0;padding:10px 14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+    <span>💜 ${esc(t("apoyo.pedir", {n: miles(listos)}))}</span><span style="flex:1"></span>
+    <button class="btn chico pri" id="apoyo-mis-si">${esc(t("apoyo.enlace"))}</button><button class="btn chico" id="apoyo-mis-no">${esc(t("apoyo.luego"))}</button></div>`);
+  const cerrar = () => { try { localStorage.setItem("apoyo_pedido", "1"); } catch (_) {} $("#apoyo-mis")?.remove(); };
+  $("#apoyo-mis-si").onclick = () => { cerrar(); pintarApoyo(); $("#apoyo").classList.remove("oculto"); };
+  $("#apoyo-mis-no").onclick = cerrar;
 }
 function pintarApoyo() {
   const l = (INFO.apoyo || []).filter(x => x.nombre && x.valor);

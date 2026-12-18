@@ -38,14 +38,14 @@ section{padding:92px 0;border-top:1px solid var(--linea)}
 /* cabecera */
 .barra{position:sticky;top:0;z-index:20;background:rgba(20,17,13,.86);backdrop-filter:blur(10px);border-bottom:1px solid var(--linea)}
 .barra .ancho{display:flex;align-items:center;gap:22px;height:62px}
-.marca{display:flex;align-items:center;gap:10px;color:var(--tinta);font:700 19px var(--serif)}
+.marca{display:flex;align-items:center;gap:10px;color:var(--tinta);font:700 19px var(--serif);white-space:nowrap;flex:none}
 .marca:hover{text-decoration:none}
 .marca img{width:30px;height:30px}
 .barra nav{display:flex;gap:18px;margin-left:auto;font-size:15px}
 .barra nav a{color:var(--suave)}
 .barra nav a:hover{color:var(--tinta);text-decoration:none}
 .idioma{background:var(--carta);color:var(--tinta);border:1px solid var(--linea);border-radius:8px;padding:5px 8px;font:inherit;font-size:14px}
-@media (max-width:820px){.barra nav{display:none}.idioma{margin-left:auto}}
+@media (max-width:1020px){.barra nav{display:none}.idioma{margin-left:auto}}
 
 /* portada */
 .portada{position:relative;overflow:hidden;padding:110px 0 96px;border-top:0}
@@ -174,6 +174,13 @@ html,body{overflow-x:clip}
 .cartera code{flex:1;min-width:200px;word-break:break-all;font-size:13.5px;background:var(--fondo2);padding:7px 10px;border-radius:8px;border:1px solid var(--linea)}
 .cartera button{background:transparent;color:var(--tinta);border:1px solid var(--linea);border-radius:8px;padding:6px 12px;font:inherit;font-size:14px;cursor:pointer}
 .cartera button:hover{border-color:var(--ambar)}
+.cuentas{margin-top:18px;padding-top:16px;border-top:1px solid var(--linea)}
+.cuentas h4{margin:0 0 8px;font:700 13px var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--tenue)}
+.cuentas .fila-c{display:flex;justify-content:space-between;gap:10px;font-size:15px;color:var(--suave);padding:3px 0}
+.cuentas .fila-c b{color:var(--tinta);font-variant-numeric:tabular-nums}
+.barra-meta{height:10px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden;margin:8px 0 4px}
+.barra-meta i{display:block;height:100%;background:linear-gradient(90deg,var(--brasa),var(--ambar2));border-radius:99px}
+.meta-don{margin-top:16px}.meta-don small{color:var(--tenue)}
 .objetivos{list-style:none;margin:0;padding:0;display:grid;gap:12px}
 .objetivos li{display:flex;gap:14px;align-items:flex-start;background:var(--carta);border:1px solid var(--linea);border-radius:12px;padding:16px 18px}
 .objetivos .estado{flex:none;font:700 12px/1 var(--sans);letter-spacing:.06em;text-transform:uppercase;padding:6px 9px;border-radius:999px;margin-top:2px}
@@ -220,16 +227,13 @@ footer .fila{display:flex;flex-wrap:wrap;gap:12px 26px;align-items:center}
 <header class="barra"><div class="ancho">
   <a class="marca" href="#"><img src="logo.svg" alt="">The Last Shelf</a>
   <nav>
-    <a href="#story" data-t="nav.historia">Story</a>
-    <a href="#mission" data-t="nav.mision">Mission</a>
     <a href="#how" data-t="nav.como">How it works</a>
     <a href="#shelf" data-t="nav.estante">The shelf</a>
-    <a href="#goals" data-t="nav.objetivos">Goals</a>
     <a href="#support" data-t="nav.donar">Donate</a>
-    <a href="#faq" data-t="nav.faq">FAQ</a>
     <a href="community/" data-t="nav.comunidad">Community</a>
+    <a href="guardians/" data-t="nav.guardianes">Guardians</a>
     <a href="https://git.thelastshelf.org/thelastshelf/lastshelf" data-t="nav.codigo">Code</a>
-    <a href="#download" data-t="nav.descargar">Download</a>
+    <a href="#download" data-t="nav.descargar" style="color:var(--ambar2);font-weight:700">Download</a>
   </nav>
   <select class="idioma" id="idioma" aria-label="Language"><option value="en">English</option><option value="es">Español</option><option value="pt">Português</option></select>
 </div></header>
@@ -361,8 +365,8 @@ footer .fila{display:flex;flex-wrap:wrap;gap:12px 26px;align-items:center}
       <li><span class="estado hecho" data-t="obj.hecho">Done</span><div><b data-t="obj.2.t">Piece engine for giant packages</b><small data-t="obj.2.p">Single books out of multi-terabyte archives, verified and seeded.</small></div></li>
       <li><span class="estado hecho" data-t="obj.hecho">Done</span><div><b data-t="obj.3.t">Full public catalog online</b><small data-t="obj.3.p">All 157 million records, books and papers, searchable in under a second.</small></div></li>
       <li><span class="estado hecho" data-t="obj.hecho">Done</span><div><b data-t="obj.7.t">Public release</b><small data-t="obj.7.p">Open code on our own server, built in public for Windows, Linux, macOS and Docker.</small></div></li>
-      <li><span class="estado ahora" data-t="obj.ahora">Now</span><div><b data-t="obj.8.t">A real community</b><small data-t="obj.8.p">Comments and reports on every book, a forum, and a voluntary board of the people keeping the most books alive.</small></div></li>
-      <li><span class="estado luego" data-t="obj.luego">Next</span><div><b data-t="obj.4.t">Every book with at least 3 seeders</b><small data-t="obj.4.p">A public health map of the torrents and a community push to adopt the weakest ones.</small></div></li>
+      <li><span class="estado hecho" data-t="obj.hecho">Done</span><div><b data-t="obj.8.t">A real community</b><small data-t="obj.8.p">Comments and reports on every book, a forum, and a voluntary board of the people keeping the most books alive.</small></div></li>
+      <li><span class="estado ahora" data-t="obj.ahora">Now</span><div><b data-t="obj.4.t">Every book with at least 3 seeders</b><small data-t="obj.4.p">A public health map of the torrents and a community push to adopt the weakest ones.</small></div></li>
       <li><span class="estado luego" data-t="obj.luego">Next</span><div><b data-t="obj.5.t">The catalog itself as a torrent</b><small data-t="obj.5.p">So anyone can run their own mirror, and the project never depends on a single server.</small></div></li>
       <li><span class="estado luego" data-t="obj.luego">Next</span><div><b data-t="obj.6.t">More languages, more platforms</b><small data-t="obj.6.p">Translations by the community, a macOS app, and a phone-friendly reader.</small></div></li>
     </ul>
@@ -415,6 +419,7 @@ footer .fila{display:flex;flex-wrap:wrap;gap:12px 26px;align-items:center}
       <h3 data-t="apo.caja.t">Transparent by design</h3>
       <p data-t="apo.caja.p1">Donations only go to servers, domains and disks. We publish what comes in and what goes out.</p>
       <p style="margin:0" data-t="apo.caja.p2">Donating never unlocks anything: everyone gets the same app, the same catalog and the same speed.</p>
+      <div id="cuentas"></div>
     </div>
   </div>
 </section>
@@ -429,6 +434,9 @@ footer .fila{display:flex;flex-wrap:wrap;gap:12px 26px;align-items:center}
     <details><summary data-t="faq.4.q">Why do I have to keep sharing?</summary><p data-t="faq.4.a">You don't have to. But a book only survives if someone keeps a copy online. The app shares while it's open, and it suggests torrents that are about to die. Helping is optional, and it makes all the difference.</p></details>
     <details><summary data-t="faq.5.q">Why is the catalog server not open source?</summary><p data-t="faq.5.a">The app you run, the piece engine and the interface are free software (AGPL-3.0). How the central catalog server is operated stays private for the safety of the people running it. The goal is to publish the catalog itself as a torrent so anyone can host a mirror.</p></details>
     <details><summary data-t="faq.7.q">Can I trust the .exe?</summary><p data-t="faq.7.a">You don't have to trust us: check it. The .exe is built by a public workflow from the open source code, and its SHA-256 fingerprint is published with every version. It needs no admin rights, installs no services, only talks to the catalog and your qBittorrent, and you remove it by deleting its folder. Windows may warn about an unknown publisher because the file isn't code-signed yet; prefer not to run it? Use the command-line version or Docker.</p></details>
+    <details><summary data-t="faq.8.q">What does the app send, and to whom?</summary><p data-t="faq.8.a">Your searches go to the catalog server, which keeps no IP addresses. Every 30 minutes the app sends an anonymous count (books, bytes and torrents you seed) with a random installation id; you can turn it off. Files whose fingerprint matches the catalog are marked as verified, anonymously. Your lists, rules and library never leave your computer.</p></details>
+    <details><summary data-t="faq.9.q">How do comments work without an account?</summary><p data-t="faq.9.a">You pick a nickname and get a secret token. That token is your login: no email, no password, no phone. Keep it safe, because whoever has it can post as you, and if you lose it nobody can recover it. You can delete your nickname at any time.</p></details>
+    <details><summary data-t="faq.10.q">What happens if the catalog server goes down?</summary><p data-t="faq.10.a">Books you already have keep working and keep seeding: they're on your disk and in the swarm. The app can use several catalog mirrors (Settings → Catalog server), and the goal is to publish the catalog itself as a torrent so anyone can run one.</p></details>
     <details><summary data-t="faq.6.q">What does it cost?</summary><p data-t="faq.6.a">Nothing, ever. There are no accounts, no premium tiers and no paid speed. Donations are welcome and only pay for servers.</p></details>
   </div>
 </section>
@@ -455,7 +463,7 @@ let LANG_ACTUAL = "en", COLS = null, TODAS = false;
 
 const T = {
 es: {
- "nav.comunidad":"Comunidad","nav.codigo":"Código","nav.historia":"Historia","nav.mision":"Misión","nav.como":"Cómo funciona","nav.objetivos":"Objetivos","nav.faq":"Preguntas","nav.descargar":"Descargar",
+ "nav.comunidad":"Comunidad","cu.t":"Cuentas del mes","cu.total":"Total al mes","cu.cubierto":"Este mes va cubierto al {p} %","nav.guardianes":"Guardianes","nav.codigo":"Código","nav.historia":"Historia","nav.mision":"Misión","nav.como":"Cómo funciona","nav.objetivos":"Objetivos","nav.faq":"Preguntas","nav.descargar":"Descargar",
  "hero.ante":"Gratis · Código abierto · Independiente","hero.titulo":"El último estante <em>en pie</em>.",
  "hero.bajada":"Elige exactamente los libros que quieres de los torrents públicos de libros, léelos y mantenlos vivos compartiéndolos. Sin cuentas, sin pagos, sin un solo punto de falla.",
  "hero.descargar":"Descargar","hero.como":"Cómo funciona",
@@ -463,6 +471,9 @@ es: {
  "tour.titulo":"Échale un vistazo.","tour.1":"Buscar","tour.2":"Mis libros","tour.3":"Ficha del libro","tour.4":"Bajando y compartiendo",
  "obj.8.t":"Una comunidad de verdad","obj.8.p":"Comentarios y reportes en cada libro, un foro y un tablero voluntario de quienes mantienen vivos más libros.",
  "des.bajar2":"Bajar .tar.gz / .zip","des.ver.t":"Compilado en público. Compruébalo tú.","des.ver.p":"Cada archivo lo genera el flujo público del proyecto a partir del código etiquetado, nunca en la computadora de alguien. Compara la huella de lo que bajaste con esta:","des.ver.receta":"Receta de compilación","des.ver.registro":"Registros de compilación","des.ver.notas":"Todas las versiones",
+ "faq.8.q":"¿Qué manda el programa, y a quién?","faq.8.a":"Tus búsquedas van al servidor del catálogo, que no guarda direcciones IP. Cada 30 minutos el programa manda un conteo anónimo (libros, bytes y torrents que compartes) con un id al azar de la instalación; lo puedes apagar. Los archivos cuya huella coincide con el catálogo se marcan como verificados, de forma anónima. Tus listas, reglas y biblioteca nunca salen de tu computadora.",
+ "faq.9.q":"¿Cómo funcionan los comentarios sin cuenta?","faq.9.a":"Eliges un apodo y te llevas un token secreto. Ese token es tu acceso: sin correo, sin contraseña, sin teléfono. Guárdalo bien, porque quien lo tenga puede publicar como tú, y si lo pierdes nadie lo puede recuperar. Puedes borrar tu apodo cuando quieras.",
+ "faq.10.q":"¿Qué pasa si se cae el servidor del catálogo?","faq.10.a":"Los libros que ya tienes siguen funcionando y compartiéndose: están en tu disco y en el enjambre. El programa puede usar varios espejos del catálogo (Ajustes → Servidor del catálogo), y la meta es publicar el catálogo mismo como torrent para que cualquiera monte uno.",
  "faq.7.q":"¿Puedo confiar en el .exe?","faq.7.a":"No tienes que confiar en nosotros: compruébalo. El .exe lo compila un flujo público a partir del código abierto y su huella SHA-256 se publica con cada versión. No pide permisos de administrador, no instala servicios, solo habla con el catálogo y con tu qBittorrent, y se quita borrando su carpeta. Windows puede avisar de «editor desconocido» porque aún no está firmado; si prefieres no correrlo, usa la versión de línea de comandos o Docker.",
  "hist.ante":"Nuestra historia","hist.titulo":"Las bibliotecas arden. Las copias sobreviven.",
  "hist.p1":"Desde que existen las bibliotecas existen los incendios. La lección siempre fue la misma: un libro guardado en un solo lugar puede perderse en una noche. Un libro copiado muchas veces, en muchas manos, sobrevive.",
@@ -531,7 +542,7 @@ es: {
  "pie.codigo":"Código fuente","pie.apoyo":"Apoyar","pie.contacto":"Contacto"
 },
 pt: {
- "nav.comunidad":"Comunidade","nav.codigo":"Código","nav.historia":"História","nav.mision":"Missão","nav.como":"Como funciona","nav.objetivos":"Objetivos","nav.faq":"Perguntas","nav.descargar":"Baixar",
+ "nav.comunidad":"Comunidade","cu.t":"Contas do mês","cu.total":"Total por mês","cu.cubierto":"Este mês está coberto em {p} %","nav.guardianes":"Guardiões","nav.codigo":"Código","nav.historia":"História","nav.mision":"Missão","nav.como":"Como funciona","nav.objetivos":"Objetivos","nav.faq":"Perguntas","nav.descargar":"Baixar",
  "hero.ante":"Grátis · Código aberto · Independente","hero.titulo":"A última estante <em>de pé</em>.",
  "hero.bajada":"Escolha exatamente os livros que você quer dos torrents públicos de livros, leia e mantenha-os vivos compartilhando. Sem contas, sem pagamentos, sem um único ponto de falha.",
  "hero.descargar":"Baixar","hero.como":"Como funciona",
@@ -539,6 +550,9 @@ pt: {
  "tour.titulo":"Dê uma olhada.","tour.1":"Buscar","tour.2":"Meus livros","tour.3":"Página do livro","tour.4":"Baixando e compartilhando",
  "obj.8.t":"Uma comunidade de verdade","obj.8.p":"Comentários e avisos em cada livro, um fórum e um quadro voluntário de quem mantém mais livros vivos.",
  "des.bajar2":"Baixar .tar.gz / .zip","des.ver.t":"Compilado em público. Confira você mesmo.","des.ver.p":"Cada arquivo é gerado pelo fluxo público do projeto a partir do código marcado, nunca no computador de alguém. Compare a impressão digital do que você baixou com esta:","des.ver.receta":"Receita de compilação","des.ver.registro":"Registros de compilação","des.ver.notas":"Todas as versões",
+ "faq.8.q":"O que o app envia, e para quem?","faq.8.a":"Suas buscas vão ao servidor do catálogo, que não guarda endereços IP. A cada 30 minutos o app envia uma contagem anônima (livros, bytes e torrents que você semeia) com um id aleatório da instalação; dá para desligar. Arquivos cuja impressão confere com o catálogo são marcados como verificados, de forma anônima. Suas listas, regras e biblioteca nunca saem do seu computador.",
+ "faq.9.q":"Como funcionam os comentários sem conta?","faq.9.a":"Você escolhe um apelido e recebe um token secreto. Esse token é o seu acesso: sem e-mail, sem senha, sem telefone. Guarde bem, porque quem o tiver pode publicar como você, e se perder ninguém recupera. Você pode apagar seu apelido quando quiser.",
+ "faq.10.q":"E se o servidor do catálogo cair?","faq.10.a":"Os livros que você já tem continuam funcionando e sendo compartilhados: estão no seu disco e no enxame. O app pode usar vários espelhos do catálogo (Ajustes → Servidor do catálogo), e a meta é publicar o próprio catálogo como torrent para que qualquer um rode um.",
  "faq.7.q":"Posso confiar no .exe?","faq.7.a":"Você não precisa confiar em nós: confira. O .exe é compilado por um fluxo público a partir do código aberto e sua impressão SHA-256 é publicada em cada versão. Não pede administrador, não instala serviços, só fala com o catálogo e com o seu qBittorrent, e sai apagando a pasta. O Windows pode avisar de «editor desconhecido» porque ainda não é assinado; se preferir, use a versão de linha de comando ou o Docker.",
  "hist.ante":"Nossa história","hist.titulo":"Bibliotecas queimam. Cópias sobrevivem.",
  "hist.p1":"Desde que existem bibliotecas existem incêndios. A lição sempre foi a mesma: um livro guardado num só lugar pode se perder numa noite. Um livro copiado muitas vezes, em muitas mãos, sobrevive.",
@@ -683,7 +697,25 @@ function pintarCarteras(lista) {
 fetch(CATALOGO + "/api/info").then(r => r.json()).then(i => {
   if (i.registros) document.querySelectorAll('[data-vivo="registros"]').forEach(e => e.textContent = corto(i.registros));
   pintarCarteras(i.apoyo || i.support);
+  pintarCuentas(i.transparencia);
 }).catch(() => {});
+// Cuentas públicas: lo que cuesta el mes, lo que entró y las metas (de transparencia.json en el servidor)
+const CU_EN = {"cu.t": "This month's accounts", "cu.total": "Total per month", "cu.cubierto": "This month is {p} % covered"};
+const txp = (k, v) => { let x = tx(k); if (x === k) x = CU_EN[k] || k; for (const [a, b] of Object.entries(v || {})) x = x.split("{" + a + "}").join(b); return x; };
+function pintarCuentas(d) {
+  const caja = document.getElementById("cuentas");
+  if (!d || !caja) return;
+  const usd = x => "$" + Number(x || 0).toLocaleString(LANG_ACTUAL, {maximumFractionDigits: 0});
+  const costo = (d.costos || []).reduce((a, x) => a + x.usd_mes, 0);
+  const ult = (d.recibido || []).slice(-1)[0];
+  const pct = costo ? Math.min(100, Math.round(100 * (ult ? ult.usd : 0) / costo)) : 0;
+  caja.innerHTML = `<div class="cuentas"><h4>${escH(txp("cu.t"))}${d.actualizado ? " · " + escH(d.actualizado) : ""}</h4>
+    ${(d.costos || []).map(x => `<div class="fila-c"><span>${escH(x.concepto)}</span><b>${usd(x.usd_mes)}</b></div>`).join("")}
+    ${costo ? `<div class="fila-c"><span>${escH(txp("cu.total"))}</span><b>${usd(costo)}</b></div>
+    <div class="barra-meta"><i style="width:${pct}%"></i></div><small style="color:var(--tenue)">${escH(txp("cu.cubierto", {p: pct}))}</small>` : ""}
+    ${(d.metas || []).map(m => `<div class="meta-don"><div class="fila-c"><span><b>${escH(m.nombre)}</b></span><b>${usd(m.juntado)} / ${usd(m.usd)}</b></div>
+      <div class="barra-meta"><i style="width:${m.usd ? Math.min(100, Math.round(100 * m.juntado / m.usd)) : 0}%"></i></div>${m.nota ? `<small>${escH(m.nota)}</small>` : ""}</div>`).join("")}</div>`;
+}
 
 // rejilla de piezas: unas pocas iluminadas en medio de muchas
 const rej = document.getElementById("rejilla");

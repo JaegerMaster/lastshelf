@@ -1,7 +1,7 @@
-# Last Shelf + qBittorrent en un servidor.  Pasos:
-#   1. Copia .env.ejemplo a .env y pon tus contraseñas.
+# The Last Shelf + qBittorrent on a server.  Steps:
+#   1. Copy .env.example to .env and set your passwords.
 #   2. docker compose up -d
-#   3. Abre http://TU-SERVIDOR:8765 (te pedirá el usuario y la contraseña del .env).
+#   3. Open http://YOUR-SERVER:8765 (it asks for the user and password from .env).
 services:
   lastshelf:
     image: git.thelastshelf.org/thelastshelf/lastshelf:latest   # built in public by .forgejo/workflows/build.yml
@@ -10,10 +10,10 @@ services:
     env_file: .env
     environment:
       QBIT_URL: http://qbittorrent:8080
-      LASTSHELF_CARPETA: /descargas
+      LASTSHELF_FOLDER: /downloads
     volumes:
-      - ./datos:/datos            # tus listas, reglas, ajustes y el estado del motor de piezas
-      - ./descargas:/descargas    # los libros (la misma carpeta que ve qBittorrent)
+      - ./data:/data              # your lists, rules, settings and the piece engine state
+      - ./downloads:/downloads    # the books (the same folder qBittorrent sees)
     ports:
       - "8765:8765"
       - "6891:6891"
@@ -29,8 +29,8 @@ services:
       WEBUI_PORT: "8080"
     volumes:
       - ./qbittorrent:/config
-      - ./descargas:/descargas
+      - ./downloads:/downloads
     ports:
       - "6881:6881"
       - "6881:6881/udp"
-    # La interfaz web de qBittorrent no se publica: Last Shelf habla con ella por la red interna.
+    # qBittorrent's web UI is not published: The Last Shelf talks to it over the internal network.

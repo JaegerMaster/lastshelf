@@ -73,7 +73,7 @@ Pick a nickname and get a token: **no email, no password.** Forum at
 ### 🔒 Yours, and private
 Your lists and settings stay on your computer. No accounts, no tracking, no ads. The only thing the app
 shares is an anonymous count of what it seeds (books, bytes, torrents), to show the project's health;
-turn it off with `"estadisticas_anonimas": false` in `mis_datos/config.json`.
+turn it off with `"anonymous_stats": false` in `data/config.json`.
 English, Español and Português; light and dark.
 
 </td>
@@ -131,7 +131,7 @@ It opens in your browser at http://127.0.0.1:8765. Then:
 ### 🐳 Docker
 
 ```sh
-cp .env.ejemplo .env      # set your passwords
+cp .env.example .env      # set your passwords
 docker compose up -d      # The Last Shelf + qBittorrent, already wired together
 ```
 
@@ -168,7 +168,7 @@ engine seeds while The Last Shelf is open.
 
 ## 🤝 Contributing
 
-Translations, testing, code and docs are all welcome. Read [CONTRIBUIR.md](CONTRIBUIR.md), ask in
+Translations, testing, code and docs are all welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md), ask in
 the [community](https://thelastshelf.org/community/) or open an issue.
 
 ## 💜 Support the project
