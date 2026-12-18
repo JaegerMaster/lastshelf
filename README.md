@@ -54,8 +54,9 @@ It even recognises files without extensions.
 <td valign="top">
 
 ### 🌱 Keep books alive
-**Adopt** suggests books from nearly dead torrents; **Donate space** picks whole torrents with few
-seeders that fit the disk you want to lend.
+**Adopt** suggests books from nearly dead torrents; **Donate space** hands each person a different
+~1 GB block of the rarest torrents (or whole torrents when they fit), so many small disks cover
+everything. Watch it on the [torrent map](https://thelastshelf.org/map/).
 
 </td>
 </tr>

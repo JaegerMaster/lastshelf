@@ -55,8 +55,9 @@ imágenes. Reconoce hasta archivos sin extensión.
 <td valign="top">
 
 ### 🌱 Mantén vivos los libros
-**Adoptar** sugiere libros de torrents casi muertos; **Donar espacio** elige torrents enteros con
-pocos seeders que quepan en el disco que quieras prestar.
+**Adoptar** sugiere libros de torrents casi muertos; **Donar espacio** le da a cada persona un bloque
+distinto de ~1 GB de los torrents más raros (o torrents enteros si caben), así muchos discos chicos
+cubren todo. Míralo en el [mapa de torrents](https://thelastshelf.org/map/).
 
 </td>
 </tr>

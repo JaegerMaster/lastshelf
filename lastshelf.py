@@ -54,14 +54,15 @@ CONFIG_DEF = {
     # versión, con un id al azar de esta instalación: sin IP guardada, sin nombres de libros. false = no mandar.
     "estadisticas_anonimas": True,
 }
-VERSION = "1.2.2"
+VERSION = "1.2.3"
 
 
 # En disco todo va en inglés (nombres de archivo y claves); por dentro el código usa sus nombres de siempre.
 ARCHIVOS = {"listas.json": "lists.json", "reglas.json": "rules.json", "fichas.json": "catalog_cache.json",
             "nombres.json": "readable_names.json", "carpetas.json": "folders.json", "comunidad.json": "community.json",
             "instalacion.json": "install.json", "verificados_enviados.json": "verified_sent.json",
-            "portadas_enviadas.json": "covers_sent.json",
+            "portadas_enviadas.json": "covers_sent.json", "donaciones_pendientes.json": "donation_pending.json",
+            "bloques_donados.json": "donated_blocks.json",
             "inventario.csv": "inventory.csv", "piezas": "pieces", "portadas": "covers"}
 CLAVES = {
     "config.json": {"servidor": "server", "servidor_clave": "server_key", "qbit_usuario": "qbit_user", "qbit_clave": "qbit_password",
@@ -147,6 +148,8 @@ RUTAS_EN = [
     ("/api/inventory", "/api/inventario"),
     ("/api/qbit/test", "/api/qbit/probar"),
     ("/api/task/stop", "/api/tarea/parar"),
+    ("/api/seed", "/api/sembrar"),
+    ("/api/qbit/remove", "/api/qbit/quitar"),
     ("/api/c/comment", "/api/c/comentar"),
     ("/api/c/threads", "/api/c/hilos"),
     ("/api/c/notices", "/api/c/avisos"),
@@ -462,16 +465,101 @@ def tarea_donar(t, gb):
         return
     t.escribir(f"Voy a añadir {len(r['torrents'])} torrent(s), {fa.humano(r['bytes'])} en total, "
                f"empezando por los que tienen menos seeders:")
+    carpeta = os.path.join(c["carpeta"], "donado") if c["carpeta"] else ""
     for x in r["torrents"]:
         if t.parar.is_set():
             break
-        datos = {"urls": x["magnet"], "category": cat}
-        if c["carpeta"]:
-            datos["savepath"] = os.path.join(c["carpeta"], "donado")
-        qb.post("/api/v2/torrents/add", datos)
-        t.escribir(f"  {x['ruta'].rsplit('/', 1)[-1]} · {fa.humano(x['bytes'])} · {x['seeders']} seeders")
+        nombre = x["ruta"].rsplit("/", 1)[-1]
+        if x.get("archivos"):  # un bloque del torrent: solo esos archivos (otros donantes tienen los demás)
+            qb.agregar(x["magnet"], carpeta, cat)  # se detiene solo al tener los metadatos
+            pend = leer_json("donaciones_pendientes.json", {})
+            pend[x["btih"]] = x["archivos"]
+            guardar_json("donaciones_pendientes.json", pend)
+            t.escribir(f"  {nombre} · bloque {x['bloque'] + 1} de {x['de']} · {fa.humano(x['bytes'])} · {x['seeders']} seeders")
+        else:
+            datos = {"urls": x["magnet"], "category": cat}
+            if carpeta:
+                datos["savepath"] = carpeta
+            qb.post("/api/v2/torrents/add", datos)
+            t.escribir(f"  {nombre} · {fa.humano(x['bytes'])} · {x['seeders']} seeders")
+    guardados = leer_json("bloques_donados.json", {})
+    for x in r["torrents"]:
+        guardados[x["btih"].lower()] = [x.get("bloque", 0), x.get("de", 1)]
+    guardar_json("bloques_donados.json", guardados)
+    if leer_json("donaciones_pendientes.json", {}):
+        t.escribir("Esperando los metadatos de los bloques para marcar solo sus archivos…")
+        for _ in range(36):  # hasta 3 minutos aquí; lo que falte se termina solo después
+            if t.parar.is_set() or not _terminar_bloques(qb):
+                break
+            time.sleep(5)
     t.datos = r
     t.escribir(f"Listo. qBittorrent los bajará completos (categoría «{cat}») y los compartirá. ¡Gracias!")
+
+
+def sembrar_completo(magnet, btih):
+    """Comparte un torrent ENTERO (todos sus libros). Si ya lo tenías con solo algunos archivos,
+    marca el resto; si no, lo añade completo en la categoría de donados."""
+    if not magnet.startswith("magnet:?"):
+        raise ValueError("magnet inválido")
+    btih = (btih or "").lower()
+    c, qb = config(), qbit()
+    tengo = {x["hash"].lower(): x for x in json.loads(qb.get("/api/v2/torrents/info"))}
+    if btih and btih in tengo:
+        archivos = json.loads(qb.get(f"/api/v2/torrents/files?hash={btih}"))
+        ids = [str(f.get("index", i)) for i, f in enumerate(archivos) if not f.get("priority")]
+        if ids:
+            qb.post("/api/v2/torrents/filePrio", {"hash": btih, "id": "|".join(ids), "priority": "1"})
+        return {"ok": True, "ya": True, "marcados": len(ids)}
+    datos = {"urls": magnet, "category": (c["categoria"] or "lastshelf") + "-donado"}
+    if c["carpeta"]:
+        datos["savepath"] = os.path.join(c["carpeta"], "donado")
+    qb.post("/api/v2/torrents/add", datos)
+    m = re.search(r"btih:([0-9a-fA-F]{40})", magnet)
+    if m:
+        guardados = leer_json("bloques_donados.json", {})
+        guardados[m.group(1).lower()] = [0, 1]
+        guardar_json("bloques_donados.json", guardados)
+    return {"ok": True, "ya": False}
+
+
+def _avisar_bloques(inst):
+    """Para el mapa de la web: qué bloques guardas y cuánto llevas. Anónimo (id de instalación);
+    tu apodo solo sale si activaste «mostrarme en el tablero de guardianes»."""
+    guardados = leer_json("bloques_donados.json", {})
+    if not guardados:
+        return
+    qb = qbit()
+    hay = {x["hash"].lower(): x for x in json.loads(qb.get("/api/v2/torrents/info"))}
+    for h in [h for h in guardados if h not in hay]:
+        del guardados[h]  # lo quitaste de qBittorrent
+    guardar_json("bloques_donados.json", guardados)
+    bloques = [[h, b, de, round(float(hay[h].get("progress") or 0), 3)] for h, (b, de) in guardados.items()]
+    comunidad("/api/c/blocks", {"instalacion": inst, "bloques": bloques})
+
+
+def _terminar_bloques(qb=None):
+    """Bloques donados que ya tienen metadatos: marca solo sus archivos y los arranca.
+    Devuelve cuántos siguen esperando."""
+    pend = leer_json("donaciones_pendientes.json", {})
+    if not pend:
+        return 0
+    qb = qb or qbit()
+    for h, ids in list(pend.items()):
+        info = qb.info(h)
+        if not info:  # lo quitaste de qBittorrent
+            del pend[h]
+            continue
+        archivos = qb.archivos(h)
+        if not archivos:
+            continue  # todavía sin metadatos
+        quiero = set(ids)
+        todos = list(range(len(archivos)))
+        qb.prioridad(h, [i for i in todos if i not in quiero], 0)
+        qb.prioridad(h, [i for i in todos if i in quiero], 1)
+        qb.arrancar(h)
+        del pend[h]
+    guardar_json("donaciones_pendientes.json", pend)
+    return len(pend)
 
 
 def tarea_inventario(t, carpeta):
@@ -1486,6 +1574,24 @@ class Local(BaseHTTPRequestHandler):
             if u.path == "/api/donar":
                 TAREA.empezar("Donar espacio", lambda t: tarea_donar(t, float(b.get("gb") or 0)))
                 return self.responder({"ok": True})
+            if u.path == "/api/qbit/quitar":  # sin borrar archivos: deleteFiles=false, siempre
+                h = (b.get("hash") or "").lower()
+                if not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", h):
+                    raise ValueError("hash inválido")
+                qb = qbit()
+                info = (json.loads(qb.get(f"/api/v2/torrents/info?hashes={h}")) or [{}])[0]
+                qb.post("/api/v2/torrents/delete", {"hashes": h, "deleteFiles": "false"})
+                # para que sus libros sigan en «Mis libros»: su carpeta pasa a «tus carpetas»
+                carpeta = os.path.normpath(info.get("content_path") or "")
+                guardada = False
+                if carpeta and os.path.isdir(carpeta):
+                    cs = leer_json("carpetas.json", [])
+                    if carpeta not in [os.path.normpath(x) for x in cs]:
+                        guardar_json("carpetas.json", cs + [carpeta])
+                    guardada = True
+                return self.responder({"ok": True, "carpeta": carpeta if guardada else None})
+            if u.path == "/api/sembrar":
+                return self.responder(sembrar_completo(b.get("magnet") or "", b.get("btih") or ""))
             if u.path == "/api/inventario":
                 TAREA.empezar("Inventario", lambda t: tarea_inventario(t, b.get("carpeta", "")))
                 return self.responder({"ok": True})
@@ -1656,6 +1762,8 @@ def _latidos():
                 remoto("/api/heartbeat", dict(_cuanto_comparto(), id=inst["id"], version=VERSION), timeout=30)
                 _mandar_verificados(inst["id"])
                 _mandar_portadas()
+                _sin_error(_avisar_bloques, inst["id"])
+            _sin_error(_terminar_bloques)
         except Exception:  # noqa: BLE001  sin qBittorrent o sin red: se intenta en el próximo
             pass
         with contextlib.suppress(Exception):

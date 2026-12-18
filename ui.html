@@ -478,6 +478,7 @@ table.t-motor th:nth-child(6){width:11%}
     <label class="campo" style="margin-top:8px"><span data-t="aj.l.servidor_clave">Clave del servidor</span><input type="password" id="c-servidor_clave" autocomplete="off"></label>
     <div class="botonera"><button class="btn pri" id="c-guardar" data-t="aj.guardar">Guardar</button> <button class="btn" id="c-probar" data-t="aj.probar">Probar qBittorrent</button> <span id="c-msg" class="peq gris"></span></div>
   </div>
+  <div class="caja local" style="max-width:680px;margin-top:16px" id="aj-com"></div>
 </section>
 </main>
 <footer class="pie"><p data-th="pie.gracias"></p><p data-th="pie.aviso"></p><p class="oculto" id="pie-apoyo"><a href="#" id="abrir-apoyo">💜 <span data-t="apoyo.enlace">Apoya a Last Shelf</span></a></p></footer>
@@ -552,7 +553,7 @@ es: {
   "desc.resumen":"Tienes {q} en «Quiero», {n} en «No quiero» y {r} reglas.","desc.paso2":"2. Enviar a qBittorrent",
   "desc.paso2.ayuda":"Se añaden solo los torrents necesarios y, dentro de cada uno, solo tus archivos. Al terminar, qBittorrent los sigue <b>compartiendo</b> mientras esté abierto.",
   "desc.primeros":"Empezar solo con los primeros","desc.primeros2":"torrents (vacío = todos)","desc.enviar":"Enviar a qBittorrent","desc.parar":"Parar","desc.paso3":"3. Descargando y compartiendo",
-  "plan.archivos":"Archivos","plan.bajar":"Vas a bajar","q.real":"con piezas completas baja {b}","plan.libros_pesan":"los libros pesan {b}","plan.piezas_ayuda":"BitTorrent baja piezas completas (de 256 KB a 16 MB), así que se baja algo más que los libros: un poco de los archivos vecinos. Es un máximo estimado.","plan.torrents":"Torrents","plan.ahorras":"Te ahorras",
+  "plan.archivos":"Archivos","plan.bajar":"Vas a bajar","q.quitar":"Quitar","q.quitar_tip":"Lo quita de qBittorrent. Tus archivos se quedan en el disco.","q.quitar_conf":"¿Quitar «{n}» de qBittorrent?\n\nTus archivos NO se borran: se quedan en tu disco. Su carpeta se añade a tus carpetas para que sigan en Mis libros. Solo deja de compartirse.","q.quitado":"Quitado de qBittorrent. Tus archivos siguen en el disco.","sem.boton":"Compartir completo","sem.nota":"Compartir el torrent completo guarda todos sus libros, no solo este. Los que tienen menos seeders son los que más lo necesitan.","sem.conf":"Vas a bajar y compartir el torrent completo:\n{n}\nPesa {b} y hoy lo comparten {s} seeder(s).","sem.ayuda.critico":"Solo una persona lo mantiene vivo: con tú, deja de depender de ella. En el tablero de guardianes cada GB vale ×10.","sem.ayuda.riesgo":"Está en riesgo: un seeder más lo hace mucho más seguro. Cada GB vale ×4 en el tablero.","sem.ayuda.pocos":"Tiene pocos seeders: ayudas a que baje más rápido para todos. Cada GB vale ×1.","sem.ayuda.bien":"Ya está bien compartido. Tu espacio ayuda más en uno más raro (Descargar → Adoptar).","sem.ayuda.?":"No sabemos cuántos seeders tiene ahora.","sem.ok":"Añadido a qBittorrent completo, en la categoría de donados. ¡Gracias!","sem.ok_ya":"Ya lo tenías: ahora qBittorrent baja el torrent completo. ¡Gracias!","sem.et.critico":"🔥 crítico","sem.et.riesgo":"⚠ en riesgo","sem.et.pocos":"pocos seeders","sem.et.bien":"bien compartido","q.real":"con piezas completas baja {b}","plan.libros_pesan":"los libros pesan {b}","plan.piezas_ayuda":"BitTorrent baja piezas completas (de 256 KB a 16 MB), así que se baja algo más que los libros: un poco de los archivos vecinos. Es un máximo estimado.","plan.torrents":"Torrents","plan.ahorras":"Te ahorras",
   "plan.paquetes":"{n} archivos ({b}) solo están dentro de paquetes .tar/.zip en {t} torrents y no se pueden bajar sueltos. Marca la casilla de arriba si los quieres igual (se baja el paquete entero).",
   "plan.paq_incl":"⚠ Incluye {t} paquetes completos que pesan {b} en total, solo para {n} libros que elegiste. Revisa que de verdad los quieres.","plan.confirmar_paq":"⚠ OJO: de esto, {b} son paquetes .tar/.zip completos ({t} torrents). ¿Seguro que quieres bajarlos enteros?",
   "plan.sin_t":"{n} archivos que elegiste no están en ningún torrent.","plan.del":"Plan del {f}.","plan.coleccion":"Colección","plan.primero":"Primero calcula el plan.",
@@ -625,7 +626,7 @@ en: {
   "desc.resumen":"You have {q} in “Want”, {n} in “Don't want” and {r} rules.","desc.paso2":"2. Send to qBittorrent",
   "desc.paso2.ayuda":"Only the needed torrents are added and, inside each one, only your files. When done, qBittorrent keeps <b>seeding</b> them while it's open.",
   "desc.primeros":"Start with only the first","desc.primeros2":"torrents (empty = all)","desc.enviar":"Send to qBittorrent","desc.parar":"Stop","desc.paso3":"3. Downloading and seeding",
-  "plan.archivos":"Files","plan.bajar":"To download","q.real":"with whole pieces it downloads {b}","plan.libros_pesan":"the books are {b}","plan.piezas_ayuda":"BitTorrent downloads whole pieces (256 KB to 16 MB), so a bit more than the books comes down: slices of the neighbouring files. This is an estimated maximum.","plan.torrents":"Torrents","plan.ahorras":"You save",
+  "plan.archivos":"Files","plan.bajar":"To download","q.quitar":"Remove","q.quitar_tip":"Removes it from qBittorrent. Your files stay on disk.","q.quitar_conf":"Remove “{n}” from qBittorrent?\n\nYour files are NOT deleted: they stay on your disk. Its folder is added to your folders so they stay in My books. It just stops being seeded.","q.quitado":"Removed from qBittorrent. Your files are still on disk.","sem.boton":"Seed it all","sem.nota":"Seeding the whole torrent keeps all its books, not just this one. The ones with the fewest seeders need it most.","sem.conf":"You are about to download and seed the whole torrent:\n{n}\nIt is {b} and {s} seeder(s) share it today.","sem.ayuda.critico":"Only one person keeps it alive: with you, it no longer depends on them. On the guardians board each GB counts ×10.","sem.ayuda.riesgo":"It is at risk: one more seeder makes it much safer. Each GB counts ×4 on the board.","sem.ayuda.pocos":"It has few seeders: you help it download faster for everyone. Each GB counts ×1.","sem.ayuda.bien":"It is already well seeded. Your space helps more on a rarer one (Download → Adopt).","sem.ayuda.?":"We don't know how many seeders it has right now.","sem.ok":"Added to qBittorrent in full, in the donated category. Thank you!","sem.ok_ya":"You already had it: qBittorrent now downloads the whole torrent. Thank you!","sem.et.critico":"🔥 critical","sem.et.riesgo":"⚠ at risk","sem.et.pocos":"few seeders","sem.et.bien":"well seeded","q.real":"with whole pieces it downloads {b}","plan.libros_pesan":"the books are {b}","plan.piezas_ayuda":"BitTorrent downloads whole pieces (256 KB to 16 MB), so a bit more than the books comes down: slices of the neighbouring files. This is an estimated maximum.","plan.torrents":"Torrents","plan.ahorras":"You save",
   "plan.paquetes":"{n} files ({b}) are only inside .tar/.zip packages in {t} torrents and can't be downloaded alone. Tick the box above if you want them anyway (the whole package is downloaded).",
   "plan.paq_incl":"⚠ Includes {t} whole packages weighing {b} in total, just for {n} books you picked. Make sure you really want them.","plan.confirmar_paq":"⚠ CAREFUL: {b} of this are whole .tar/.zip packages ({t} torrents). Download them entirely?",
   "plan.sin_t":"{n} files you picked aren't in any torrent.","plan.del":"Plan from {f}.","plan.coleccion":"Collection","plan.primero":"Calculate the plan first.",
@@ -698,7 +699,7 @@ pt: {
   "desc.resumen":"Você tem {q} em «Quero», {n} em «Não quero» e {r} regras.","desc.paso2":"2. Enviar ao qBittorrent",
   "desc.paso2.ayuda":"Só os torrents necessários são adicionados e, dentro de cada um, só os seus arquivos. Ao terminar, o qBittorrent continua <b>compartilhando</b> enquanto estiver aberto.",
   "desc.primeros":"Começar só com os primeiros","desc.primeros2":"torrents (vazio = todos)","desc.enviar":"Enviar ao qBittorrent","desc.parar":"Parar","desc.paso3":"3. Baixando e compartilhando",
-  "plan.archivos":"Arquivos","plan.bajar":"Vai baixar","q.real":"com peças inteiras baixa {b}","plan.libros_pesan":"os livros pesam {b}","plan.piezas_ayuda":"O BitTorrent baixa peças inteiras (de 256 KB a 16 MB), então vem um pouco mais que os livros: pedaços dos arquivos vizinhos. É um máximo estimado.","plan.torrents":"Torrents","plan.ahorras":"Você economiza",
+  "plan.archivos":"Arquivos","plan.bajar":"Vai baixar","q.quitar":"Remover","q.quitar_tip":"Remove do qBittorrent. Seus arquivos ficam no disco.","q.quitar_conf":"Remover «{n}» do qBittorrent?\n\nSeus arquivos NÃO são apagados: ficam no seu disco. A pasta dele entra nas suas pastas para continuarem em Meus livros. Só deixa de ser semeado.","q.quitado":"Removido do qBittorrent. Seus arquivos continuam no disco.","sem.boton":"Semear inteiro","sem.nota":"Semear o torrent inteiro guarda todos os livros dele, não só este. Os que têm menos seeders são os que mais precisam.","sem.conf":"Você vai baixar e semear o torrent inteiro:\n{n}\nPesa {b} e hoje {s} seeder(s) o compartilham.","sem.ayuda.critico":"Só uma pessoa o mantém vivo: com você, deixa de depender dela. No quadro de guardiões cada GB vale ×10.","sem.ayuda.riesgo":"Está em risco: um seeder a mais o deixa muito mais seguro. Cada GB vale ×4 no quadro.","sem.ayuda.pocos":"Tem poucos seeders: você ajuda a baixar mais rápido para todos. Cada GB vale ×1.","sem.ayuda.bien":"Já está bem semeado. Seu espaço ajuda mais num mais raro (Baixar → Adotar).","sem.ayuda.?":"Não sabemos quantos seeders ele tem agora.","sem.ok":"Adicionado inteiro ao qBittorrent, na categoria de doados. Obrigado!","sem.ok_ya":"Você já tinha: agora o qBittorrent baixa o torrent inteiro. Obrigado!","sem.et.critico":"🔥 crítico","sem.et.riesgo":"⚠ em risco","sem.et.pocos":"poucos seeders","sem.et.bien":"bem semeado","q.real":"com peças inteiras baixa {b}","plan.libros_pesan":"os livros pesam {b}","plan.piezas_ayuda":"O BitTorrent baixa peças inteiras (de 256 KB a 16 MB), então vem um pouco mais que os livros: pedaços dos arquivos vizinhos. É um máximo estimado.","plan.torrents":"Torrents","plan.ahorras":"Você economiza",
   "plan.paquetes":"{n} arquivos ({b}) só estão dentro de pacotes .tar/.zip em {t} torrents e não podem ser baixados soltos. Marque a caixa acima se quiser mesmo assim (baixa o pacote inteiro).",
   "plan.paq_incl":"⚠ Inclui {t} pacotes inteiros que pesam {b} no total, só para {n} livros que você escolheu. Confira se quer mesmo.","plan.confirmar_paq":"⚠ ATENÇÃO: {b} disso são pacotes .tar/.zip inteiros ({t} torrents). Baixar inteiros mesmo?",
   "plan.sin_t":"{n} arquivos que você escolheu não estão em nenhum torrent.","plan.del":"Plano de {f}.","plan.coleccion":"Coleção","plan.primero":"Calcule o plano primeiro.",
@@ -741,8 +742,8 @@ Object.assign(TXT.es, {
   "plan.sin_pos":"{n} libros dentro de paquetes no tienen posición conocida y se quedan fuera ({b}).",
   "adop.t":"¿Le echas la mano a un torrent casi muerto?","adop.ayuda":"Estos libros, de tamaño parecido a lo que vas a bajar, viven en torrents con muy pocos seeders. Si los bajas y los compartes, ayudas a que no se pierdan. Es opcional.",
   "adop.seeders":"⚠ {s} seeders en su torrent","adop.otros":"Ver otros","adop.nada":"Ahorita no hay sugerencias.",
-  "don.t":"Dona espacio","don.ayuda":"Dinos cuánto disco quieres prestar y Last Shelf elige los torrents COMPLETOS con menos seeders que quepan. qBittorrent los baja y los comparte en la categoría «…-donado». Para preservar, es mejor tener torrents completos que piezas sueltas.",
-  "don.gb":"GB que quieres donar","don.boton":"Elegir y donar","don.confirmar":"Se añadirán a qBittorrent torrents completos hasta {g} GB, empezando por los que tienen menos seeders. ¿Seguir?",
+  "don.t":"Dona espacio","don.ayuda":"Dinos cuánto disco quieres prestar. The Last Shelf te da los bloques (de ~1 GB) que menos gente guarda de los torrents a punto de perderse, o torrents completos si caben, y los manda solo a tu qBittorrent (categoría «…-donado»): no tienes que hacer nada más, solo dejarlo abierto. Cada persona recibe un bloque distinto, así entre muchos se cubre todo. Míralo en thelastshelf.org/map.",
+  "don.gb":"GB que quieres donar","don.boton":"Elegir y mandar a qBittorrent","don.confirmar":"Se añadirán a qBittorrent torrents completos hasta {g} GB, empezando por los que tienen menos seeders. ¿Seguir?",
   "motor.t":"Libros de dentro de paquetes (motor de piezas)","motor.vacio":"Nada por ahora. Cuando un libro venga dentro de un paquete, aparecerá aquí.",
   "motor.sin_lt":"Para bajar libros de dentro de paquetes falta libtorrent: abre una terminal y escribe «pip install libtorrent».",
   "motor.resumen":"Se guardan en {c}. Has compartido {b} desde estos paquetes.","motor.libros":"{l} de {n} listos","motor.extras":"+{x} extras",
@@ -757,8 +758,8 @@ Object.assign(TXT.en, {
   "plan.sin_pos":"{n} books inside packages have no known position and are left out ({b}).",
   "adop.t":"Give a nearly dead torrent a hand?","adop.ayuda":"These books, similar in size to what you're downloading, live in torrents with very few seeders. Downloading and sharing them helps keep them alive. Optional.",
   "adop.seeders":"⚠ {s} seeders on its torrent","adop.otros":"Show others","adop.nada":"No suggestions right now.",
-  "don.t":"Donate space","don.ayuda":"Tell us how much disk you want to lend and Last Shelf picks the WHOLE torrents with the fewest seeders that fit. qBittorrent downloads and shares them under the “…-donado” category. For preservation, whole torrents beat scattered pieces.",
-  "don.gb":"GB to donate","don.boton":"Pick and donate","don.confirmar":"Whole torrents up to {g} GB will be added to qBittorrent, starting with the ones with fewest seeders. Continue?",
+  "don.t":"Donate space","don.ayuda":"Tell us how much disk you want to lend. The Last Shelf gives you the ~1 GB blocks that the fewest people keep from torrents about to be lost, or whole torrents if they fit, and sends them straight to your qBittorrent (category “…-donado”): nothing else to do, just keep it open. Everyone gets a different block, so together we cover everything. See it at thelastshelf.org/map.",
+  "don.gb":"GB to donate","don.boton":"Pick and send to qBittorrent","don.confirmar":"Whole torrents up to {g} GB will be added to qBittorrent, starting with the ones with fewest seeders. Continue?",
   "motor.t":"Books from inside packages (piece engine)","motor.vacio":"Nothing yet. When a book lives inside a package it will show up here.",
   "motor.sin_lt":"To download books from inside packages you need libtorrent: open a terminal and type “pip install libtorrent”.",
   "motor.resumen":"Saved in {c}. You've shared {b} from these packages.","motor.libros":"{l} of {n} ready","motor.extras":"+{x} extras",
@@ -773,8 +774,8 @@ Object.assign(TXT.pt, {
   "plan.sin_pos":"{n} livros dentro de pacotes não têm posição conhecida e ficam de fora ({b}).",
   "adop.t":"Que tal ajudar um torrent quase morto?","adop.ayuda":"Estes livros, de tamanho parecido com o que você vai baixar, estão em torrents com pouquíssimos seeders. Baixar e compartilhar ajuda a não se perderem. É opcional.",
   "adop.seeders":"⚠ {s} seeders no torrent","adop.otros":"Ver outros","adop.nada":"Sem sugestões agora.",
-  "don.t":"Doe espaço","don.ayuda":"Diga quanto disco quer emprestar e o Last Shelf escolhe os torrents INTEIROS com menos seeders que cabem. O qBittorrent baixa e compartilha na categoria «…-donado». Para preservar, torrents inteiros são melhores que peças soltas.",
-  "don.gb":"GB para doar","don.boton":"Escolher e doar","don.confirmar":"Serão adicionados ao qBittorrent torrents inteiros até {g} GB, começando pelos com menos seeders. Continuar?",
+  "don.t":"Doe espaço","don.ayuda":"Diga quanto disco quer emprestar. O The Last Shelf te dá os blocos (de ~1 GB) que menos gente guarda dos torrents prestes a se perder, ou torrents inteiros se couberem, e manda direto para o seu qBittorrent (categoria «…-donado»): não precisa fazer mais nada, só deixá-lo aberto. Cada pessoa recebe um bloco diferente, assim juntos cobrimos tudo. Veja em thelastshelf.org/map.",
+  "don.gb":"GB para doar","don.boton":"Escolher e mandar ao qBittorrent","don.confirmar":"Serão adicionados ao qBittorrent torrents inteiros até {g} GB, começando pelos com menos seeders. Continuar?",
   "motor.t":"Livros de dentro de pacotes (motor de peças)","motor.vacio":"Nada por enquanto. Quando um livro estiver dentro de um pacote, aparece aqui.",
   "motor.sin_lt":"Para baixar livros de dentro de pacotes falta o libtorrent: abra um terminal e digite «pip install libtorrent».",
   "motor.resumen":"Salvos em {c}. Você compartilhou {b} desses pacotes.","motor.libros":"{l} de {n} prontos","motor.extras":"+{x} extras",
@@ -987,7 +988,7 @@ function ir() {
   if (p === "listas") pintarListas();
   if (p === "reglas") cargarReglas();
   if (p === "descargar") abrirDescargar();
-  if (p === "ajustes") cargarAjustes();
+  if (p === "ajustes") { cargarAjustes(); pintarCuentaAjustes(); }
   if (p === "mis") cargarMis();
   window.scrollTo(0, 0);
 }
@@ -1212,7 +1213,8 @@ async function verLibro(md5) {
     const clas = Object.entries(d.classifications_unified || {}).filter(([k]) => !["torrent","collection"].includes(k))
       .map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v.slice(0, 6).map(esc).join(", ")}</dd>`).join("");
     const torr = (l.torrents || []).map(x => `<tr><td class="mono peq">${esc(x.ruta)}${x.contenedor ? `<span class="chip ambar">${t("ficha.paquete")}</span>` : ""}${x.obsoleto ? `<span class="chip rojo">${t("ficha.obsoleto")}</span>` : ""}</td>
-      <td class="num">${x.seeders ?? "?"}</td><td class="num">${x.tamano ? humano(x.tamano) : "?"}</td></tr>`).join("");
+      <td class="num">${x.seeders ?? "?"}</td><td class="num">${x.tamano ? humano(x.tamano) : "?"}</td>
+      <td>${INFO.local && x.magnet && !x.obsoleto ? `${etiquetaAyuda(x.seeders)} <button class="btn chico" data-sembrar="${esc(x.btih || "")}" data-magnet="${esc(x.magnet)}" data-ruta="${esc(x.ruta)}" data-tam="${x.tamano || 0}" data-seeders="${x.seeders ?? ""}">${esc(t("sem.boton"))}</button>` : ""}</td></tr>`).join("");
     $("#ficha").innerHTML = `<p><a href="javascript:history.back()">${esc(t("ficha.volver"))}</a></p><div class="ficha"><div>
         ${rutaOriginal(l)}
         <h1>${esc(l.titulo || t("sin_titulo"))}</h1>
@@ -1229,7 +1231,7 @@ async function verLibro(md5) {
         </dl>
         ${ids ? `<h3>${esc(t("ficha.ids"))}</h3><dl class="dl">${ids}</dl>` : ""}
         ${clas ? `<h3>${esc(t("ficha.clas"))}</h3><dl class="dl">${clas}</dl>` : ""}
-        <h3>${esc(t("ficha.torrents"))}</h3>${torr ? `<table class="rayas"><tr><th>${t("ficha.torrent")}</th><th class="num">${t("ficha.seeders")}</th><th class="num">${t("ficha.tam_t")}</th></tr>${torr}</table>` : `<p class="gris">${esc(t("ficha.sin_t"))}</p>`}
+        <h3>${esc(t("ficha.torrents"))}</h3>${torr ? `<table class="rayas"><tr><th>${t("ficha.torrent")}</th><th class="num">${t("ficha.seeders")}</th><th class="num">${t("ficha.tam_t")}</th><th></th></tr>${torr}</table><p class="peq gris">${esc(t("sem.nota"))}</p>` : `<p class="gris">${esc(t("ficha.sin_t"))}</p>`}
         <div class="comu" id="comu"></div>
       </div><div>${tapa(l)}</div></div>`;
     pintarComunidad(l.md5);
@@ -1273,6 +1275,68 @@ async function pintarComunidad(md5) {
         <div id="com-token-caja" class="unirse oculto"><p class="gris" style="margin:0 0 6px">${esc(t("com.token_p"))}</p><code class="mono peq" style="word-break:break-all">${esc(YO.token)}</code>
         <div class="fila"><button class="btn" id="com-copiar">${esc(t("com.copiar"))}</button></div></div></div>` : unirse}`;
 }
+/* Quitar un torrent de qBittorrent sin borrar sus archivos */
+document.addEventListener("click", async ev => {
+  const b = ev.target.closest("[data-quitar-qbit]"); if (!b) return;
+  if (!confirm(t("q.quitar_conf", {n: b.dataset.nombre}))) return;
+  b.disabled = true;
+  try { await api("/api/qbit/remove", {hash: b.dataset.quitarQbit}); aviso(t("q.quitado")); b.closest("tr").remove(); }
+  catch (e) { b.disabled = false; aviso(e.message); }
+});
+
+/* Compartir el torrent completo donde está un libro: cuánto pesa y cuánto ayuda */
+function ayudaDe(s) {
+  s = s === "" || s == null ? null : +s;
+  return s == null ? "?" : s <= 1 ? "critico" : s <= 3 ? "riesgo" : s <= 10 ? "pocos" : "bien";
+}
+function etiquetaAyuda(s) {
+  const a = ayudaDe(s);
+  return a === "?" ? "" : `<span class="chip ${a === "critico" ? "rojo" : a === "riesgo" ? "ambar" : a === "pocos" ? "" : "verde"}">${esc(t("sem.et." + a))}</span>`;
+}
+document.addEventListener("click", async ev => {
+  const b = ev.target.closest("[data-sembrar]"); if (!b) return;
+  const tam = +b.dataset.tam || 0, a = ayudaDe(b.dataset.seeders);
+  const msg = t("sem.conf", {n: b.dataset.ruta.split("/").pop(), b: tam ? humano(tam) : "?", s: b.dataset.seeders || "?"}) + "\n\n" + t("sem.ayuda." + a);
+  if (!confirm(msg)) return;
+  b.disabled = true;
+  try { const r = await api("/api/seed", {magnet: b.dataset.magnet, btih: b.dataset.sembrar}); aviso(t(r.ya ? "sem.ok_ya" : "sem.ok")); b.textContent = "✓"; }
+  catch (e) { b.disabled = false; aviso(e.message); }
+});
+
+/* La cuenta de la comunidad también en Ajustes: crear apodo, usar un token, verlo, ranking y salir */
+async function pintarCuentaAjustes() {
+  const caja = $("#aj-com"); if (!caja || !INFO.local) return;
+  let yo;
+  try { yo = await api("/api/community/me"); } catch (e) { caja.innerHTML = `<h3 style="margin-top:0">${esc(t("com.titulo"))}</h3><p class="gris">${esc(t("com.no_disp"))}</p>`; return; }
+  YO = yo;
+  const enlaces = `<a href="https://thelastshelf.org/community/" target="_blank" rel="noopener">${esc(t("com.foro"))}</a> · <a href="https://thelastshelf.org/guardians/" target="_blank" rel="noopener">${esc(t("com.guardianes"))}</a>`;
+  caja.innerHTML = `<h3 style="margin-top:0">${esc(t("com.titulo"))}</h3>` + (yo.sin_cuenta ? `
+    <p class="gris peq" style="margin-top:0">${esc(t("com.unirse.p"))}</p>
+    <div class="fila"><input id="aj-com-apodo" maxlength="24" placeholder="${esc(t("com.apodo"))}"><button class="btn pri" id="aj-com-crear">${esc(t("com.crear"))}</button></div>
+    <div class="fila" style="margin-top:8px"><input id="aj-com-token" placeholder="tls_…" style="flex:1;min-width:200px"><button class="btn" id="aj-com-usar">${esc(t("com.usar"))}</button></div>
+    <p class="peq gris">${enlaces}</p>` : `
+    <p style="margin-top:0">${esc(t("com.como", {apodo: yo.apodo}))}</p>
+    <label class="gris" style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="aj-com-ranking" ${yo.ranking ? "checked" : ""}>${esc(t("com.ranking"))}</label>
+    <p class="gris peq">${esc(t("com.token_p"))}</p>
+    <div class="fila"><code class="mono peq oculto" id="aj-com-tk" style="word-break:break-all;flex:1">${esc(yo.token || "")}</code>
+      <button class="btn" id="aj-com-ver">${esc(t("com.ver_token"))}</button><button class="btn" id="aj-com-copiar">${esc(t("com.copiar"))}</button>
+      <button class="btn" id="aj-com-salir">${esc(t("com.salir"))}</button></div>
+    <p class="peq gris">${enlaces}</p>`);
+}
+document.addEventListener("click", async ev => {
+  const caja = $("#aj-com"); if (!caja || !caja.contains(ev.target)) return;
+  const id = ev.target.id;
+  const hacer = async (fn, ok) => { try { await fn(); if (ok) aviso(ok); pintarCuentaAjustes(); } catch (e) { aviso(e.message); } };
+  if (id === "aj-com-crear") return hacer(() => api("/api/community/join", {apodo: $("#aj-com-apodo").value.trim()}), t("com.hola"));
+  if (id === "aj-com-usar") return hacer(() => api("/api/community/token", {token: $("#aj-com-token").value.trim()}), t("com.hola"));
+  if (id === "aj-com-salir") return hacer(() => api("/api/community/leave", {}));
+  if (id === "aj-com-ver") return $("#aj-com-tk").classList.toggle("oculto");
+  if (id === "aj-com-copiar") { try { await navigator.clipboard.writeText(YO.token); aviso(t("com.copiado")); } catch (_) {} }
+});
+document.addEventListener("change", async ev => {
+  if (ev.target.id !== "aj-com-ranking") return;
+  try { await api("/api/c/settings", {ranking: ev.target.checked}); aviso(t(ev.target.checked ? "com.ranking_on" : "com.ranking_off")); } catch (e) { aviso(e.message); }
+});
 document.addEventListener("change", async ev => {
   if (ev.target.id !== "com-ranking") return;
   try { await api("/api/c/settings", {ranking: ev.target.checked}); aviso(t(ev.target.checked ? "com.ranking_on" : "com.ranking_off")); } catch (e) { aviso(e.message); }
@@ -1487,9 +1551,10 @@ async function estadoQbit() {
     marcarQbit(true, q.version);
     const ts = q.torrents.sort((a, b) => a.progress - b.progress);
     $("#qbit").innerHTML = `<p class="peq gris">${esc(t("q.resumen", {v: q.version, d: humano(tr.dl_info_speed), u: humano(tr.up_info_speed), c: humano(tr.up_info_data)}))}</p>
-      ${ts.length ? `<table class="rayas fija t-qbit"><tr><th>${t("ficha.torrent")}</th><th>${t("q.progreso")}</th><th class="num">↓</th><th class="num">↑</th><th class="num">${t("q.compartido")}</th><th>${t("q.estado")}</th></tr>
+      ${ts.length ? `<table class="rayas fija t-qbit"><tr><th>${t("ficha.torrent")}</th><th>${t("q.progreso")}</th><th class="num">↓</th><th class="num">↑</th><th class="num">${t("q.compartido")}</th><th>${t("q.estado")}</th><th></th></tr>
       ${ts.slice(0, 300).map(x => `<tr><td title="${esc(x.name)}">${esc(x.name)}</td><td><div class="barra-prog"><i style="width:${(x.progress * 100).toFixed(1)}%"></i></div><span class="peq gris">${esc(t("q.de", {p: (x.progress * 100).toFixed(1), t: humano(x.size)}))}${x.real > x.size * 1.05 ? ` · <span title="${esc(t("plan.piezas_ayuda"))}">${esc(t("q.real", {b: humano(x.real)}))}</span>` : ""}</span></td>
-        <td class="num">${humano(x.dlspeed)}/s</td><td class="num">${humano(x.upspeed)}/s</td><td class="num">${humano(x.uploaded)}</td><td>${esc(t("e." + x.state) === "e." + x.state ? x.state : t("e." + x.state))}</td></tr>`).join("")}</table>`
+        <td class="num">${humano(x.dlspeed)}/s</td><td class="num">${humano(x.upspeed)}/s</td><td class="num">${humano(x.uploaded)}</td><td>${esc(t("e." + x.state) === "e." + x.state ? x.state : t("e." + x.state))}</td>
+        <td><button class="btn chico" data-quitar-qbit="${esc(x.hash)}" data-nombre="${esc(x.name)}" title="${esc(t("q.quitar_tip"))}">${esc(t("q.quitar"))}</button></td></tr>`).join("")}</table>`
       : vacioHtml("🧲", esc(t("q.vacio")))}`;
   } catch (e) { marcarQbit(false); $("#qbit").innerHTML = `<div class="aviso">${t("q.error", {e: esc(e.message)})}</div>`; }
 }

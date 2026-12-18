@@ -166,6 +166,21 @@ html,body{overflow-x:clip}
 .col-mas{margin-top:14px}
 .tabla-col td.fuente{color:var(--suave);font-size:14px;white-space:nowrap}
 .fuentes{color:var(--suave);font-size:15px;margin:-6px 0 18px}
+.pre-cifras{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:26px 0 16px}
+.pre-cifras .cifra{background:var(--fondo2);border:1px solid var(--linea);border-radius:14px;padding:16px}
+.pre-cifras b{display:block;font:700 30px/1.1 var(--serif)}.pre-cifras span{color:var(--suave);font-size:14px}
+.pre-barra{display:flex;height:22px;border-radius:99px;overflow:hidden;background:var(--fondo2)}
+.pre-barra i{display:block;height:100%}
+.pre-ley{display:flex;flex-wrap:wrap;gap:16px;font-size:14px;color:var(--suave);margin:10px 0 0}
+.pre-ley i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px}
+.pre-h3{font:700 20px var(--serif);margin:34px 0 10px}
+.pre-linea{background:var(--fondo2);border:1px solid var(--linea);border-radius:14px;padding:14px}
+.pre-linea svg{display:block;width:100%;height:auto}
+.pre-dos{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:22px}
+.pre-caja{background:var(--carta);border:1px solid var(--linea);border-radius:14px;padding:20px}
+.pre-caja h3{font:700 19px var(--serif);margin:0 0 8px}.pre-caja p{color:var(--suave);font-size:15.5px}
+.pre-ayuda{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pre-ayuda b{display:block;font:700 24px var(--serif);color:var(--ambar2)}.pre-ayuda span{color:var(--suave);font-size:13.5px}
+@media (max-width:820px){.pre-cifras{grid-template-columns:1fr 1fr}.pre-dos{grid-template-columns:1fr}}
 .nota-col{color:var(--tenue);font-size:14px;margin-top:14px}
 @media (max-width:700px){.tabla-col .opc{display:none}}
 /* donar */
@@ -234,6 +249,7 @@ footer .fila{display:flex;flex-wrap:wrap;gap:12px 26px;align-items:center}
     <a href="#shelf" data-t="nav.estante">The shelf</a>
     <a href="#support" data-t="nav.donar">Donate</a>
     <a href="community/" data-t="nav.comunidad">Community</a>
+    <a href="map/" data-t="nav.mapa">Map</a>
     <a href="guardians/" data-t="nav.guardianes">Guardians</a>
     <a href="https://git.thelastshelf.org/thelastshelf/lastshelf" data-t="nav.codigo">Code</a>
     <a href="#download" data-t="nav.descargar" style="color:var(--ambar2);font-weight:700">Download</a>
@@ -350,6 +366,26 @@ footer .fila{display:flex;flex-wrap:wrap;gap:12px 26px;align-items:center}
     </table>
     <button class="boton segundo col-mas" id="col-mas" data-t="col.mas">Show all collections</button>
     <p class="nota-col" data-h="col.nota">Seeder counts from the public torrent list. The red bars are where your disk helps most: <b>adopt</b> one of those torrents from the app and it stops being at risk.</p>
+  </div>
+</section>
+
+<section id="preservation">
+  <div class="ancho">
+    <div class="antetitulo" data-t="pre.ante">Preservation</div>
+    <h2 data-t="pre.titulo">How much is safe today, and how much is slipping away.</h2>
+    <p style="color:var(--suave);max-width:780px" data-t="pre.p">Every night we ask the tracker how many people seed each of the public library torrents. A torrent that nobody seeds can no longer be downloaded from anyone: its books are one hard drive away from being lost. This is today's picture, and how it changes day by day.</p>
+    <div class="pre-cifras" id="pre-cifras"></div>
+    <div class="pre-barra" id="pre-barra"></div>
+    <div class="pre-ley" id="pre-ley"></div>
+    <h3 class="pre-h3" data-t="pre.linea">Day by day</h3>
+    <div class="pre-linea" id="pre-linea"></div>
+    <div class="pre-dos">
+      <div class="pre-caja"><h3 data-t="pre.ayuda.t">What The Last Shelf users keep</h3><div id="pre-ayuda"></div></div>
+      <div class="pre-caja"><h3 data-t="pre.como.t">How we split the work</h3>
+        <p data-t="pre.como.p1">Most people can lend 1 GB, not 3 TB. So the rare torrents are split into blocks of about 1 GB, and every person who donates space gets a different block: the one the fewest people keep. A thousand people with 1 GB each cover a thousand different blocks.</p>
+        <p data-t="pre.como.p2">Each block shows up on the map with who keeps it, by nickname only if they chose to appear, otherwise “anonymous”.</p>
+        <a class="boton segundo" href="map/" data-t="pre.mapa">Open the torrent map</a></div>
+    </div>
   </div>
 </section>
 
@@ -500,7 +536,7 @@ es: {
  "como.pz.ej":"Un libro de un paquete de 3 TB ≈ 256 MB de descarga.","como.pz.pie":"Cada cuadro es una pieza del paquete. Solo bajas las iluminadas.","como.captura":"Mis libros en The Last Shelf",
  "obj.ante":"Objetivos","obj.titulo":"Dónde estamos, a dónde vamos.",
  "obj.c1":"registros en el catálogo",
- "nav.estante":"El estante","nav.donar":"Donar",
+ "pre.ante":"Preservación","pre.titulo":"Cuánto está a salvo hoy, y cuánto se nos está yendo.","pre.p":"Cada noche le preguntamos al tracker cuánta gente comparte cada uno de los torrents públicos de las bibliotecas. Un torrent que nadie comparte ya no se puede bajar de nadie: sus libros están a un disco duro de perderse. Esta es la foto de hoy, y cómo cambia día a día.","pre.linea":"Día a día","pre.ayuda.t":"Lo que guarda la gente de The Last Shelf","pre.como.t":"Cómo repartimos el trabajo","pre.como.p1":"Casi todos pueden prestar 1 GB, no 3 TB. Por eso los torrents raros se parten en bloques de ~1 GB, y cada persona que dona espacio recibe un bloque distinto: el que menos gente guarda. Mil personas con 1 GB cubren mil bloques distintos.","pre.como.p2":"Cada bloque aparece en el mapa con quién lo guarda: con su apodo solo si eligió aparecer; si no, «anonymous».","pre.mapa":"Abrir el mapa de torrents","pre.c.cero":"sin nadie compartiendo","pre.c.uno":"con un solo seeder","pre.c.riesgo":"con 2–3 seeders","pre.c.salvo":"con 4 o más","pre.l.cero":"nadie","pre.l.uno":"1 seeder","pre.l.riesgo":"2–3","pre.l.pocos":"4–10","pre.l.bien":"más de 10","pre.a.personas":"personas compartiendo con el programa (24 h)","pre.a.bytes":"guardado por ellas","pre.a.libros":"libros guardados","pre.a.raros":"torrents raros adoptados","pre.sin":"El primer censo se hace esta noche.","pre.l.perdido":"nadie lo comparte","pre.l.enriesgo":"1–3 seeders","pre.l.asalvo":"4 o más","pre.uno_dia":"La línea crece un punto cada día.","nav.mapa":"Mapa","nav.estante":"El estante","nav.donar":"Donar",
  "col.ante":"El estante","col.titulo":"Todo lo que alcanza el programa.",
  "col.p":"The Last Shelf indexa todos los torrents públicos de las bibliotecas en la sombra: libros, artículos, cómics y revistas. Nunca tienes que bajar un torrent entero: eliges un solo libro y el programa trae solo sus piezas.",
  "col.c1":"libros y artículos en el catálogo","col.c2":"torrents públicos","col.c3":"de libros en total","col.c4":"torrents con menos de 4 seeders",
@@ -579,7 +615,7 @@ pt: {
  "como.pz.ej":"Um livro de um pacote de 3 TB ≈ 256 MB de download.","como.pz.pie":"Cada quadrado é uma peça do pacote. Você só baixa as destacadas.","como.captura":"Meus livros no The Last Shelf",
  "obj.ante":"Objetivos","obj.titulo":"Onde estamos, para onde vamos.",
  "obj.c1":"registros no catálogo",
- "nav.estante":"A estante","nav.donar":"Doar",
+ "pre.ante":"Preservação","pre.titulo":"Quanto está a salvo hoje, e quanto está escapando.","pre.p":"Toda noite perguntamos ao tracker quantas pessoas semeiam cada um dos torrents públicos das bibliotecas. Um torrent que ninguém semeia não pode mais ser baixado de ninguém: seus livros estão a um disco rígido de se perder. Esta é a foto de hoje, e como muda dia a dia.","pre.linea":"Dia a dia","pre.ayuda.t":"O que a gente do The Last Shelf guarda","pre.como.t":"Como dividimos o trabalho","pre.como.p1":"Quase todos podem emprestar 1 GB, não 3 TB. Por isso os torrents raros são divididos em blocos de ~1 GB, e cada pessoa que doa espaço recebe um bloco diferente: o que menos gente guarda. Mil pessoas com 1 GB cobrem mil blocos diferentes.","pre.como.p2":"Cada bloco aparece no mapa com quem o guarda: pelo apelido só se a pessoa escolheu aparecer; senão, «anonymous».","pre.mapa":"Abrir o mapa de torrents","pre.c.cero":"sem ninguém semeando","pre.c.uno":"com um só seeder","pre.c.riesgo":"com 2–3 seeders","pre.c.salvo":"com 4 ou mais","pre.l.cero":"ninguém","pre.l.uno":"1 seeder","pre.l.riesgo":"2–3","pre.l.pocos":"4–10","pre.l.bien":"mais de 10","pre.a.personas":"pessoas semeando com o app (24 h)","pre.a.bytes":"guardado por elas","pre.a.libros":"livros guardados","pre.a.raros":"torrents raros adotados","pre.sin":"O primeiro censo roda hoje à noite.","pre.l.perdido":"ninguém semeia","pre.l.enriesgo":"1–3 seeders","pre.l.asalvo":"4 ou mais","pre.uno_dia":"A linha cresce um ponto por dia.","nav.mapa":"Mapa","nav.estante":"A estante","nav.donar":"Doar",
  "col.ante":"A estante","col.titulo":"Tudo o que o app alcança.",
  "col.p":"O The Last Shelf indexa todos os torrents públicos das bibliotecas-sombra: livros, artigos, quadrinhos e revistas. Você nunca precisa baixar um torrent inteiro: escolhe um só livro e o app traz só as peças dele.",
  "col.c1":"livros e artigos no catálogo","col.c2":"torrents públicos","col.c3":"de livros no total","col.c4":"torrents com menos de 4 seeders",
@@ -719,6 +755,47 @@ function pintarCuentas(d) {
     ${(d.metas || []).map(m => `<div class="meta-don"><div class="fila-c"><span><b>${escH(m.nombre)}</b></span><b>${usd(m.juntado)} / ${usd(m.usd)}</b></div>
       <div class="barra-meta"><i style="width:${m.usd ? Math.min(100, Math.round(100 * m.juntado / m.usd)) : 0}%"></i></div>${m.nota ? `<small>${escH(m.nota)}</small>` : ""}</div>`).join("")}</div>`;
 }
+
+// Preservación: censo diario de seeders (lo hace el servidor cada noche con el tracker)
+const PRE_COL = {cero: "#8a8580", uno: "#ef4444", riesgo: "#f97316", pocos: "#eab308", bien: "#10b981"};
+const PRE_EN = {"pre.c.cero": "with nobody seeding", "pre.c.uno": "with a single seeder", "pre.c.riesgo": "with 2–3 seeders", "pre.c.salvo": "with 4 or more",
+  "pre.l.cero": "nobody", "pre.l.uno": "1 seeder", "pre.l.riesgo": "2–3", "pre.l.pocos": "4–10", "pre.l.bien": "more than 10",
+  "pre.a.personas": "people seeding with the app (24 h)", "pre.a.bytes": "kept by them", "pre.a.libros": "books kept", "pre.a.raros": "rare torrents adopted",
+  "pre.sin": "The first census runs tonight.", "pre.l.perdido": "nobody seeds", "pre.l.enriesgo": "1–3 seeders", "pre.l.asalvo": "4 or more", "pre.uno_dia": "The line grows one point every day."};
+const ptx = (k, v) => { let x = tx(k); if (x === k) x = PRE_EN[k] || k; for (const [a, b] of Object.entries(v || {})) x = x.split("{" + a + "}").join(b); return x; };
+const tb = b => b >= 1e15 ? (b / 1e15).toFixed(2) + " PB" : b >= 1e12 ? Math.round(b / 1e12) + " TB" : b >= 1e9 ? (b / 1e9).toFixed(1) + " GB" : Math.round(b / 1e6) + " MB";
+let PRE = null;
+function pintarPreservacion() {
+  if (!PRE || !PRE.hoy) { const c = document.getElementById("pre-cifras"); if (c) c.innerHTML = `<p class="nota-col">${escH(ptx("pre.sin"))}</p>`; return; }
+  const g = PRE.hoy.grupos, total = PRE.hoy.bytes || 1;
+  const salvo = {torrents: g.pocos.torrents + g.bien.torrents, bytes: g.pocos.bytes + g.bien.bytes};
+  document.getElementById("pre-cifras").innerHTML = [["cero", g.cero], ["uno", g.uno], ["riesgo", g.riesgo], ["salvo", salvo]].map(([k, x]) =>
+    `<div class="cifra"><b style="color:${PRE_COL[k] || "#10b981"}">${tb(x.bytes)}</b><span>${corto(x.torrents)} torrents ${escH(ptx("pre.c." + k))}</span></div>`).join("");
+  document.getElementById("pre-barra").innerHTML = ["cero", "uno", "riesgo", "pocos", "bien"].map(k =>
+    `<i style="width:${(100 * g[k].bytes / total).toFixed(2)}%;background:${PRE_COL[k]}" title="${escH(ptx("pre.l." + k))}: ${tb(g[k].bytes)}"></i>`).join("");
+  document.getElementById("pre-ley").innerHTML = ["cero", "uno", "riesgo", "pocos", "bien"].map(k =>
+    `<span><i style="background:${PRE_COL[k]}"></i>${escH(ptx("pre.l." + k))}</span>`).join("");
+  // línea del tiempo: TB sin nadie, en riesgo (1–3) y a salvo (4+)
+  const H = PRE.historia || [], W = 900, A = 220, m = 34;
+  const series = [["perdido", h => h.grupos.cero.bytes, PRE_COL.cero], ["enriesgo", h => h.grupos.uno.bytes + h.grupos.riesgo.bytes, PRE_COL.uno],
+                  ["asalvo", h => h.grupos.pocos.bytes + h.grupos.bien.bytes, PRE_COL.bien]];
+  const max = Math.max(1, ...H.flatMap(h => series.map(s => s[1](h))));
+  const X = i => m + (H.length > 1 ? i * (W - 2 * m) / (H.length - 1) : (W - 2 * m) / 2), Y = v => A - 24 - v / max * (A - 44);
+  let svg = `<svg viewBox="0 0 ${W} ${A}" role="img">`;
+  for (const f of [0, .5, 1]) svg += `<line x1="${m}" x2="${W - m}" y1="${Y(max * f)}" y2="${Y(max * f)}" stroke="#3a3128"/><text x="2" y="${Y(max * f) + 4}" fill="#8a7f70" font-size="11">${tb(max * f)}</text>`;
+  for (const [k, f, c] of series) {
+    const pts = H.map((h, i) => `${X(i).toFixed(1)},${Y(f(h)).toFixed(1)}`);
+    if (pts.length > 1) svg += `<polyline points="${pts.join(" ")}" fill="none" stroke="${c}" stroke-width="2.5" stroke-linejoin="round"/>`;
+    H.forEach((h, i) => svg += `<circle cx="${X(i)}" cy="${Y(f(h))}" r="3.5" fill="${c}"><title>${escH(h.fecha)} · ${escH(ptx("pre.l." + k))}: ${tb(f(h))}</title></circle>`);
+  }
+  if (H.length) svg += `<text x="${m}" y="${A - 4}" fill="#8a7f70" font-size="11">${escH(H[0].fecha)}</text><text x="${W - m}" y="${A - 4}" fill="#8a7f70" font-size="11" text-anchor="end">${escH(H[H.length - 1].fecha)}</text>`;
+  svg += "</svg>";
+  document.getElementById("pre-linea").innerHTML = svg + `<div class="pre-ley">${series.map(([k, , c]) => `<span><i style="background:${c}"></i>${escH(ptx("pre.l." + k))}</span>`).join("")}${H.length < 2 ? `<span>· ${escH(ptx("pre.uno_dia"))}</span>` : ""}</div>`;
+  const a = PRE.hoy.ayuda || {};
+  document.getElementById("pre-ayuda").innerHTML = `<div class="pre-ayuda">${[[corto(a.personas || 0), "personas"], [tb(a.bytes || 0), "bytes"], [corto(a.libros || 0), "libros"], [corto(a.torrents_raros || 0), "raros"]]
+    .map(([v, k]) => `<div><b>${v}</b><span>${escH(ptx("pre.a." + k))}</span></div>`).join("")}</div>`;
+}
+fetch(CATALOGO + "/api/preservation").then(r => r.ok ? r.json() : null).then(d => { PRE = d; pintarPreservacion(); }).catch(() => pintarPreservacion());
 
 // rejilla de piezas: unas pocas iluminadas en medio de muchas
 const rej = document.getElementById("rejilla");
