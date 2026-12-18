@@ -16,6 +16,8 @@ import html
 import csv
 import gzip
 import json
+import ssl
+import socket
 import os
 import re
 import sys
@@ -89,6 +91,23 @@ def config():
 _BUENO = {"url": None}  # el último servidor que respondió
 
 
+def _motivo_red(e):
+    """Motivo de un fallo de red en palabras fijas (Windows los da en el idioma del sistema)."""
+    r = getattr(e, "reason", e)
+    n = getattr(r, "winerror", None) or getattr(r, "errno", None)
+    if isinstance(r, socket.timeout) or isinstance(e, socket.timeout) or n in (10060, 110):
+        return "no respondió a tiempo"
+    if isinstance(r, socket.gaierror):
+        return "no existe esa dirección"
+    if n in (10054, 104):
+        return "se cortó la conexión"
+    if n in (10061, 111):
+        return "nadie escucha en esa dirección"
+    if isinstance(r, ssl.SSLError):
+        return "falló la conexión segura (https)"
+    return str(r)
+
+
 def remoto(camino, cuerpo=None, timeout=120):
     """Llama al servidor del catálogo. En Ajustes puede haber varios (separados por espacios):
     si uno no responde se prueba el siguiente."""
@@ -122,7 +141,7 @@ def remoto(camino, cuerpo=None, timeout=120):
                 msg = str(e)
             raise RuntimeError(f"servidor: {msg}")
         except (urllib.error.URLError, OSError) as e:
-            ultimo = f"no puedo conectar con {base} ({getattr(e, 'reason', e)})"
+            ultimo = f"no puedo conectar con {base} ({_motivo_red(e)})"
     raise RuntimeError(ultimo)
 
 
@@ -585,7 +604,25 @@ def renombrar(escribir=print):
 
 LEIBLES = {"epub", "pdf", "mobi", "azw", "azw3", "djvu", "djv", "fb2", "cbz", "cbr", "cb7", "txt", "rtf",
            "doc", "docx", "odt", "chm", "lit", "htm", "html", "kfx", "pdb", "lrf", "zip", "rar", "7z"}
-_MIS = {"rutas": set(), "meta": {}}
+_MIS = {"rutas": set(), "meta": {}, "sin_ficha": {}, "servidor": None}
+
+
+def _cargar_fichas():
+    """Fichas del catálogo de tus libros, guardadas en disco para no preguntarlas en cada arranque
+    (con el catálogo completo, cada ficha son varias lecturas en el disco del servidor)."""
+    servidor = config().get("servidor")
+    if _MIS["servidor"] == servidor:
+        return
+    d = leer_json("fichas.json", {})
+    if d.get("servidor") == servidor:
+        _MIS["meta"], _MIS["sin_ficha"] = d.get("fichas", {}), d.get("sin_ficha", {})
+    else:  # otro catálogo: empezar de cero
+        _MIS["meta"], _MIS["sin_ficha"] = {}, {}
+    _MIS["servidor"] = servidor
+
+
+def _guardar_fichas():
+    guardar_json("fichas.json", {"servidor": _MIS["servidor"], "fichas": _MIS["meta"], "sin_ficha": _MIS["sin_ficha"]})
 
 
 def _id_ruta(ruta):
@@ -813,13 +850,22 @@ def mis_libros():
     for x in libros:
         if not re.fullmatch(r"[0-9a-f]{32}", x["clave"] or "") and x.get("existe", True) and x.get("progreso", 1) >= 1:
             x["md5_calc"] = md5_de_archivo(x["ruta"])
-    faltan = list({k for x in libros for k in (x["clave"], x.get("md5_calc")) if k and k not in _MIS["meta"]})
-    for i in range(0, len(faltan), 20000):
+    _cargar_fichas()
+    ahora = time.time()
+    faltan = list({k for x in libros for k in (x["clave"], x.get("md5_calc"))
+                   if k and k not in _MIS["meta"] and ahora - _MIS["sin_ficha"].get(k, 0) > 7 * 86400})
+    for i in range(0, len(faltan), 2000):
+        trozo = faltan[i:i + 2000]
         try:
-            _MIS["meta"].update(remoto("/api/identificar", {"claves": faltan[i:i + 20000]}))
+            r = remoto("/api/identificar", {"claves": trozo})
         except RuntimeError:
             avisos.append("Sin conexión con el catálogo: algunos libros salen sin título.")
             break
+        _MIS["meta"].update(r)
+        for k in trozo:  # el catálogo no lo tiene: no volver a preguntar en una semana
+            if k not in r:
+                _MIS["sin_ficha"][k] = ahora
+        _guardar_fichas()  # por trozos: si se cierra a medias, lo ya preguntado no se repite
     quiero = set(leer_json("listas.json", {}).get("quiero", {}))
     for x in libros:
         x["libro"] = _MIS["meta"].get(x["clave"]) or _MIS["meta"].get(x.get("md5_calc") or "")

@@ -103,6 +103,31 @@ section{padding:92px 0;border-top:1px solid var(--linea)}
 .cifra b{display:block;font:700 clamp(30px,4vw,42px)/1.1 var(--serif);color:var(--ambar2)}
 .cifra span{font-size:14px;color:var(--suave)}
 @media (max-width:820px){.cifras{grid-template-columns:1fr 1fr}}
+/* colecciones */
+.resumen-col{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin:30px 0 26px}
+@media (max-width:820px){.resumen-col{grid-template-columns:1fr 1fr}}
+.tabla-col{width:100%;border-collapse:collapse;font-size:15px}
+.tabla-col th{text-align:left;font:600 12px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--tenue);padding:8px 10px;border-bottom:1px solid var(--linea)}
+.tabla-col td{padding:9px 10px;border-bottom:1px solid var(--linea);vertical-align:middle}
+.tabla-col th.n{text-align:right}
+.tabla-col td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--suave)}
+.tabla-col tr.meta td:first-child::after{content:" · metadata";color:var(--tenue);font-size:13px}
+.barra-riesgo{position:relative;height:8px;border-radius:99px;background:rgba(255,255,255,.07);min-width:90px;overflow:hidden}
+.barra-riesgo i{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,#c0583a,#e0913c);border-radius:99px}
+.col-mas{margin-top:14px}
+.tabla-col td.fuente{color:var(--suave);font-size:14px;white-space:nowrap}
+.fuentes{color:var(--suave);font-size:15px;margin:-6px 0 18px}
+.nota-col{color:var(--tenue);font-size:14px;margin-top:14px}
+@media (max-width:700px){.tabla-col .opc{display:none}}
+/* donar */
+.donar{margin-top:30px;background:var(--carta);border:1px solid var(--linea);border-radius:14px;padding:22px 24px}
+.donar h3{margin:0 0 6px}
+.cartera{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--linea)}
+.cartera:first-of-type{border-top:0}
+.cartera b{min-width:110px}
+.cartera code{flex:1;min-width:200px;word-break:break-all;font-size:13.5px;background:var(--fondo2);padding:7px 10px;border-radius:8px;border:1px solid var(--linea)}
+.cartera button{background:transparent;color:var(--tinta);border:1px solid var(--linea);border-radius:8px;padding:6px 12px;font:inherit;font-size:14px;cursor:pointer}
+.cartera button:hover{border-color:var(--ambar)}
 .objetivos{list-style:none;margin:0;padding:0;display:grid;gap:12px}
 .objetivos li{display:flex;gap:14px;align-items:flex-start;background:var(--carta);border:1px solid var(--linea);border-radius:12px;padding:16px 18px}
 .objetivos .estado{flex:none;font:700 12px/1 var(--sans);letter-spacing:.06em;text-transform:uppercase;padding:6px 9px;border-radius:999px;margin-top:2px}
@@ -152,7 +177,9 @@ footer .fila{display:flex;flex-wrap:wrap;gap:12px 26px;align-items:center}
     <a href="#story" data-t="nav.historia">Story</a>
     <a href="#mission" data-t="nav.mision">Mission</a>
     <a href="#how" data-t="nav.como">How it works</a>
+    <a href="#shelf" data-t="nav.estante">The shelf</a>
     <a href="#goals" data-t="nav.objetivos">Goals</a>
+    <a href="#support" data-t="nav.donar">Donate</a>
     <a href="#faq" data-t="nav.faq">FAQ</a>
     <a href="#download" data-t="nav.descargar">Download</a>
   </nav>
@@ -242,12 +269,33 @@ footer .fila{display:flex;flex-wrap:wrap;gap:12px 26px;align-items:center}
   </div>
 </section>
 
+<section id="shelf">
+  <div class="ancho">
+    <div class="antetitulo" data-t="col.ante">The shelf</div>
+    <h2 data-t="col.titulo">Everything the app can reach.</h2>
+    <p style="color:var(--suave);max-width:760px" data-t="col.p">The Last Shelf indexes every public torrent of the shadow libraries: books, papers, comics and magazines. You never have to download a whole torrent: pick a single book and the app fetches just its pieces.</p>
+    <div class="resumen-col">
+      <div class="cifra"><b data-vivo="registros">157M</b><span data-t="col.c1">books and papers in the catalog</span></div>
+      <div class="cifra"><b data-col="torrents">25,497</b><span data-t="col.c2">public torrents</span></div>
+      <div class="cifra"><b data-col="tamano">1.56 PB</b><span data-t="col.c3">of books, all together</span></div>
+      <div class="cifra"><b data-col="riesgo">17,096</b><span data-t="col.c4">torrents with fewer than 4 seeders</span></div>
+    </div>
+    <p class="fuentes" id="fuentes"></p>
+    <table class="tabla-col">
+      <thead><tr><th data-t="col.th1">Collection</th><th class="opc" data-t="col.th5">Source</th><th class="n" data-t="col.th2">Torrents</th><th class="n" data-t="col.th3">Size</th><th class="opc" data-t="col.th4">At risk (fewer than 4 seeders)</th></tr></thead>
+      <tbody id="colecciones"></tbody>
+    </table>
+    <button class="boton segundo col-mas" id="col-mas" data-t="col.mas">Show all collections</button>
+    <p class="nota-col" data-h="col.nota">Seeder counts from the public torrent list. The red bars are where your disk helps most: <b>adopt</b> one of those torrents from the app and it stops being at risk.</p>
+  </div>
+</section>
+
 <section id="goals">
   <div class="ancho">
     <div class="antetitulo" data-t="obj.ante">Goals</div>
     <h2 data-t="obj.titulo">Where we are, where we're going.</h2>
     <div class="cifras">
-      <div class="cifra"><b>62M+</b><span data-t="obj.c1">files in the catalog</span></div>
+      <div class="cifra"><b data-vivo="registros">157M</b><span data-t="obj.c1">records in the catalog</span></div>
       <div class="cifra"><b>25k+</b><span data-t="obj.c2">public torrents</span></div>
       <div class="cifra"><b>3</b><span data-t="obj.c3">languages</span></div>
       <div class="cifra"><b>0</b><span data-t="obj.c4">accounts or paywalls</span></div>
@@ -255,7 +303,8 @@ footer .fila{display:flex;flex-wrap:wrap;gap:12px 26px;align-items:center}
     <ul class="objetivos">
       <li><span class="estado hecho" data-t="obj.hecho">Done</span><div><b data-t="obj.1.t">Pick and download only what you want</b><small data-t="obj.1.p">Search, lists, rules, qBittorrent integration, built-in reader, covers.</small></div></li>
       <li><span class="estado hecho" data-t="obj.hecho">Done</span><div><b data-t="obj.2.t">Piece engine for giant packages</b><small data-t="obj.2.p">Single books out of multi-terabyte archives, verified and seeded.</small></div></li>
-      <li><span class="estado ahora" data-t="obj.ahora">Now</span><div><b data-t="obj.3.t">Full public catalog online</b><small data-t="obj.3.p">All 62 million records with fast search, behind multiple mirrors.</small></div></li>
+      <li><span class="estado hecho" data-t="obj.hecho">Done</span><div><b data-t="obj.3.t">Full public catalog online</b><small data-t="obj.3.p">All 157 million records, books and papers, searchable in under a second.</small></div></li>
+      <li><span class="estado ahora" data-t="obj.ahora">Now</span><div><b data-t="obj.7.t">Public release</b><small data-t="obj.7.p">Code on GitHub and Codeberg, the Windows app, and catalog mirrors run by the community.</small></div></li>
       <li><span class="estado luego" data-t="obj.luego">Next</span><div><b data-t="obj.4.t">Every book with at least 3 seeders</b><small data-t="obj.4.p">A public health map of the torrents and a community push to adopt the weakest ones.</small></div></li>
       <li><span class="estado luego" data-t="obj.luego">Next</span><div><b data-t="obj.5.t">The catalog itself as a torrent</b><small data-t="obj.5.p">So anyone can run their own mirror, and the project never depends on a single server.</small></div></li>
       <li><span class="estado luego" data-t="obj.luego">Next</span><div><b data-t="obj.6.t">More languages, more platforms</b><small data-t="obj.6.p">Translations by the community, a macOS app, and a phone-friendly reader.</small></div></li>
@@ -287,8 +336,13 @@ footer .fila{display:flex;flex-wrap:wrap;gap:12px 26px;align-items:center}
         <li data-h="apo.2"><b>Adopt</b> a nearly dead torrent, or <b>donate disk space</b> from the app.</li>
         <li data-h="apo.3"><b>Translate</b> the app into your language, report bugs, write docs.</li>
         <li data-h="apo.4"><b>Run a catalog mirror</b> to make the project harder to take down.</li>
-        <li data-h="apo.5"><b>Donate</b> for servers, with the 💜 link inside the app.</li>
+        <li data-h="apo.5"><b>Donate</b> for servers, with the addresses below or the 💜 link inside the app.</li>
       </ul>
+      <div class="donar" id="donate">
+        <h3 data-t="apo.don.t">Donate</h3>
+        <p style="color:var(--suave);margin:0 0 8px;font-size:15.5px" data-t="apo.don.p">Crypto keeps both you and the project private. Every address here comes straight from our catalog server.</p>
+        <div id="carteras"><p class="nota-col" style="margin:0" data-t="apo.don.pronto">Donation addresses are coming very soon. Meanwhile, seeding is the best donation.</p></div>
+      </div>
     </div>
     <div class="caja-apoyo">
       <h3 data-t="apo.caja.t">Transparent by design</h3>
@@ -320,6 +374,7 @@ footer .fila{display:flex;flex-wrap:wrap;gap:12px 26px;align-items:center}
       <span>The Last Shelf · AGPL-3.0</span>
       <a data-enlace="codigo" href="#" data-t="pie.codigo">Source code</a>
       <a href="#support" data-t="pie.apoyo">Support</a>
+      <a href="mailto:thelastshelf@tutamail.com"><span data-t="pie.contacto">Contact</span>: thelastshelf@tutamail.com</a>
     </div>
   </div>
 </footer>
@@ -327,6 +382,7 @@ footer .fila{display:flex;flex-wrap:wrap;gap:12px 26px;align-items:center}
 <script>
 // Enlaces: rellenar cuando exista el repositorio. Si están vacíos, el botón sale como "Pronto".
 const ENLACES = { exe: "", codigo: "", docker: "" };
+let LANG_ACTUAL = "en", COLS = null, TODAS = false;
 
 const T = {
 es: {
@@ -355,11 +411,22 @@ es: {
  "como.pz.p2":"El motor de piezas integrado pide al enjambre solo las piezas que contienen tu libro, lo saca, comprueba su huella (md5) y sigue compartiendo esas piezas. Los otros libros completos que venían con ellas se guardan como «extras».",
  "como.pz.ej":"Un libro de un paquete de 3 TB ≈ 256 MB de descarga.","como.pz.pie":"Cada cuadro es una pieza del paquete. Solo bajas las iluminadas.","como.captura":"Mis libros en The Last Shelf",
  "obj.ante":"Objetivos","obj.titulo":"Dónde estamos, a dónde vamos.",
- "obj.c1":"archivos en el catálogo","obj.c2":"torrents públicos","obj.c3":"idiomas","obj.c4":"cuentas o pagos",
+ "obj.c1":"registros en el catálogo",
+ "nav.estante":"El estante","nav.donar":"Donar",
+ "col.ante":"El estante","col.titulo":"Todo lo que alcanza el programa.",
+ "col.p":"The Last Shelf indexa todos los torrents públicos de las bibliotecas en la sombra: libros, artículos, cómics y revistas. Nunca tienes que bajar un torrent entero: eliges un solo libro y el programa trae solo sus piezas.",
+ "col.c1":"libros y artículos en el catálogo","col.c2":"torrents públicos","col.c3":"de libros en total","col.c4":"torrents con menos de 4 seeders",
+ "col.th1":"Colección","col.th2":"Torrents","col.th3":"Tamaño","col.th4":"En riesgo (menos de 4 seeders)",
+ "col.th5":"Fuente","col.fuentes":"Torrents publicados por:","col.mas":"Ver todas las colecciones","col.menos":"Ver menos",
+ "col.nota":"Seeders según la lista pública de torrents. Las barras rojas son donde tu disco ayuda más: <b>adopta</b> uno de esos torrents desde el programa y deja de estar en riesgo.",
+ "obj.7.t":"Lanzamiento público","obj.7.p":"Código en GitHub y Codeberg, el programa para Windows y espejos del catálogo mantenidos por la comunidad.",
+ "apo.don.t":"Donar","apo.don.p":"Las criptomonedas mantienen tu privacidad y la del proyecto. Cada dirección de aquí viene directo de nuestro servidor del catálogo.",
+ "apo.don.pronto":"Las direcciones para donar llegan muy pronto. Mientras, compartir (seedear) es la mejor donación.",
+ "apo.copiar":"Copiar","apo.copiado":"¡Copiado!","apo.abrir":"Abrir","obj.c2":"torrents públicos","obj.c3":"idiomas","obj.c4":"cuentas o pagos",
  "obj.hecho":"Hecho","obj.ahora":"Ahora","obj.luego":"Después",
  "obj.1.t":"Elegir y bajar solo lo que quieres","obj.1.p":"Búsqueda, listas, reglas, integración con qBittorrent, lector integrado, portadas.",
  "obj.2.t":"Motor de piezas para paquetes gigantes","obj.2.p":"Libros sueltos sacados de archivos de varios terabytes, verificados y compartidos.",
- "obj.3.t":"Catálogo público completo en línea","obj.3.p":"Los 62 millones de registros con búsqueda rápida, detrás de varios espejos.",
+ "obj.3.t":"Catálogo público completo en línea","obj.3.p":"Los 157 millones de registros, libros y artículos, con búsqueda en menos de un segundo.",
  "obj.4.t":"Cada libro con al menos 3 seeders","obj.4.p":"Un mapa público de la salud de los torrents y un empujón de la comunidad para adoptar los más débiles.",
  "obj.5.t":"El propio catálogo como torrent","obj.5.p":"Para que cualquiera monte su espejo y el proyecto nunca dependa de un solo servidor.",
  "obj.6.t":"Más idiomas, más plataformas","obj.6.p":"Traducciones de la comunidad, app para macOS y un lector cómodo en el móvil.",
@@ -375,7 +442,7 @@ es: {
  "apo.2":"<b>Adopta</b> un torrent casi muerto o <b>dona espacio</b> desde el programa.",
  "apo.3":"<b>Traduce</b> el programa a tu idioma, reporta errores, escribe guías.",
  "apo.4":"<b>Monta un espejo del catálogo</b> para que el proyecto sea más difícil de tumbar.",
- "apo.5":"<b>Dona</b> para los servidores, con el enlace 💜 dentro del programa.",
+ "apo.5":"<b>Dona</b> para los servidores, con las direcciones de abajo o el enlace 💜 dentro del programa.",
  "apo.caja.t":"Transparente por diseño","apo.caja.p1":"Las donaciones solo van a servidores, dominios y discos. Publicamos lo que entra y lo que sale.",
  "apo.caja.p2":"Donar nunca desbloquea nada: todos tienen el mismo programa, el mismo catálogo y la misma velocidad.",
  "faq.ante":"Preguntas","faq.titulo":"Preguntas.",
@@ -387,7 +454,7 @@ es: {
  "faq.6.q":"¿Cuánto cuesta?","faq.6.a":"Nada, nunca. No hay cuentas, ni planes premium, ni velocidad de pago. Las donaciones son bienvenidas y solo pagan servidores.",
  "pie.aviso":"The Last Shelf es un proyecto independiente, sin relación con Anna's Archive, Library Genesis, Z-Library, Sci-Hub ni ninguna otra biblioteca. No aloja libros. Cada quien baja y comparte por BitTorrent bajo su propia responsabilidad.",
  "pie.gracias":"Gracias a <b>Anna's Archive</b>, <b>Library Genesis</b>, <b>Z-Library</b>, <b>Sci-Hub</b> y a toda la gente que siembra. 📚",
- "pie.codigo":"Código fuente","pie.apoyo":"Apoyar"
+ "pie.codigo":"Código fuente","pie.apoyo":"Apoyar","pie.contacto":"Contacto"
 },
 pt: {
  "nav.historia":"História","nav.mision":"Missão","nav.como":"Como funciona","nav.objetivos":"Objetivos","nav.faq":"Perguntas","nav.descargar":"Baixar",
@@ -415,11 +482,22 @@ pt: {
  "como.pz.p2":"O motor de peças integrado pede ao enxame só as peças que contêm seu livro, extrai, confere a impressão digital (md5) e continua compartilhando essas peças. Os outros livros completos que vieram junto ficam como «extras».",
  "como.pz.ej":"Um livro de um pacote de 3 TB ≈ 256 MB de download.","como.pz.pie":"Cada quadrado é uma peça do pacote. Você só baixa as destacadas.","como.captura":"Meus livros no The Last Shelf",
  "obj.ante":"Objetivos","obj.titulo":"Onde estamos, para onde vamos.",
- "obj.c1":"arquivos no catálogo","obj.c2":"torrents públicos","obj.c3":"idiomas","obj.c4":"contas ou pagamentos",
+ "obj.c1":"registros no catálogo",
+ "nav.estante":"A estante","nav.donar":"Doar",
+ "col.ante":"A estante","col.titulo":"Tudo o que o app alcança.",
+ "col.p":"O The Last Shelf indexa todos os torrents públicos das bibliotecas-sombra: livros, artigos, quadrinhos e revistas. Você nunca precisa baixar um torrent inteiro: escolhe um só livro e o app traz só as peças dele.",
+ "col.c1":"livros e artigos no catálogo","col.c2":"torrents públicos","col.c3":"de livros no total","col.c4":"torrents com menos de 4 seeders",
+ "col.th1":"Coleção","col.th2":"Torrents","col.th3":"Tamanho","col.th4":"Em risco (menos de 4 seeders)",
+ "col.th5":"Fonte","col.fuentes":"Torrents publicados por:","col.mas":"Ver todas as coleções","col.menos":"Ver menos",
+ "col.nota":"Seeders segundo a lista pública de torrents. As barras vermelhas são onde seu disco mais ajuda: <b>adote</b> um desses torrents pelo app e ele deixa de estar em risco.",
+ "obj.7.t":"Lançamento público","obj.7.p":"Código no GitHub e no Codeberg, o app para Windows e espelhos do catálogo mantidos pela comunidade.",
+ "apo.don.t":"Doar","apo.don.p":"Criptomoedas mantêm a sua privacidade e a do projeto. Cada endereço aqui vem direto do nosso servidor do catálogo.",
+ "apo.don.pronto":"Os endereços para doação chegam muito em breve. Enquanto isso, compartilhar (semear) é a melhor doação.",
+ "apo.copiar":"Copiar","apo.copiado":"Copiado!","apo.abrir":"Abrir","obj.c2":"torrents públicos","obj.c3":"idiomas","obj.c4":"contas ou pagamentos",
  "obj.hecho":"Feito","obj.ahora":"Agora","obj.luego":"Depois",
  "obj.1.t":"Escolher e baixar só o que você quer","obj.1.p":"Busca, listas, regras, integração com qBittorrent, leitor integrado, capas.",
  "obj.2.t":"Motor de peças para pacotes gigantes","obj.2.p":"Livros avulsos tirados de arquivos de vários terabytes, verificados e compartilhados.",
- "obj.3.t":"Catálogo público completo online","obj.3.p":"Os 62 milhões de registros com busca rápida, atrás de vários espelhos.",
+ "obj.3.t":"Catálogo público completo online","obj.3.p":"Os 157 milhões de registros, livros e artigos, com busca em menos de um segundo.",
  "obj.4.t":"Cada livro com pelo menos 3 seeders","obj.4.p":"Um mapa público da saúde dos torrents e um empurrão da comunidade para adotar os mais fracos.",
  "obj.5.t":"O próprio catálogo como torrent","obj.5.p":"Para que qualquer um monte seu espelho e o projeto nunca dependa de um só servidor.",
  "obj.6.t":"Mais idiomas, mais plataformas","obj.6.p":"Traduções da comunidade, app para macOS e um leitor confortável no celular.",
@@ -435,7 +513,7 @@ pt: {
  "apo.2":"<b>Adote</b> um torrent quase morto ou <b>doe espaço</b> pelo programa.",
  "apo.3":"<b>Traduza</b> o programa para o seu idioma, relate erros, escreva guias.",
  "apo.4":"<b>Monte um espelho do catálogo</b> para que o projeto seja mais difícil de derrubar.",
- "apo.5":"<b>Doe</b> para os servidores, com o link 💜 dentro do programa.",
+ "apo.5":"<b>Doe</b> para os servidores, com os endereços abaixo ou o link 💜 dentro do programa.",
  "apo.caja.t":"Transparente por princípio","apo.caja.p1":"As doações só vão para servidores, domínios e discos. Publicamos o que entra e o que sai.",
  "apo.caja.p2":"Doar nunca desbloqueia nada: todos têm o mesmo programa, o mesmo catálogo e a mesma velocidade.",
  "faq.ante":"Perguntas","faq.titulo":"Perguntas.",
@@ -447,7 +525,7 @@ pt: {
  "faq.6.q":"Quanto custa?","faq.6.a":"Nada, nunca. Não há contas, planos premium nem velocidade paga. Doações são bem-vindas e só pagam servidores.",
  "pie.aviso":"The Last Shelf é um projeto independente, sem relação com Anna's Archive, Library Genesis, Z-Library, Sci-Hub ou qualquer outra biblioteca. Não hospeda livros. Cada um baixa e compartilha por BitTorrent sob sua própria responsabilidade.",
  "pie.gracias":"Obrigado ao <b>Anna's Archive</b>, <b>Library Genesis</b>, <b>Z-Library</b>, <b>Sci-Hub</b> e a todas as pessoas que semeiam. 📚",
- "pie.codigo":"Código-fonte","pie.apoyo":"Apoiar"
+ "pie.codigo":"Código-fonte","pie.apoyo":"Apoiar","pie.contacto":"Contato"
 }};
 
 // El inglés es el texto que ya está en el HTML: se guarda para poder volver a él.
@@ -456,6 +534,7 @@ document.querySelectorAll("[data-t]").forEach(e => EN[e.dataset.t] = e.textConte
 document.querySelectorAll("[data-h]").forEach(e => EN[e.dataset.h] = e.innerHTML);
 document.querySelectorAll("[data-alt]").forEach(e => EN[e.dataset.alt] = "My books in The Last Shelf");
 EN["des.pronto"] = "Coming soon";
+Object.assign(EN, {"col.th5": "Source", "col.fuentes": "Torrents published by:", "col.menos": "Show fewer", "apo.copiar": "Copy", "apo.copiado": "Copied!", "apo.abrir": "Open"});
 
 function idioma(l) {
   const d = l === "en" ? EN : Object.assign({}, EN, T[l]);
@@ -469,6 +548,7 @@ function idioma(l) {
     else { a.removeAttribute("href"); a.setAttribute("aria-disabled", "true"); a.textContent = d["des.pronto"]; }
   });
   $sel.value = l;
+  LANG_ACTUAL = l; if (typeof pintarColecciones === "function") pintarColecciones();
   try { localStorage.setItem("idioma", l); } catch (_) {}
 }
 const $sel = document.getElementById("idioma");
@@ -476,6 +556,55 @@ $sel.addEventListener("change", () => idioma($sel.value));
 let guardado = null; try { guardado = localStorage.getItem("idioma"); } catch (_) {}
 const nav = (navigator.language || "en").slice(0, 2);
 idioma(guardado || (["es", "pt"].includes(nav) ? nav : "en"));
+
+
+// ---------------------------------------------------------------- datos en vivo
+const CATALOGO = "https://catalog.thelastshelf.org";
+const tx = k => (LANG_ACTUAL === "en" ? EN : Object.assign({}, EN, T[LANG_ACTUAL]))[k] || k;
+const LOC = () => ({es: "es-MX", pt: "pt-BR"}[LANG_ACTUAL] || "en-US");
+const num = n => Number(n).toLocaleString(LOC());
+const tam = b => b >= 1e15 ? (b / 1e15).toFixed(2) + " PB" : b >= 1e12 ? (b / 1e12).toFixed(1) + " TB" : (b / 1e9).toFixed(0) + " GB";
+const corto = n => n >= 1e6 ? Math.round(n / 1e6) + "M" : num(n);
+const escH = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+function pintarColecciones() {
+  if (!COLS) return;
+  document.querySelector('[data-col="torrents"]').textContent = num(COLS.torrents);
+  document.querySelector('[data-col="tamano"]').textContent = tam(COLS.bytes);
+  document.querySelector('[data-col="riesgo"]').textContent = num(COLS.weak);
+  const filas = TODAS ? COLS.collections : COLS.collections.slice(0, 10);
+  document.getElementById("colecciones").innerHTML = filas.map(c => {
+    const pct = c.torrents ? Math.round(100 * c.weak / c.torrents) : 0;
+    return `<tr class="${c.metadata ? "meta" : ""}"><td>${escH(c.name)}</td><td class="opc fuente">${escH(c.source || "")}</td><td class="n">${num(c.torrents)}</td><td class="n">${tam(c.bytes)}</td>` +
+      `<td class="opc"><div style="display:flex;align-items:center;gap:10px"><div class="barra-riesgo" style="flex:1"><i style="width:${pct}%"></i></div><span class="n" style="min-width:40px">${pct}%</span></div></td></tr>`;
+  }).join("");
+  document.getElementById("col-mas").textContent = tx(TODAS ? "col.menos" : "col.mas");
+  if (COLS.sources) document.getElementById("fuentes").innerHTML = escH(tx("col.fuentes")) + " " +
+    Object.entries(COLS.sources).sort((a, b) => b[1].bytes - a[1].bytes)
+      .map(([k, v]) => `<b>${escH(k)}</b> (${num(v.torrents)} torrents, ${tam(v.bytes)})`).join(" · ");
+}
+document.getElementById("col-mas").addEventListener("click", () => { TODAS = !TODAS; pintarColecciones(); });
+fetch("collections.json").then(r => r.json()).then(d => { COLS = d; pintarColecciones(); }).catch(() => {});
+
+function pintarCarteras(lista) {
+  const caja = document.getElementById("carteras");
+  if (!lista || !lista.length) return;
+  caja.innerHTML = lista.map((a, i) => {
+    const nombre = a.name || a.nombre || "", valor = a.value || a.valor || "", tipo = a.type || a.tipo || "";
+    const enlace = tipo === "enlace" || tipo === "link" || /^https:\/\//.test(valor);
+    return `<div class="cartera"><b>${escH(nombre)}</b><code>${escH(valor)}</code>` +
+      (enlace ? `<a class="boton segundo" href="${escH(valor)}" rel="noopener" target="_blank">${escH(tx("apo.abrir"))}</a>`
+              : `<button data-copiar="${i}">${escH(tx("apo.copiar"))}</button>`) + `</div>`;
+  }).join("");
+  caja.querySelectorAll("[data-copiar]").forEach(b => b.addEventListener("click", () => {
+    const a = lista[+b.dataset.copiar];
+    navigator.clipboard.writeText(a.value || a.valor || "").then(() => { b.textContent = tx("apo.copiado"); setTimeout(() => b.textContent = tx("apo.copiar"), 1800); });
+  }));
+}
+fetch(CATALOGO + "/api/info").then(r => r.json()).then(i => {
+  if (i.registros) document.querySelectorAll('[data-vivo="registros"]').forEach(e => e.textContent = corto(i.registros));
+  pintarCarteras(i.apoyo || i.support);
+}).catch(() => {});
 
 // rejilla de piezas: unas pocas iluminadas en medio de muchas
 const rej = document.getElementById("rejilla");

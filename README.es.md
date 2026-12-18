@@ -74,6 +74,10 @@ se pueden poner varias direcciones separadas por espacios: si una no responde, L
 - Faltan las posiciones de los 33 paquetes de scihub de 2026.
 - Para que el motor de piezas comparta, Last Shelf tiene que estar abierto (igual que qBittorrent).
 
+## Contacto
+
+Preguntas, prensa o avisos de seguridad: **thelastshelf@tutamail.com**
+
 ## Licencia y contribuir
 
 El programa es software libre bajo la **AGPL-3.0** (ver `LICENSE`): puedes usarlo, estudiarlo,

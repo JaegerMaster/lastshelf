@@ -110,6 +110,10 @@ The Last Shelf is free and always will be. No paywalls, no accounts. If you want
 servers, use the 💜 **Support** link in the app footer, or just **keep seeding**. That's the most
 valuable donation.
 
+## Contact
+
+Questions, press or security reports: **thelastshelf@tutamail.com**
+
 ## License
 
 [AGPL-3.0-or-later](LICENSE). You can use, study, change and share it, as long as you share your
