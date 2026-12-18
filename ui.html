@@ -507,6 +507,7 @@ table.t-motor th:nth-child(6){width:11%}
     <label class="peq check"><input type="checkbox" id="c-nombres_legibles"> <span data-t="aj.nombres"></span></label>
     <label class="peq check"><input type="checkbox" id="c-piezas"> <span><span data-t="aj.piezas"></span><span class="info" tabindex="0" data-tip="tip.motor">?</span></span></label>
     <label class="peq check"><input type="checkbox" id="c-extras"> <span data-t="aj.extras"></span></label>
+    <label class="peq check"><input type="checkbox" id="c-estadisticas_anonimas"> <span><span data-t="aj.stats"></span><span class="info" tabindex="0" data-tip="tip.stats">?</span></span></label>
     <label class="campo"><span data-t="aj.l.carpeta_piezas">Carpeta para los libros por piezas</span><input type="text" id="c-carpeta_piezas" data-tp="aj.carpeta_piezas"></label>
     <h3 data-t="aj.servidor">Servidor del catálogo</h3>
     <p class="gris peq" style="margin-top:0" data-t="aj.servidor.ayuda"></p>
@@ -785,7 +786,7 @@ Object.assign(TXT.es, {
   "motor.resumen":"Se guardan en {c}. Has compartido {b} desde estos paquetes.","motor.libros":"{l} de {n} listos","motor.extras":"+{x} extras",
   "motor.metadatos":"buscando el torrent…","motor.quitar":"Quitar","motor.quitar.conf":"¿Quitar este paquete del motor? Se borran sus piezas (los libros ya extraídos se quedan).",
   "mis.o.piezas":"Por piezas","mis.o.donado":"Donados","mis.extra":"Extra",
-  "aj.piezas":"Bajar por piezas los libros que están dentro de paquetes .tar/.zip (recomendado)","aj.extras":"Guardar también los libros que vienen completos en esas piezas (carpeta «Extras»)",
+  "aj.stats":"Enviar estadísticas anónimas (cuánto compartes y qué piezas guardas, para el mapa y el censo)","tip.stats":"Se manda un id al azar, cuánto compartes y qué piezas de torrent tienes. Nunca tu nombre ni qué libros lees; tu IP no se guarda (solo un hash para contar visitas). Si lo apagas, no se manda nada más y tus piezas salen del mapa en 3 días como máximo.","aj.piezas":"Bajar por piezas los libros que están dentro de paquetes .tar/.zip (recomendado)","aj.extras":"Guardar también los libros que vienen completos en esas piezas (carpeta «Extras»)",
   "aj.l.carpeta_piezas":"Carpeta para los libros por piezas","aj.carpeta_piezas":"vacío = «LastShelf» dentro de tu carpeta de descarga","aj.l.servidor_clave":"Clave del servidor (solo si tiene)",
   "tip.motor":"Algunos libros solo existen dentro de paquetes enormes. El motor de Last Shelf pide solo las piezas del torrent donde está tu libro, lo saca, comprueba que esté bien y sigue compartiendo esas piezas mientras Last Shelf esté abierto."
 });
@@ -801,7 +802,7 @@ Object.assign(TXT.en, {
   "motor.resumen":"Saved in {c}. You've shared {b} from these packages.","motor.libros":"{l} of {n} ready","motor.extras":"+{x} extras",
   "motor.metadatos":"looking for the torrent…","motor.quitar":"Remove","motor.quitar.conf":"Remove this package from the engine? Its pieces are deleted (extracted books stay).",
   "mis.o.piezas":"By pieces","mis.o.donado":"Donated","mis.extra":"Extra",
-  "aj.piezas":"Download books that live inside .tar/.zip packages by pieces (recommended)","aj.extras":"Also keep the books that come complete inside those pieces (“Extras” folder)",
+  "aj.stats":"Send anonymous stats (how much you share and which pieces you keep, for the map and the census)","tip.stats":"It sends a random id, how much you share and which torrent pieces you hold. Never your name or which books you read; your IP is not stored (only a hash to count visits). If you turn it off, nothing else is sent and your pieces leave the map within 3 days.","aj.piezas":"Download books that live inside .tar/.zip packages by pieces (recommended)","aj.extras":"Also keep the books that come complete inside those pieces (“Extras” folder)",
   "aj.l.carpeta_piezas":"Folder for books by pieces","aj.carpeta_piezas":"empty = “LastShelf” inside your download folder","aj.l.servidor_clave":"Server key (only if it has one)",
   "tip.motor":"Some books only exist inside huge packages. Last Shelf's engine asks only for the torrent pieces that hold your book, extracts it, checks it and keeps sharing those pieces while Last Shelf is open."
 });
@@ -817,7 +818,7 @@ Object.assign(TXT.pt, {
   "motor.resumen":"Salvos em {c}. Você compartilhou {b} desses pacotes.","motor.libros":"{l} de {n} prontos","motor.extras":"+{x} extras",
   "motor.metadatos":"procurando o torrent…","motor.quitar":"Remover","motor.quitar.conf":"Remover este pacote do motor? As peças são apagadas (os livros extraídos ficam).",
   "mis.o.piezas":"Por peças","mis.o.donado":"Doados","mis.extra":"Extra",
-  "aj.piezas":"Baixar por peças os livros que estão dentro de pacotes .tar/.zip (recomendado)","aj.extras":"Guardar também os livros que vêm completos nessas peças (pasta «Extras»)",
+  "aj.stats":"Enviar estatísticas anônimas (quanto você compartilha e quais peças guarda, para o mapa e o censo)","tip.stats":"Envia um id aleatório, quanto você compartilha e quais peças de torrent tem. Nunca seu nome nem quais livros você lê; seu IP não é guardado (só um hash para contar visitas). Se desligar, nada mais é enviado e suas peças saem do mapa em no máximo 3 dias.","aj.piezas":"Baixar por peças os livros que estão dentro de pacotes .tar/.zip (recomendado)","aj.extras":"Guardar também os livros que vêm completos nessas peças (pasta «Extras»)",
   "aj.l.carpeta_piezas":"Pasta para os livros por peças","aj.carpeta_piezas":"vazio = «LastShelf» dentro da sua pasta de download","aj.l.servidor_clave":"Chave do servidor (só se tiver)",
   "tip.motor":"Alguns livros só existem dentro de pacotes enormes. O motor do Last Shelf pede só as peças do torrent onde está o seu livro, extrai, confere e continua compartilhando essas peças enquanto o Last Shelf estiver aberto."
 });
@@ -1389,6 +1390,8 @@ async function pintarGuardo() {
     } catch (_) { const el = $("#gu-se-" + k); if (el) el.remove(); }
   });
 }
+// la «?» de ayuda dentro de una casilla solo muestra la ayuda: no marca ni desmarca la casilla
+document.addEventListener("click", ev => { const i = ev.target.closest(".info"); if (i && i.closest("label")) { ev.preventDefault(); i.focus(); } });
 document.addEventListener("change", async ev => {
   if (ev.target.id !== "aj-com-mapa" && ev.target.id !== "gu-mapa") return;
   try { await api("/api/config", {apodo_en_mapa: ev.target.checked}); APODO_MAPA = ev.target.checked; document.querySelectorAll("#aj-com-mapa,#gu-mapa").forEach(c => c.checked = APODO_MAPA); aviso(t(ev.target.checked ? "gu.apodo_on" : "gu.apodo_off")); if (location.hash === "#keeping") pintarGuardo(); } catch (e) { aviso(e.message); }
@@ -1817,7 +1820,7 @@ document.addEventListener("keydown", e => {
 
 /* ================================================================ ajustes */
 const CAMPOS = ["servidor","servidor_clave","qbit_url","qbit_usuario","qbit_clave","carpeta","categoria","carpeta_piezas"];
-const CASILLAS = ["nombres_legibles", "piezas", "extras"];
+const CASILLAS = ["nombres_legibles", "piezas", "extras", "estadisticas_anonimas"];
 async function cargarAjustes() {
   const c = await api("/api/config");
   CAMPOS.forEach(k => $("#c-" + k).value = c[k] || "");

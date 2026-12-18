@@ -219,7 +219,7 @@ async function abrir(i, pre) {
   p.style.display = "block"; p.innerHTML = `<div class="cargando">${esc(t("cargando"))}</div>`;
   try {
     const d = pre || await (await fetch(API + "/api/c/map/" + i)).json();
-    const yo = MIAS.btih && MIAS.btih === d.btih ? MIAS.rangos : null;
+    const yo = MIAS.btih && MIAS.rangos.length && MIAS.btih === d.btih ? MIAS.rangos : null;
     const esMia = (p0, p1) => yo && yo.some(([a, b]) => a <= p1 && b >= p0);
     const nb = d.de || 1, cajas = [];
     const estado = b => { const q = d.bloques[b] || []; return [Math.max(0, ...q.map(x => x.progreso)), q.map(x => x.apodo || t("anon")).join(", "), q.length]; };
@@ -286,7 +286,7 @@ fetch(API + "/api/c/map").then(r => r.json()).then(async d => {
     try {
       const x = await (await fetch(API + "/api/c/map/b/" + MIAS.btih)).json();
       if (x.indice >= 0) {
-        MI_IDX = x.indice;
+        if (MIAS.rangos.length) MI_IDX = x.indice;
         await abrir(x.indice, x);
         const caja = CAJAS.find(c => c[0] === x.indice), r = $("#mapa").getBoundingClientRect();
         if (caja) window.scrollTo({top: window.scrollY + r.top + caja[2] - window.innerHeight / 2, behavior: "smooth"});
