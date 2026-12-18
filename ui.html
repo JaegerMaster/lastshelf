@@ -552,7 +552,7 @@ es: {
   "desc.resumen":"Tienes {q} en «Quiero», {n} en «No quiero» y {r} reglas.","desc.paso2":"2. Enviar a qBittorrent",
   "desc.paso2.ayuda":"Se añaden solo los torrents necesarios y, dentro de cada uno, solo tus archivos. Al terminar, qBittorrent los sigue <b>compartiendo</b> mientras esté abierto.",
   "desc.primeros":"Empezar solo con los primeros","desc.primeros2":"torrents (vacío = todos)","desc.enviar":"Enviar a qBittorrent","desc.parar":"Parar","desc.paso3":"3. Descargando y compartiendo",
-  "plan.archivos":"Archivos","plan.bajar":"Vas a bajar","plan.torrents":"Torrents","plan.ahorras":"Te ahorras",
+  "plan.archivos":"Archivos","plan.bajar":"Vas a bajar","plan.libros_pesan":"los libros pesan {b}","plan.piezas_ayuda":"BitTorrent baja piezas completas (de 256 KB a 16 MB), así que se baja algo más que los libros: un poco de los archivos vecinos. Es un máximo estimado.","plan.torrents":"Torrents","plan.ahorras":"Te ahorras",
   "plan.paquetes":"{n} archivos ({b}) solo están dentro de paquetes .tar/.zip en {t} torrents y no se pueden bajar sueltos. Marca la casilla de arriba si los quieres igual (se baja el paquete entero).",
   "plan.paq_incl":"⚠ Incluye {t} paquetes completos que pesan {b} en total, solo para {n} libros que elegiste. Revisa que de verdad los quieres.","plan.confirmar_paq":"⚠ OJO: de esto, {b} son paquetes .tar/.zip completos ({t} torrents). ¿Seguro que quieres bajarlos enteros?",
   "plan.sin_t":"{n} archivos que elegiste no están en ningún torrent.","plan.del":"Plan del {f}.","plan.coleccion":"Colección","plan.primero":"Primero calcula el plan.",
@@ -625,7 +625,7 @@ en: {
   "desc.resumen":"You have {q} in “Want”, {n} in “Don't want” and {r} rules.","desc.paso2":"2. Send to qBittorrent",
   "desc.paso2.ayuda":"Only the needed torrents are added and, inside each one, only your files. When done, qBittorrent keeps <b>seeding</b> them while it's open.",
   "desc.primeros":"Start with only the first","desc.primeros2":"torrents (empty = all)","desc.enviar":"Send to qBittorrent","desc.parar":"Stop","desc.paso3":"3. Downloading and seeding",
-  "plan.archivos":"Files","plan.bajar":"To download","plan.torrents":"Torrents","plan.ahorras":"You save",
+  "plan.archivos":"Files","plan.bajar":"To download","plan.libros_pesan":"the books are {b}","plan.piezas_ayuda":"BitTorrent downloads whole pieces (256 KB to 16 MB), so a bit more than the books comes down: slices of the neighbouring files. This is an estimated maximum.","plan.torrents":"Torrents","plan.ahorras":"You save",
   "plan.paquetes":"{n} files ({b}) are only inside .tar/.zip packages in {t} torrents and can't be downloaded alone. Tick the box above if you want them anyway (the whole package is downloaded).",
   "plan.paq_incl":"⚠ Includes {t} whole packages weighing {b} in total, just for {n} books you picked. Make sure you really want them.","plan.confirmar_paq":"⚠ CAREFUL: {b} of this are whole .tar/.zip packages ({t} torrents). Download them entirely?",
   "plan.sin_t":"{n} files you picked aren't in any torrent.","plan.del":"Plan from {f}.","plan.coleccion":"Collection","plan.primero":"Calculate the plan first.",
@@ -698,7 +698,7 @@ pt: {
   "desc.resumen":"Você tem {q} em «Quero», {n} em «Não quero» e {r} regras.","desc.paso2":"2. Enviar ao qBittorrent",
   "desc.paso2.ayuda":"Só os torrents necessários são adicionados e, dentro de cada um, só os seus arquivos. Ao terminar, o qBittorrent continua <b>compartilhando</b> enquanto estiver aberto.",
   "desc.primeros":"Começar só com os primeiros","desc.primeros2":"torrents (vazio = todos)","desc.enviar":"Enviar ao qBittorrent","desc.parar":"Parar","desc.paso3":"3. Baixando e compartilhando",
-  "plan.archivos":"Arquivos","plan.bajar":"Vai baixar","plan.torrents":"Torrents","plan.ahorras":"Você economiza",
+  "plan.archivos":"Arquivos","plan.bajar":"Vai baixar","plan.libros_pesan":"os livros pesam {b}","plan.piezas_ayuda":"O BitTorrent baixa peças inteiras (de 256 KB a 16 MB), então vem um pouco mais que os livros: pedaços dos arquivos vizinhos. É um máximo estimado.","plan.torrents":"Torrents","plan.ahorras":"Você economiza",
   "plan.paquetes":"{n} arquivos ({b}) só estão dentro de pacotes .tar/.zip em {t} torrents e não podem ser baixados soltos. Marque a caixa acima se quiser mesmo assim (baixa o pacote inteiro).",
   "plan.paq_incl":"⚠ Inclui {t} pacotes inteiros que pesam {b} no total, só para {n} livros que você escolheu. Confira se quer mesmo.","plan.confirmar_paq":"⚠ ATENÇÃO: {b} disso são pacotes .tar/.zip inteiros ({t} torrents). Baixar inteiros mesmo?",
   "plan.sin_t":"{n} arquivos que você escolheu não estão em nenhum torrent.","plan.del":"Plano de {f}.","plan.coleccion":"Coleção","plan.primero":"Calcule o plano primeiro.",
@@ -877,6 +877,7 @@ const MSG = [
   ["^Inventario guardado en (.+)$", "Inventory saved to $1", "Inventário salvo em $1"],
   ["^No existe la carpeta (.+)$", "Folder doesn't exist: $1", "A pasta não existe: $1"],
   ["^  no pude renombrar (.+): error (\\d+)$", "  couldn't rename $1: error $2", "  não consegui renomear $1: erro $2"],
+  ["^Nombres legibles: (\\d+) renombrados, (\\d+) sin cambio\\. (\\d+) torrent\\(s\\) ya no están en qBittorrent: se saltaron\\.$", "Readable names: $1 renamed, $2 unchanged. $3 torrent(s) are no longer in qBittorrent: skipped.", "Nomes legíveis: $1 renomeados, $2 sem mudança. $3 torrent(s) não estão mais no qBittorrent: pulados."],
   ["^Nombres legibles: (\\d+) renombrados, (\\d+) sin cambio\\.$", "Readable names: $1 renamed, $2 unchanged.", "Nomes legíveis: $1 renomeados, $2 sem mudança."],
   ["^Listo \\(por piezas\\): (.+)$", "Ready (by pieces): $1", "Pronto (por peças): $1"],
   ["^ERROR con (\\S+): (.*)$", "ERROR with $1: $2", "ERRO com $1: $2"],
@@ -1423,9 +1424,9 @@ function pintarPlan(p) {
   const viejo = p.desactualizado ? `<div class="aviso" style="background:var(--rojo-claro);color:var(--rojo);font-weight:600">${esc(t("plan.viejo"))}</div>` : "";
   $("#plan").innerHTML = viejo + `<div class="cifras">
     <div class="caja"><div class="gris peq">${t("plan.archivos")}</div><div class="num-grande">${miles(r.archivos)}</div></div>
-    <div class="caja"><div class="gris peq">${t("plan.bajar")}</div><div class="num-grande">${humano(r.bytes)}</div></div>
+    <div class="caja" title="${esc(t("plan.piezas_ayuda"))}"><div class="gris peq">${t("plan.bajar")}</div><div class="num-grande">${r.bytes_piezas > r.bytes ? "≤ " + humano(r.bytes_piezas) : humano(r.bytes)}</div>${r.bytes_piezas > r.bytes ? `<div class="peq gris">${esc(t("plan.libros_pesan", {b: humano(r.bytes)}))}</div>` : ""}</div>
     <div class="caja"><div class="gris peq">${t("plan.torrents")}</div><div class="num-grande">${miles(r.torrents)}</div></div>
-    <div class="caja"><div class="gris peq">${t("plan.ahorras")}</div><div class="num-grande">${humano(Math.max(0, r.bytes_torrents_completos - r.bytes))}</div></div></div>
+    <div class="caja"><div class="gris peq">${t("plan.ahorras")}</div><div class="num-grande">${humano(Math.max(0, r.bytes_torrents_completos - Math.max(r.bytes, r.bytes_piezas || 0)))}</div></div></div>
     ${r.contenedores.archivos ? `<div class="aviso">${esc(t("plan.paquetes", {n: miles(r.contenedores.archivos), b: humano(r.contenedores.bytes), t: r.contenedores.torrents}))}</div>` : ""}
     ${r.paquetes_incluidos && r.paquetes_incluidos.torrents ? `<div class="aviso" style="background:var(--rojo-claro);color:var(--rojo);font-weight:600">${esc(t("plan.paq_incl", {t: r.paquetes_incluidos.torrents, b: humano(r.paquetes_incluidos.bytes), n: miles(r.paquetes_incluidos.archivos_elegidos)}))}</div>` : ""}
     ${r.piezas && r.piezas.archivos ? `<div class="aviso">🧩 ${esc(t("plan.piezas", {n: miles(r.piezas.archivos), b: humano(r.piezas.bytes)}))}</div>` : ""}

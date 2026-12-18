@@ -54,13 +54,14 @@ CONFIG_DEF = {
     # versión, con un id al azar de esta instalación: sin IP guardada, sin nombres de libros. false = no mandar.
     "estadisticas_anonimas": True,
 }
-VERSION = "1.2.0"
+VERSION = "1.2.1"
 
 
 # En disco todo va en inglés (nombres de archivo y claves); por dentro el código usa sus nombres de siempre.
 ARCHIVOS = {"listas.json": "lists.json", "reglas.json": "rules.json", "fichas.json": "catalog_cache.json",
             "nombres.json": "readable_names.json", "carpetas.json": "folders.json", "comunidad.json": "community.json",
             "instalacion.json": "install.json", "verificados_enviados.json": "verified_sent.json",
+            "portadas_enviadas.json": "covers_sent.json",
             "inventario.csv": "inventory.csv", "piezas": "pieces", "portadas": "covers"}
 CLAVES = {
     "config.json": {"servidor": "server", "servidor_clave": "server_key", "qbit_usuario": "qbit_user", "qbit_clave": "qbit_password",
@@ -581,7 +582,8 @@ def portada_servidor(md5):
     carpeta = ruta("portadas")
     ruta_l = os.path.join(carpeta, "md5_" + md5)
     if os.path.exists(ruta_l):
-        if os.path.getsize(ruta_l):
+        # cada 2 semanas se vuelve a preguntar: el servidor pudo cambiarla por una mejor
+        if os.path.getsize(ruta_l) and time.time() - os.path.getmtime(ruta_l) < 14 * 86400:
             with open(ruta_l, "rb") as fh:
                 return fh.read(), "image/jpeg"
         if time.time() - os.path.getmtime(ruta_l) < 7 * 86400:
@@ -645,7 +647,7 @@ def renombrar(escribir=print):
     libros = [x for x in mis_libros()[0] if x["origen"] == "qbittorrent"]
     qb = qbit()
     nombres = leer_json("nombres.json", {})
-    usados, hechos, saltados = set(), 0, 0
+    usados, hechos, saltados, sin_torrent = set(), 0, 0, set()
     for x in libros:
         usados.add(x["nombre_torrent"].lower())
     for x in libros:
@@ -665,13 +667,17 @@ def renombrar(escribir=print):
         try:
             qb.post("/api/v2/torrents/renameFile", {"hash": x["hash"], "oldPath": x["nombre_torrent"], "newPath": destino})
         except urllib.error.HTTPError as e:
-            escribir(f"  no pude renombrar {x['archivo']}: error {e.code}")
+            if e.code == 404:  # qBittorrent ya no tiene ese torrent (lo quitaste): nada que renombrar
+                sin_torrent.add(x["hash"])
+            else:
+                escribir(f"  no pude renombrar {x['archivo']}: error {e.code}")
             continue
         nombres[f"{x['hash']}:{x['indice']}"] = k
         usados.add(destino.lower())
         hechos += 1
     guardar_json("nombres.json", nombres)
-    escribir(f"Nombres legibles: {hechos} renombrados, {saltados} sin cambio.")
+    escribir(f"Nombres legibles: {hechos} renombrados, {saltados} sin cambio."
+             + (f" {len(sin_torrent)} torrent(s) ya no están en qBittorrent: se saltaron." if sin_torrent else ""))
     return hechos
 
 
@@ -966,6 +972,11 @@ def mis_libros():
     _MIS["verificados"] = {m for x in libros if x.get("existe", True) and x.get("progreso", 1) >= 1 and x["origen"] != "carpeta"
                            for m in [(x.get("md5_calc") or x["clave"] or "").lower()] if m in _MIS["meta"]} | \
                           {x["md5_calc"].lower() for x in libros if x.get("md5_calc") and x["md5_calc"] in _MIS["meta"]}
+    # libros verificados que traen su propia portada dentro: se puede compartir con el catálogo
+    _MIS["con_tapa"] = {m: x["ruta"] for x in libros if x.get("existe", True) and x.get("progreso", 1) >= 1
+                        and x["formato"] in ("epub", "cbz", "fb2", "mobi", "azw", "azw3", "prc")
+                        for m in [((x["libro"] or {}).get("md5") or x.get("md5_calc") or x["clave"] or "").lower()]
+                        if m in _MIS["verificados"]}
     if _MD5S["cambios"]:
         guardar_json("md5s.json", _MD5S["datos"]); _MD5S["cambios"] = 0
     _MIS["rutas"] = {x["ruta"] for x in libros}
@@ -1223,7 +1234,10 @@ class Local(BaseHTTPRequestHandler):
                 info["local"] = True
                 return self.responder(info)
             if u.path.startswith("/api/portada_md5/"):
-                r = portada_servidor(u.path.split("/")[3])
+                md5_p = u.path.split("/")[3]
+                r = portada_servidor(md5_p)
+                if not r and md5_p.lower() in (_MIS.get("con_tapa") or {}):
+                    threading.Thread(target=lambda: _sin_error(subir_tapa, md5_p), daemon=True).start()
                 if not r:
                     return self.responder({"error": "sin portada"}, 404)
                 return self.responder(r[0], tipo=r[1])
@@ -1480,6 +1494,46 @@ def _mandar_verificados(inst):
         guardar_json("verificados_enviados.json", sorted(set(leer_json("verificados_enviados.json", [])) | set(nuevos[i:i + 2000])))
 
 
+def _sin_error(f, *a):
+    try:
+        return f(*a)
+    except Exception:  # noqa: BLE001 (en segundo plano: que nunca tumbe nada)
+        return None
+
+
+def subir_tapa(md5):
+    """Si el catálogo no tiene portada de un libro que tienes, le manda la que trae el propio archivo.
+    Solo la imagen y el md5, sin ningún dato tuyo. Se apaga con anonymous_stats = false."""
+    import base64
+    md5 = (md5 or "").lower()
+    ruta_l = (_MIS.get("con_tapa") or {}).get(md5)
+    if not ruta_l or not config().get("estadisticas_anonimas", True):
+        return None
+    r = tapa_de_archivo(ruta_l)
+    if not r or len(r[0]) > 6_000_000:
+        return None
+    res = remoto("/api/portada_libro", {"md5": md5, "imagen": base64.b64encode(r[0]).decode()}, timeout=60).get("resultado")
+    cache = os.path.join(ruta("portadas"), "md5_" + md5)
+    if res == "guardada" and os.path.exists(cache) and not os.path.getsize(cache):
+        os.remove(cache)  # la próxima vez se pide otra vez al servidor, que ya la tiene
+    return res
+
+
+def _mandar_portadas():
+    """Poco a poco (40 por vuelta): portadas que el catálogo no tiene, sacadas de tus libros."""
+    hechas = set(leer_json("portadas_enviadas.json", []))
+    pendientes = [m for m in (_MIS.get("con_tapa") or {}) if m not in hechas][:40]
+    for m in pendientes:
+        if portada_servidor(m) is None:  # el servidor no la tiene (y ya la buscó en internet)
+            try:
+                subir_tapa(m)
+            except RuntimeError:
+                break
+        hechas.add(m)
+    if pendientes:
+        guardar_json("portadas_enviadas.json", sorted(hechas))
+
+
 def _latido_guardian():
     """Solo si tienes apodo y activaste «mostrarme en el ranking»: qué torrents compartes (infohash y bytes)."""
     if not _token_comunidad() or not comunidad("/api/c/yo").get("ranking"):
@@ -1505,6 +1559,7 @@ def _latidos():
                     guardar_json("instalacion.json", inst)
                 remoto("/api/latido", dict(_cuanto_comparto(), id=inst["id"], version=VERSION), timeout=30)
                 _mandar_verificados(inst["id"])
+                _mandar_portadas()
         except Exception:  # noqa: BLE001  sin qBittorrent o sin red: se intenta en el próximo
             pass
         with contextlib.suppress(Exception):
