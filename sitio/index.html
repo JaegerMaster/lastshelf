@@ -8,6 +8,9 @@
 <meta name="description" content="Pick exactly the books you want from the public book torrents, read them, and keep them alive by sharing. Free, open source, independent.">
 <meta property="og:title" content="The Last Shelf">
 <meta property="og:description" content="Keep what you read. Share what you keep.">
+<meta property="og:image" content="https://thelastshelf.org/screenshots/library.jpg">
+<meta property="og:url" content="https://thelastshelf.org/">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#14110d">
 <link rel="icon" href="logo.svg">
 <style>
@@ -61,6 +64,49 @@ section{padding:92px 0;border-top:1px solid var(--linea)}
 @keyframes chispa{0%{transform:translateY(0);opacity:0}10%{opacity:.9}100%{transform:translateY(-260px) translateX(30px);opacity:0}}
 @media (prefers-reduced-motion:reduce){.chispas{display:none}}
 @media (max-width:820px){.portada .ancho{grid-template-columns:1fr}.estante-arte{max-width:220px;order:-1}}
+
+/* portada: ventana con el programa y franja de cifras */
+.ventana{position:relative;border-radius:14px;border:1px solid var(--linea);background:#0f0c09;box-shadow:0 40px 100px rgba(0,0,0,.55),0 0 0 1px rgba(245,158,11,.08),0 20px 80px rgba(234,88,12,.18);overflow:hidden;transform:perspective(1400px) rotateY(-9deg) rotateX(3deg);transition:transform .6s ease}
+.ventana:hover{transform:none}
+.ventana .tira{display:flex;align-items:center;gap:7px;height:30px;padding:0 12px;background:#1a1611;border-bottom:1px solid var(--linea)}
+.ventana .tira i{width:10px;height:10px;border-radius:50%;background:#3a3128}
+.ventana .tira i:nth-child(1){background:#c0583a}.ventana .tira i:nth-child(2){background:#e0a33c}.ventana .tira i:nth-child(3){background:#3aa36b}
+.ventana .tira span{margin-left:10px;font-size:12px;color:var(--tenue)}
+.ventana img{display:block;width:100%;height:auto}
+.portada .ancho{grid-template-columns:1.1fr .9fr}
+.portada h1{font-size:clamp(40px,5.6vw,70px)}
+.portada .ancho>*,.descargas>*,.verificar>*,.apoyo>*,.piezas>*{min-width:0}
+html,body{overflow-x:clip}
+.franja{display:flex;flex-wrap:wrap;gap:8px 26px;margin-top:34px;padding-top:22px;border-top:1px solid var(--linea)}
+.franja div{font-size:14px;color:var(--suave)}
+.franja b{display:block;font:700 26px/1.1 var(--serif);color:var(--tinta)}
+@media (max-width:820px){.ventana{transform:none}.portada .ancho{grid-template-columns:1fr}.ventana{order:2}}
+
+/* recorrido */
+.pestanas{display:flex;flex-wrap:wrap;gap:8px;margin:30px 0 18px}
+.pestanas button{background:var(--carta);color:var(--suave);border:1px solid var(--linea);border-radius:999px;padding:9px 18px;font:600 15px var(--sans);cursor:pointer}
+.pestanas button[aria-selected="true"]{background:var(--ambar);color:#1a1208;border-color:var(--ambar)}
+.recorrido{position:relative}
+.captura.recorrido img:not(.activa){display:none}
+.recorrido img.activa{animation:aparece .45s ease}
+@keyframes aparece{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* verificación */
+.verificar{margin-top:22px;display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:center;background:linear-gradient(135deg,rgba(16,185,129,.08),rgba(245,158,11,.05));border:1px solid var(--linea);border-radius:14px;padding:22px 24px}
+.verificar .sello{font-size:34px}
+.verificar h3{margin:0 0 4px}
+.verificar p{color:var(--suave);font-size:15.5px;margin:0 0 10px}
+.verificar code{display:block;background:#0f0c09;border:1px solid var(--linea);border-radius:8px;padding:9px 12px;font-size:13px;color:#e8dccb;word-break:break-all;margin-bottom:8px}
+.verificar .enlaces{display:flex;flex-wrap:wrap;gap:16px;font-size:15px}
+.version{display:inline-block;font:700 12px var(--sans);letter-spacing:.06em;background:rgba(16,185,129,.15);color:#34d399;border-radius:999px;padding:5px 10px;margin-left:8px;vertical-align:middle}
+.descarga .ico-os{font-size:28px;margin-bottom:8px}
+.descarga .bajo{margin-top:10px;font-size:14px;text-align:center}
+@media (max-width:620px){.verificar{grid-template-columns:1fr}}
+
+/* aparecer al bajar */
+.revela{opacity:0;transform:translateY(18px);transition:opacity .7s ease,transform .7s ease}
+.revela.visto{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){.revela{opacity:1;transform:none;transition:none}.ventana{transform:none}}
 
 /* historia */
 .linea-tiempo{position:relative;margin:40px 0 10px;padding-left:28px}
@@ -181,6 +227,7 @@ footer .fila{display:flex;flex-wrap:wrap;gap:12px 26px;align-items:center}
     <a href="#goals" data-t="nav.objetivos">Goals</a>
     <a href="#support" data-t="nav.donar">Donate</a>
     <a href="#faq" data-t="nav.faq">FAQ</a>
+    <a href="community/" data-t="nav.comunidad">Community</a>
     <a href="https://git.thelastshelf.org/thelastshelf/lastshelf" data-t="nav.codigo">Code</a>
     <a href="#download" data-t="nav.descargar">Download</a>
   </nav>
@@ -199,18 +246,14 @@ footer .fila{display:flex;flex-wrap:wrap;gap:12px 26px;align-items:center}
         <a class="boton primario" href="#download" data-t="hero.descargar">Download</a>
         <a class="boton segundo" href="#how" data-t="hero.como">How it works</a>
       </div>
+      <div class="franja">
+        <div><b data-vivo="registros">157M</b><span data-t="hero.f1">books and papers</span></div>
+        <div><b>25,497</b><span data-t="hero.f2">public torrents</span></div>
+        <div><b>1.56 PB</b><span data-t="hero.f3">within reach</span></div>
+        <div><b>0</b><span data-t="hero.f4">accounts or fees</span></div>
+      </div>
     </div>
-    <svg class="estante-arte" viewBox="0 0 64 64" role="img" aria-label="">
-      <rect x="42" y="41" width="17" height="8" rx="1.5" fill="#10b981"/>
-      <rect x="44" y="43.5" width="13" height="1.4" fill="#065f46" opacity=".5"/>
-      <g transform="rotate(-20 19 49)"><rect x="12" y="23" width="10" height="26" rx="1.5" fill="#3b82f6"/><rect x="14" y="27" width="6" height="1.4" fill="#1e3a8a" opacity=".5"/></g>
-      <rect x="26" y="9" width="13" height="40" rx="1.8" fill="#f59e0b"/>
-      <rect x="28.5" y="14" width="8" height="2" fill="#78350f" opacity=".55"/>
-      <rect x="28.5" y="41" width="8" height="2" fill="#78350f" opacity=".55"/>
-      <rect x="4" y="49" width="56" height="6" rx="2" fill="#a16207"/>
-      <rect x="8" y="55" width="4" height="5" rx="1" fill="#854d0e"/>
-      <rect x="52" y="55" width="4" height="5" rx="1" fill="#854d0e"/>
-    </svg>
+    <div class="ventana" aria-hidden="true"><div class="tira"><i></i><i></i><i></i><span>The Last Shelf · My books</span></div><img src="screenshots/hero.jpg" alt="" width="658" height="524"></div>
   </div>
 </section>
 
@@ -266,7 +309,19 @@ footer .fila{display:flex;flex-wrap:wrap;gap:12px 26px;align-items:center}
       </div>
     </div>
 
-    <div class="captura"><img src="screenshots/library.jpg" alt="" loading="lazy" data-alt="como.captura"></div>
+    <h3 style="margin-top:64px" data-t="tour.titulo">Take a look inside.</h3>
+    <div class="pestanas" role="tablist">
+      <button role="tab" aria-selected="true" data-img="0" data-t="tour.1">Search</button>
+      <button role="tab" aria-selected="false" data-img="1" data-t="tour.2">My books</button>
+      <button role="tab" aria-selected="false" data-img="2" data-t="tour.3">Book page</button>
+      <button role="tab" aria-selected="false" data-img="3" data-t="tour.4">Downloading &amp; seeding</button>
+    </div>
+    <div class="captura recorrido">
+      <img class="activa" src="screenshots/search.jpg" alt="Search" loading="lazy" width="1538" height="784">
+      <img src="screenshots/library.jpg" alt="My books" loading="lazy" width="1538" height="784">
+      <img src="screenshots/book.jpg" alt="Book page" loading="lazy" width="1538" height="784">
+      <img src="screenshots/download.jpg" alt="Downloading and seeding" loading="lazy" width="1538" height="784">
+    </div>
   </div>
 </section>
 
@@ -305,7 +360,8 @@ footer .fila{display:flex;flex-wrap:wrap;gap:12px 26px;align-items:center}
       <li><span class="estado hecho" data-t="obj.hecho">Done</span><div><b data-t="obj.1.t">Pick and download only what you want</b><small data-t="obj.1.p">Search, lists, rules, qBittorrent integration, built-in reader, covers.</small></div></li>
       <li><span class="estado hecho" data-t="obj.hecho">Done</span><div><b data-t="obj.2.t">Piece engine for giant packages</b><small data-t="obj.2.p">Single books out of multi-terabyte archives, verified and seeded.</small></div></li>
       <li><span class="estado hecho" data-t="obj.hecho">Done</span><div><b data-t="obj.3.t">Full public catalog online</b><small data-t="obj.3.p">All 157 million records, books and papers, searchable in under a second.</small></div></li>
-      <li><span class="estado ahora" data-t="obj.ahora">Now</span><div><b data-t="obj.7.t">Public release</b><small data-t="obj.7.p">Code on GitHub and Codeberg, the Windows app, and catalog mirrors run by the community.</small></div></li>
+      <li><span class="estado hecho" data-t="obj.hecho">Done</span><div><b data-t="obj.7.t">Public release</b><small data-t="obj.7.p">Open code on our own server, built in public for Windows, Linux, macOS and Docker.</small></div></li>
+      <li><span class="estado ahora" data-t="obj.ahora">Now</span><div><b data-t="obj.8.t">A real community</b><small data-t="obj.8.p">Comments and reports on every book, a forum, and a voluntary board of the people keeping the most books alive.</small></div></li>
       <li><span class="estado luego" data-t="obj.luego">Next</span><div><b data-t="obj.4.t">Every book with at least 3 seeders</b><small data-t="obj.4.p">A public health map of the torrents and a community push to adopt the weakest ones.</small></div></li>
       <li><span class="estado luego" data-t="obj.luego">Next</span><div><b data-t="obj.5.t">The catalog itself as a torrent</b><small data-t="obj.5.p">So anyone can run their own mirror, and the project never depends on a single server.</small></div></li>
       <li><span class="estado luego" data-t="obj.luego">Next</span><div><b data-t="obj.6.t">More languages, more platforms</b><small data-t="obj.6.p">Translations by the community, a macOS app, and a phone-friendly reader.</small></div></li>
@@ -316,11 +372,21 @@ footer .fila{display:flex;flex-wrap:wrap;gap:12px 26px;align-items:center}
 <section id="download">
   <div class="ancho">
     <div class="antetitulo" data-t="des.ante">Download</div>
-    <h2 data-t="des.titulo">Get The Last Shelf.</h2>
+    <h2><span data-t="des.titulo">Get The Last Shelf.</span><span class="version" id="version">v1.0.0</span></h2>
     <div class="descargas">
-      <div class="descarga"><h3>Windows</h3><p data-t="des.win">One file. Double-click and it opens in your browser. No Python needed.</p><a class="boton primario" data-enlace="exe" href="#" data-t="des.bajar">Download .exe</a></div>
-      <div class="descarga"><h3>Linux · macOS</h3><p data-t="des.src">Needs Python 3.9+. The first run installs everything by itself.</p><code>./lastshelf.sh</code><a class="boton segundo" data-enlace="codigo" href="#" data-t="des.codigo">Source code</a></div>
-      <div class="descarga"><h3>Docker · NAS</h3><p data-t="des.docker">Runs together with qBittorrent on your server, protected with a password.</p><code>docker compose up -d</code><a class="boton segundo" data-enlace="docker" href="#" data-t="des.guia">Setup guide</a></div>
+      <div class="descarga"><div class="ico-os">🪟</div><h3>Windows</h3><p data-t="des.win">One file. Double-click and it opens in your browser. No Python needed.</p><a class="boton primario" data-enlace="exe" href="#" data-t="des.bajar">Download .exe</a></div>
+      <div class="descarga"><div class="ico-os">🐧</div><h3>Linux · macOS</h3><p data-t="des.src">Needs Python 3.9+. The first run installs everything by itself.</p><code>./lastshelf.sh</code><a class="boton segundo" data-enlace="exe" href="#" data-t="des.bajar2">Download .tar.gz / .zip</a></div>
+      <div class="descarga"><div class="ico-os">🐳</div><h3>Docker · NAS</h3><p data-t="des.docker">Runs together with qBittorrent on your server, protected with a password.</p><code>docker compose up -d</code><a class="boton segundo" data-enlace="docker" href="#" data-t="des.guia">Setup guide</a></div>
+    </div>
+    <div class="verificar">
+      <div class="sello">🔏</div>
+      <div>
+        <h3 data-t="des.ver.t">Built in public. Check it yourself.</h3>
+        <p data-t="des.ver.p">Every file is built by the project's public workflow from the tagged source code, never on someone's own computer. Compare the fingerprint of what you downloaded with this one:</p>
+        <code id="huella">SHA-256 LastShelf.exe · 3711dfdee72f6020c2f895c1a0b09fa73d4dc990a62ed4e6e8f7f08c8a8a8149</code>
+        <code>certutil -hashfile LastShelf.exe SHA256</code>
+        <div class="enlaces"><a href="https://git.thelastshelf.org/thelastshelf/lastshelf/src/branch/main/.forgejo/workflows/build.yml" data-t="des.ver.receta">Build recipe</a><a href="https://git.thelastshelf.org/thelastshelf/lastshelf/actions" data-t="des.ver.registro">Build logs</a><a href="https://git.thelastshelf.org/thelastshelf/lastshelf/releases" data-t="des.ver.notas">All versions</a><a href="https://git.thelastshelf.org/thelastshelf/lastshelf" data-t="des.codigo">Source code</a></div>
+      </div>
     </div>
     <p class="requisito" data-h="des.req">You also need <a href="https://www.qbittorrent.org/" rel="noopener">qBittorrent</a> 4.5 or newer, with its Web UI turned on. The app walks you through it.</p>
   </div>
@@ -362,6 +428,7 @@ footer .fila{display:flex;flex-wrap:wrap;gap:12px 26px;align-items:center}
     <details><summary data-t="faq.3.q">Is it safe? Is my IP visible?</summary><p data-t="faq.3.a">The app is open source, so anyone can check what it does. Like any torrent, when you download and share, your IP is visible to the other people in that swarm. Depending on where you live, you may want to use a VPN. Each person is responsible for what they download.</p></details>
     <details><summary data-t="faq.4.q">Why do I have to keep sharing?</summary><p data-t="faq.4.a">You don't have to. But a book only survives if someone keeps a copy online. The app shares while it's open, and it suggests torrents that are about to die. Helping is optional, and it makes all the difference.</p></details>
     <details><summary data-t="faq.5.q">Why is the catalog server not open source?</summary><p data-t="faq.5.a">The app you run, the piece engine and the interface are free software (AGPL-3.0). How the central catalog server is operated stays private for the safety of the people running it. The goal is to publish the catalog itself as a torrent so anyone can host a mirror.</p></details>
+    <details><summary data-t="faq.7.q">Can I trust the .exe?</summary><p data-t="faq.7.a">You don't have to trust us: check it. The .exe is built by a public workflow from the open source code, and its SHA-256 fingerprint is published with every version. It needs no admin rights, installs no services, only talks to the catalog and your qBittorrent, and you remove it by deleting its folder. Windows may warn about an unknown publisher because the file isn't code-signed yet; prefer not to run it? Use the command-line version or Docker.</p></details>
     <details><summary data-t="faq.6.q">What does it cost?</summary><p data-t="faq.6.a">Nothing, ever. There are no accounts, no premium tiers and no paid speed. Donations are welcome and only pay for servers.</p></details>
   </div>
 </section>
@@ -374,6 +441,7 @@ footer .fila{display:flex;flex-wrap:wrap;gap:12px 26px;align-items:center}
     <div class="fila">
       <span>The Last Shelf · AGPL-3.0</span>
       <a data-enlace="codigo" href="#" data-t="pie.codigo">Source code</a>
+      <a href="community/" data-t="nav.comunidad">Community</a>
       <a href="#support" data-t="pie.apoyo">Support</a>
       <a href="mailto:thelastshelf@tutamail.com"><span data-t="pie.contacto">Contact</span>: thelastshelf@tutamail.com</a>
     </div>
@@ -387,10 +455,15 @@ let LANG_ACTUAL = "en", COLS = null, TODAS = false;
 
 const T = {
 es: {
- "nav.codigo":"Código","nav.historia":"Historia","nav.mision":"Misión","nav.como":"Cómo funciona","nav.objetivos":"Objetivos","nav.faq":"Preguntas","nav.descargar":"Descargar",
+ "nav.comunidad":"Comunidad","nav.codigo":"Código","nav.historia":"Historia","nav.mision":"Misión","nav.como":"Cómo funciona","nav.objetivos":"Objetivos","nav.faq":"Preguntas","nav.descargar":"Descargar",
  "hero.ante":"Gratis · Código abierto · Independiente","hero.titulo":"El último estante <em>en pie</em>.",
  "hero.bajada":"Elige exactamente los libros que quieres de los torrents públicos de libros, léelos y mantenlos vivos compartiéndolos. Sin cuentas, sin pagos, sin un solo punto de falla.",
  "hero.descargar":"Descargar","hero.como":"Cómo funciona",
+ "hero.f1":"libros y artículos","hero.f2":"torrents públicos","hero.f3":"a tu alcance","hero.f4":"cuentas o cuotas",
+ "tour.titulo":"Échale un vistazo.","tour.1":"Buscar","tour.2":"Mis libros","tour.3":"Ficha del libro","tour.4":"Bajando y compartiendo",
+ "obj.8.t":"Una comunidad de verdad","obj.8.p":"Comentarios y reportes en cada libro, un foro y un tablero voluntario de quienes mantienen vivos más libros.",
+ "des.bajar2":"Bajar .tar.gz / .zip","des.ver.t":"Compilado en público. Compruébalo tú.","des.ver.p":"Cada archivo lo genera el flujo público del proyecto a partir del código etiquetado, nunca en la computadora de alguien. Compara la huella de lo que bajaste con esta:","des.ver.receta":"Receta de compilación","des.ver.registro":"Registros de compilación","des.ver.notas":"Todas las versiones",
+ "faq.7.q":"¿Puedo confiar en el .exe?","faq.7.a":"No tienes que confiar en nosotros: compruébalo. El .exe lo compila un flujo público a partir del código abierto y su huella SHA-256 se publica con cada versión. No pide permisos de administrador, no instala servicios, solo habla con el catálogo y con tu qBittorrent, y se quita borrando su carpeta. Windows puede avisar de «editor desconocido» porque aún no está firmado; si prefieres no correrlo, usa la versión de línea de comandos o Docker.",
  "hist.ante":"Nuestra historia","hist.titulo":"Las bibliotecas arden. Las copias sobreviven.",
  "hist.p1":"Desde que existen las bibliotecas existen los incendios. La lección siempre fue la misma: un libro guardado en un solo lugar puede perderse en una noche. Un libro copiado muchas veces, en muchas manos, sobrevive.",
  "hist.h1.c":"Antigüedad","hist.h1.t":"Alejandría","hist.h1.p":"La mayor biblioteca del mundo antiguo se fue apagando entre incendios, guerras y abandono. Mucho de lo que guardaba existe hoy solo porque alguien, en algún lugar, había hecho una copia.",
@@ -420,7 +493,7 @@ es: {
  "col.th1":"Colección","col.th2":"Torrents","col.th3":"Tamaño","col.th4":"En riesgo (menos de 4 seeders)",
  "col.th5":"Fuente","col.fuentes":"Torrents publicados por:","col.mas":"Ver todas las colecciones","col.menos":"Ver menos",
  "col.nota":"Seeders según la lista pública de torrents. Las barras rojas son donde tu disco ayuda más: <b>adopta</b> uno de esos torrents desde el programa y deja de estar en riesgo.",
- "obj.7.t":"Lanzamiento público","obj.7.p":"Código en GitHub y Codeberg, el programa para Windows y espejos del catálogo mantenidos por la comunidad.",
+ "obj.7.t":"Lanzamiento público","obj.7.p":"Código abierto en nuestro propio servidor, compilado en público para Windows, Linux, macOS y Docker.",
  "apo.don.t":"Donar","apo.don.p":"Las criptomonedas mantienen tu privacidad y la del proyecto. Cada dirección de aquí viene directo de nuestro servidor del catálogo.",
  "apo.don.pronto":"Las direcciones para donar llegan muy pronto. Mientras, compartir (seedear) es la mejor donación.",
  "apo.copiar":"Copiar","apo.copiado":"¡Copiado!","apo.abrir":"Abrir","obj.c2":"torrents públicos","obj.c3":"idiomas","obj.c4":"cuentas o pagos",
@@ -458,10 +531,15 @@ es: {
  "pie.codigo":"Código fuente","pie.apoyo":"Apoyar","pie.contacto":"Contacto"
 },
 pt: {
- "nav.codigo":"Código","nav.historia":"História","nav.mision":"Missão","nav.como":"Como funciona","nav.objetivos":"Objetivos","nav.faq":"Perguntas","nav.descargar":"Baixar",
+ "nav.comunidad":"Comunidade","nav.codigo":"Código","nav.historia":"História","nav.mision":"Missão","nav.como":"Como funciona","nav.objetivos":"Objetivos","nav.faq":"Perguntas","nav.descargar":"Baixar",
  "hero.ante":"Grátis · Código aberto · Independente","hero.titulo":"A última estante <em>de pé</em>.",
  "hero.bajada":"Escolha exatamente os livros que você quer dos torrents públicos de livros, leia e mantenha-os vivos compartilhando. Sem contas, sem pagamentos, sem um único ponto de falha.",
  "hero.descargar":"Baixar","hero.como":"Como funciona",
+ "hero.f1":"livros e artigos","hero.f2":"torrents públicos","hero.f3":"ao seu alcance","hero.f4":"contas ou taxas",
+ "tour.titulo":"Dê uma olhada.","tour.1":"Buscar","tour.2":"Meus livros","tour.3":"Página do livro","tour.4":"Baixando e compartilhando",
+ "obj.8.t":"Uma comunidade de verdade","obj.8.p":"Comentários e avisos em cada livro, um fórum e um quadro voluntário de quem mantém mais livros vivos.",
+ "des.bajar2":"Baixar .tar.gz / .zip","des.ver.t":"Compilado em público. Confira você mesmo.","des.ver.p":"Cada arquivo é gerado pelo fluxo público do projeto a partir do código marcado, nunca no computador de alguém. Compare a impressão digital do que você baixou com esta:","des.ver.receta":"Receita de compilação","des.ver.registro":"Registros de compilação","des.ver.notas":"Todas as versões",
+ "faq.7.q":"Posso confiar no .exe?","faq.7.a":"Você não precisa confiar em nós: confira. O .exe é compilado por um fluxo público a partir do código aberto e sua impressão SHA-256 é publicada em cada versão. Não pede administrador, não instala serviços, só fala com o catálogo e com o seu qBittorrent, e sai apagando a pasta. O Windows pode avisar de «editor desconhecido» porque ainda não é assinado; se preferir, use a versão de linha de comando ou o Docker.",
  "hist.ante":"Nossa história","hist.titulo":"Bibliotecas queimam. Cópias sobrevivem.",
  "hist.p1":"Desde que existem bibliotecas existem incêndios. A lição sempre foi a mesma: um livro guardado num só lugar pode se perder numa noite. Um livro copiado muitas vezes, em muitas mãos, sobrevive.",
  "hist.h1.c":"Antiguidade","hist.h1.t":"Alexandria","hist.h1.p":"A maior biblioteca do mundo antigo foi se apagando entre incêndios, guerras e abandono. Muito do que ela guardava existe hoje só porque alguém, em algum lugar, tinha feito uma cópia.",
@@ -491,7 +569,7 @@ pt: {
  "col.th1":"Coleção","col.th2":"Torrents","col.th3":"Tamanho","col.th4":"Em risco (menos de 4 seeders)",
  "col.th5":"Fonte","col.fuentes":"Torrents publicados por:","col.mas":"Ver todas as coleções","col.menos":"Ver menos",
  "col.nota":"Seeders segundo a lista pública de torrents. As barras vermelhas são onde seu disco mais ajuda: <b>adote</b> um desses torrents pelo app e ele deixa de estar em risco.",
- "obj.7.t":"Lançamento público","obj.7.p":"Código no GitHub e no Codeberg, o app para Windows e espelhos do catálogo mantidos pela comunidade.",
+ "obj.7.t":"Lançamento público","obj.7.p":"Código aberto no nosso próprio servidor, compilado em público para Windows, Linux, macOS e Docker.",
  "apo.don.t":"Doar","apo.don.p":"Criptomoedas mantêm a sua privacidade e a do projeto. Cada endereço aqui vem direto do nosso servidor do catálogo.",
  "apo.don.pronto":"Os endereços para doação chegam muito em breve. Enquanto isso, compartilhar (semear) é a melhor doação.",
  "apo.copiar":"Copiar","apo.copiado":"Copiado!","apo.abrir":"Abrir","obj.c2":"torrents públicos","obj.c3":"idiomas","obj.c4":"contas ou pagamentos",
@@ -618,6 +696,17 @@ for (let i = 0; i < 18; i++) {
   s.style.left = (8 + Math.random() * 84) + "%"; s.style.bottom = (Math.random() * 20) + "%";
   s.style.animationDelay = (Math.random() * 6) + "s"; s.style.animationDuration = (4 + Math.random() * 4) + "s";
   ch.appendChild(s);
+}
+
+// recorrido por pantallas
+document.querySelectorAll(".pestanas button").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll(".pestanas button").forEach(x => x.setAttribute("aria-selected", x === b));
+  document.querySelectorAll(".recorrido img").forEach((im, i) => im.classList.toggle("activa", i === +b.dataset.img));
+}));
+// aparecer al bajar
+if ("IntersectionObserver" in window) {
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("visto"); io.unobserve(e.target); } }), {threshold: .12});
+  document.querySelectorAll(".tarjeta,.paso,.piezas,.recorrido,.cifra,.objetivos li,.descarga,.verificar,.hito").forEach(el => { el.classList.add("revela"); io.observe(el); });
 }
 </script>
 </body>

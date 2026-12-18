@@ -48,7 +48,11 @@ CONFIG_DEF = {
     # libros dentro de paquetes .tar/.zip: bajar solo sus piezas con el motor propio (libtorrent)
     "piezas": True, "puerto_piezas": 6891, "extras": True, "carpeta_piezas": "",
     "servidor_clave": "",  # si el servidor del catálogo tiene clave
+    # cada 30 min manda al catálogo solo 3 números anónimos (libros, bytes y torrents que compartes) y la
+    # versión, con un id al azar de esta instalación: sin IP guardada, sin nombres de libros. false = no mandar.
+    "estadisticas_anonimas": True,
 }
+VERSION = "1.1.0"
 
 
 def ruta(n):
@@ -108,16 +112,17 @@ def _motivo_red(e):
     return str(r)
 
 
-def remoto(camino, cuerpo=None, timeout=120):
+def remoto(camino, cuerpo=None, timeout=120, cabeceras=None):
     """Llama al servidor del catálogo. En Ajustes puede haber varios (separados por espacios):
     si uno no responde se prueba el siguiente."""
     urls = [u.rstrip("/") for u in config()["servidor"].split() if u.strip()]
     if _BUENO["url"] in urls:
         urls.remove(_BUENO["url"]); urls.insert(0, _BUENO["url"])
     datos = None
-    cab = {"Accept-Encoding": "gzip", "User-Agent": "LastShelf/2"}
+    cab = {"Accept-Encoding": "gzip", "User-Agent": "LastShelf/" + VERSION}
     if config().get("servidor_clave"):
         cab["Authorization"] = "Bearer " + config()["servidor_clave"]
+    cab.update(cabeceras or {})
     if cuerpo is not None:
         datos = gzip.compress(json.dumps(cuerpo).encode("utf-8"))
         cab.update({"Content-Type": "application/json", "Content-Encoding": "gzip"})
@@ -143,6 +148,38 @@ def remoto(camino, cuerpo=None, timeout=120):
         except (urllib.error.URLError, OSError) as e:
             ultimo = f"no puedo conectar con {base} ({_motivo_red(e)})"
     raise RuntimeError(ultimo)
+
+
+# ----------------------------------------------------------------------------- comunidad
+# El token de la comunidad (tu apodo) vive solo en este archivo de tu computadora: nunca en el navegador.
+
+def _token_comunidad():
+    return (leer_json("comunidad.json", {}) or {}).get("token") or ""
+
+
+def comunidad(camino, cuerpo=None):
+    t = _token_comunidad()
+    return remoto(camino, cuerpo, timeout=30, cabeceras={"X-Community-Token": t} if t else None)
+
+
+def comunidad_registrar(apodo):
+    import hashlib
+    r = remoto("/api/c/reto", timeout=30)
+    reto, bits, n = r["reto"], int(r["dificultad"]), 0
+    while int.from_bytes(hashlib.sha256(f"{reto}:{n}".encode()).digest()[:4], "big") >> (32 - bits):
+        n += 1
+    yo = remoto("/api/c/registro", {"apodo": apodo, "reto": reto, "nonce": n}, timeout=30)
+    guardar_json("comunidad.json", {"token": yo["token"]})
+    return comunidad("/api/c/yo")
+
+
+def comunidad_usar_token(token):
+    token = (token or "").strip()
+    if not token.startswith("tls_"):
+        raise ValueError("that is not a community token")
+    yo = remoto("/api/c/yo", timeout=30, cabeceras={"X-Community-Token": token})
+    guardar_json("comunidad.json", {"token": token})
+    return yo
 
 
 # ----------------------------------------------------------------------------- tareas en segundo plano
@@ -1157,6 +1194,12 @@ class Local(BaseHTTPRequestHandler):
                 self.send_header("Cache-Control", "max-age=2592000")
                 self.end_headers()
                 return self.wfile.write(r[0])
+            if u.path == "/api/comunidad/yo":
+                if not _token_comunidad():
+                    return self.responder({"sin_cuenta": True})
+                return self.responder(dict(comunidad("/api/c/yo"), token=_token_comunidad()))
+            if u.path.startswith("/api/c/"):
+                return self.responder(comunidad(u.path + ("?" + u.query if u.query else "")))
             if u.path == "/api/buscar" or u.path.startswith("/api/libro/"):
                 return self.responder(remoto(u.path + ("?" + u.query if u.query else "")))
             if u.path == "/api/listas":
@@ -1253,6 +1296,15 @@ class Local(BaseHTTPRequestHandler):
         try:
             n = int(self.headers.get("Content-Length") or 0)
             b = json.loads(self.rfile.read(n) or b"{}")
+            if u.path == "/api/comunidad/registro":
+                return self.responder(comunidad_registrar(str(b.get("apodo") or "")))
+            if u.path == "/api/comunidad/token":
+                return self.responder(comunidad_usar_token(b.get("token")))
+            if u.path == "/api/comunidad/salir":
+                guardar_json("comunidad.json", {})
+                return self.responder({"ok": True})
+            if u.path.startswith("/api/c/") and u.path != "/api/c/registro":
+                return self.responder(comunidad(u.path, b))
             if u.path == "/api/listas":
                 listas = leer_json("listas.json", {"quiero": {}, "no_quiero": {}})
                 md5, lista = b["md5"].lower(), b.get("lista")
@@ -1359,7 +1411,38 @@ def main():
     a = ap.parse_args()
     if a.clave is not None:
         ACCESO["usuario"], ACCESO["clave"] = a.usuario or "lastshelf", a.clave
+    threading.Thread(target=_latidos, daemon=True).start()
     iniciar(a.puerto, not a.no_abrir, a.host)
+
+
+def _cuanto_comparto():
+    c, qb = config(), qbit()
+    cat = c["categoria"] or "lastshelf"
+    ts = json.loads(qb.get(f"/api/v2/torrents/info?category={urllib.parse.quote(cat)}"))
+    ts += json.loads(qb.get(f"/api/v2/torrents/info?category={urllib.parse.quote(cat + '-donado')}"))
+    libros = 0
+    for t in ts:
+        with contextlib.suppress(Exception):
+            libros += sum(1 for f in json.loads(qb.get(f"/api/v2/torrents/files?hash={t['hash']}"))
+                          if f.get("priority", 0) > 0 and f.get("progress", 0) >= 1)
+    return {"books": libros, "bytes": sum(int(t.get("completed") or 0) for t in ts), "torrents": len(ts)}
+
+
+def _latidos():
+    """Latido anónimo para que el proyecto sepa cuánta gente comparte y cuánto (ver estadisticas_anonimas)."""
+    import secrets
+    time.sleep(120)
+    while True:
+        try:
+            if config().get("estadisticas_anonimas", True):
+                inst = leer_json("instalacion.json", {}) or {}
+                if not inst.get("id"):
+                    inst = {"id": secrets.token_hex(16)}
+                    guardar_json("instalacion.json", inst)
+                remoto("/api/latido", dict(_cuanto_comparto(), id=inst["id"], version=VERSION), timeout=30)
+        except Exception:  # noqa: BLE001  sin qBittorrent o sin red: se intenta en el próximo
+            pass
+        time.sleep(1800)
 
 
 if __name__ == "__main__":

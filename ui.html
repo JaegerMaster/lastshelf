@@ -129,6 +129,23 @@ td.num,th.num{text-align:right;white-space:nowrap}
 .tabla-res .mini img{width:100%;height:100%;object-fit:cover}
 /* ficha */
 .ficha{display:grid;grid-template-columns:1fr 220px;gap:28px}
+.comu{margin-top:26px;border-top:1px solid var(--linea, #ddd);padding-top:8px}
+.comu .insignias{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}
+.comu .insignias .chip{margin-left:0;font-size:12.5px;padding:3px 10px}
+.comu .reportar{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 16px}
+.comu .reportar .btn{padding:5px 11px;font-size:13px}
+.comu .reportar .btn.hecho{background:var(--rojo-claro);color:var(--rojo)}
+.comu .coment{padding:10px 0;border-bottom:1px solid var(--linea, #e5e5e5)}
+.comu .coment .quien{font-size:13px;opacity:.75;margin-bottom:3px}
+.comu .coment .quien b{opacity:1}
+.comu .coment .texto{white-space:pre-wrap;word-break:break-word}
+.comu .coment .acciones{display:flex;gap:12px;font-size:13px;margin-top:4px;align-items:center}
+.comu .coment .acciones a{cursor:pointer;opacity:.75}
+.comu .coment .acciones a.on{opacity:1;font-weight:700}
+.comu textarea{width:100%;min-height:76px;font:inherit;padding:8px 10px;border-radius:8px;border:1px solid var(--linea, #ccc);background:inherit;color:inherit;resize:vertical;box-sizing:border-box}
+.comu .unirse{border:1px dashed var(--linea, #ccc);border-radius:10px;padding:14px;margin:10px 0}
+.comu .unirse input{font:inherit;padding:7px 10px;border-radius:8px;border:1px solid var(--linea, #ccc);background:inherit;color:inherit}
+.comu .fila{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
 .ficha .tapa{flex:none;width:220px;height:330px;border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.18)}
 .ficha .tapa .falsa{font-size:15px;padding:14px}
 .ficha h1{font-size:28px;line-height:1.15;margin:4px 0 8px}
@@ -514,6 +531,13 @@ es: {
   "btn.quiero":"+ Quiero","btn.quiero.on":"✓ Quiero","btn.no":"No","btn.no.on":"✕ No","btn.autor":"Autor ▾","btn.todo_autor":"Todo de este autor","btn.nada_autor":"Nada de este autor",
   "aviso.quitado":"Quitado de tu lista","aviso.quiero":"Añadido a «Quiero»","aviso.no":"Añadido a «No quiero»","aviso.regla_todo":"Regla añadida: todo de {a}","aviso.regla_nada":"Regla añadida: nada de {a}",
   "tabla.titulo":"Título","tabla.autor":"Autor","tabla.editorial":"Editorial","tabla.anio":"Año","tabla.idioma":"Idioma","tabla.formato":"Formato","tabla.tamano":"Tamaño","tabla.tipo":"Contenido",
+  "com.titulo":"Comunidad","com.no_disp":"Los comentarios no están disponibles ahora mismo.","com.verificado":"verificado por {n}","com.mod":"mod","com.editado":"editado","com.pendiente":"en revisión","com.pendiente_p":"Tu comentario quedó en revisión por un moderador.",
+  "com.util":"útil","com.editar":"Editar","com.borrar":"Borrar","com.marcar":"Reportar comentario","com.marcar_p":"¿Qué tiene de malo este comentario?","com.algo_mal":"¿Algo mal con este archivo?","com.vacio":"Nadie ha comentado todavía. ¿Qué tal está este libro?",
+  "com.escribe":"Escribe un comentario: calidad, edición, traducción, si le falta algo…","com.publicar":"Publicar","com.como":"Comentas como {apodo}","com.ver_token":"mi token","com.foro":"foro","com.salir":"salir",
+  "com.token_p":"Este token ES tu apodo: no hay correo ni contraseña. Guárdalo; con él entras en el foro de thelastshelf.org o en otra computadora. No lo compartas.","com.copiar":"Copiar token","com.copiado":"Token copiado","com.hola":"¡Listo! Ya eres parte de la comunidad.",
+  "com.unirse.t":"Únete para comentar y reportar","com.unirse.p":"Sin correo ni contraseña: eliges un apodo y te damos un token secreto que se guarda solo en esta computadora.","com.apodo":"apodo","com.crear":"Crear apodo","com.usar":"Ya tengo token",
+  "com.nota":"Cuéntanos qué está mal (opcional):","com.gracias":"¡Gracias! Ayuda a todos.",
+  "com.rep.broken":"No abre / dañado","com.rep.wrong_book":"No es este libro","com.rep.bad_metadata":"Datos mal","com.rep.duplicate":"Duplicado","com.rep.bad_quality":"Mala calidad","com.rep.malware":"Peligroso",
   "ficha.volver":"← Volver","ficha.desc":"Descripción","ficha.datos":"Datos","ficha.editorial":"Editorial","ficha.edicion":"Edición / saga","ficha.otros_tit":"Otros títulos","ficha.otros_aut":"Otros autores",
   "ficha.nombre":"Nombre original","ficha.anadido":"Añadido","ficha.colecciones":"Colecciones","ficha.problemas":"Problemas","ficha.ids":"Identificadores","ficha.clas":"Clasificaciones",
   "ficha.torrents":"Torrents donde está","ficha.torrent":"Torrent","ficha.seeders":"Seeders","ficha.tam_t":"Tamaño del torrent","ficha.sin_t":"No está en ningún torrent.","ficha.paquete":"paquete","ficha.obsoleto":"obsoleto","cargando":"Cargando…",
@@ -580,6 +604,13 @@ en: {
   "btn.quiero":"+ Want","btn.quiero.on":"✓ Want","btn.no":"No","btn.no.on":"✕ No","btn.autor":"Author ▾","btn.todo_autor":"Everything by this author","btn.nada_autor":"Nothing by this author",
   "aviso.quitado":"Removed from your list","aviso.quiero":"Added to “Want”","aviso.no":"Added to “Don't want”","aviso.regla_todo":"Rule added: everything by {a}","aviso.regla_nada":"Rule added: nothing by {a}",
   "tabla.titulo":"Title","tabla.autor":"Author","tabla.editorial":"Publisher","tabla.anio":"Year","tabla.idioma":"Language","tabla.formato":"Format","tabla.tamano":"Size","tabla.tipo":"Content",
+  "com.titulo":"Community","com.no_disp":"Comments aren't available right now.","com.verificado":"verified by {n}","com.mod":"mod","com.editado":"edited","com.pendiente":"in review","com.pendiente_p":"Your comment is waiting for a moderator.",
+  "com.util":"helpful","com.editar":"Edit","com.borrar":"Delete","com.marcar":"Report comment","com.marcar_p":"What's wrong with this comment?","com.algo_mal":"Something wrong with this file?","com.vacio":"No comments yet. How is this book?",
+  "com.escribe":"Write a comment: quality, edition, translation, anything missing…","com.publicar":"Post","com.como":"Commenting as {apodo}","com.ver_token":"my token","com.foro":"forum","com.salir":"sign out",
+  "com.token_p":"This token IS your nickname: there is no email or password. Keep it safe; use it to sign in to the forum at thelastshelf.org or on another computer. Don't share it.","com.copiar":"Copy token","com.copiado":"Token copied","com.hola":"Done! You're part of the community.",
+  "com.unirse.t":"Join to comment and report","com.unirse.p":"No email, no password: pick a nickname and you get a secret token, stored only on this computer.","com.apodo":"nickname","com.crear":"Create nickname","com.usar":"I have a token",
+  "com.nota":"Tell us what's wrong (optional):","com.gracias":"Thanks! It helps everyone.",
+  "com.rep.broken":"Won't open / broken","com.rep.wrong_book":"Not this book","com.rep.bad_metadata":"Wrong details","com.rep.duplicate":"Duplicate","com.rep.bad_quality":"Poor quality","com.rep.malware":"Dangerous",
   "ficha.volver":"← Back","ficha.desc":"Description","ficha.datos":"Details","ficha.editorial":"Publisher","ficha.edicion":"Edition / series","ficha.otros_tit":"Other titles","ficha.otros_aut":"Other authors",
   "ficha.nombre":"Original filename","ficha.anadido":"Added","ficha.colecciones":"Collections","ficha.problemas":"Issues","ficha.ids":"Identifiers","ficha.clas":"Classifications",
   "ficha.torrents":"Torrents containing it","ficha.torrent":"Torrent","ficha.seeders":"Seeders","ficha.tam_t":"Torrent size","ficha.sin_t":"Not in any torrent.","ficha.paquete":"package","ficha.obsoleto":"obsolete","cargando":"Loading…",
@@ -646,6 +677,13 @@ pt: {
   "btn.quiero":"+ Quero","btn.quiero.on":"✓ Quero","btn.no":"Não","btn.no.on":"✕ Não","btn.autor":"Autor ▾","btn.todo_autor":"Tudo deste autor","btn.nada_autor":"Nada deste autor",
   "aviso.quitado":"Removido da sua lista","aviso.quiero":"Adicionado a «Quero»","aviso.no":"Adicionado a «Não quero»","aviso.regla_todo":"Regra adicionada: tudo de {a}","aviso.regla_nada":"Regra adicionada: nada de {a}",
   "tabla.titulo":"Título","tabla.autor":"Autor","tabla.editorial":"Editora","tabla.anio":"Ano","tabla.idioma":"Idioma","tabla.formato":"Formato","tabla.tamano":"Tamanho","tabla.tipo":"Conteúdo",
+  "com.titulo":"Comunidade","com.no_disp":"Os comentários não estão disponíveis agora.","com.verificado":"verificado por {n}","com.mod":"mod","com.editado":"editado","com.pendiente":"em revisão","com.pendiente_p":"Seu comentário está aguardando um moderador.",
+  "com.util":"útil","com.editar":"Editar","com.borrar":"Apagar","com.marcar":"Denunciar comentário","com.marcar_p":"O que há de errado neste comentário?","com.algo_mal":"Algo errado com este arquivo?","com.vacio":"Ninguém comentou ainda. Como é este livro?",
+  "com.escribe":"Escreva um comentário: qualidade, edição, tradução, se falta algo…","com.publicar":"Publicar","com.como":"Comentando como {apodo}","com.ver_token":"meu token","com.foro":"fórum","com.salir":"sair",
+  "com.token_p":"Este token É o seu apelido: não há e-mail nem senha. Guarde-o; com ele você entra no fórum de thelastshelf.org ou em outro computador. Não o compartilhe.","com.copiar":"Copiar token","com.copiado":"Token copiado","com.hola":"Pronto! Você faz parte da comunidade.",
+  "com.unirse.t":"Entre para comentar e avisar","com.unirse.p":"Sem e-mail nem senha: escolha um apelido e você recebe um token secreto, guardado só neste computador.","com.apodo":"apelido","com.crear":"Criar apelido","com.usar":"Já tenho token",
+  "com.nota":"Conte o que está errado (opcional):","com.gracias":"Obrigado! Ajuda todo mundo.",
+  "com.rep.broken":"Não abre / danificado","com.rep.wrong_book":"Não é este livro","com.rep.bad_metadata":"Dados errados","com.rep.duplicate":"Duplicado","com.rep.bad_quality":"Baixa qualidade","com.rep.malware":"Perigoso",
   "ficha.volver":"← Voltar","ficha.desc":"Descrição","ficha.datos":"Dados","ficha.editorial":"Editora","ficha.edicion":"Edição / série","ficha.otros_tit":"Outros títulos","ficha.otros_aut":"Outros autores",
   "ficha.nombre":"Nome original","ficha.anadido":"Adicionado","ficha.colecciones":"Coleções","ficha.problemas":"Problemas","ficha.ids":"Identificadores","ficha.clas":"Classificações",
   "ficha.torrents":"Torrents onde está","ficha.torrent":"Torrent","ficha.seeders":"Seeders","ficha.tam_t":"Tamanho do torrent","ficha.sin_t":"Não está em nenhum torrent.","ficha.paquete":"pacote","ficha.obsoleto":"obsoleto","cargando":"Carregando…",
@@ -1170,9 +1208,76 @@ async function verLibro(md5) {
         ${ids ? `<h3>${esc(t("ficha.ids"))}</h3><dl class="dl">${ids}</dl>` : ""}
         ${clas ? `<h3>${esc(t("ficha.clas"))}</h3><dl class="dl">${clas}</dl>` : ""}
         <h3>${esc(t("ficha.torrents"))}</h3>${torr ? `<table class="rayas"><tr><th>${t("ficha.torrent")}</th><th class="num">${t("ficha.seeders")}</th><th class="num">${t("ficha.tam_t")}</th></tr>${torr}</table>` : `<p class="gris">${esc(t("ficha.sin_t"))}</p>`}
+        <div class="comu" id="comu"></div>
       </div><div>${tapa(l)}</div></div>`;
+    pintarComunidad(l.md5);
   } catch (e) { $("#ficha").innerHTML = `<div class="vacio">${esc(e.message)}</div>`; }
 }
+
+/* ================================================================ comunidad (comentarios y reportes de cada libro) */
+const TIPOS_REP = ["broken", "wrong_book", "bad_metadata", "duplicate", "bad_quality", "malware"];
+let YO = null;
+const fechaCorta = s => new Date(s * 1000).toLocaleDateString(LANG, {year: "numeric", month: "short", day: "numeric"});
+async function pintarComunidad(md5) {
+  const caja = $("#comu"); if (!caja) return;
+  caja.dataset.md5 = md5;
+  let d;
+  try { [YO, d] = await Promise.all([api("/api/comunidad/yo").catch(() => ({sin_cuenta: true})), api("/api/c/libro/" + md5)]); }
+  catch (e) { caja.innerHTML = `<h3>${esc(t("com.titulo"))}</h3><p class="gris">${esc(t("com.no_disp"))}</p>`; return; }
+  if (caja.dataset.md5 !== md5) return;
+  const cuenta = YO && !YO.sin_cuenta;
+  const rep = d.reportes || {}, mis = new Set(d.mis_reportes || []);
+  const insig = [d.verificados ? `<span class="chip verde">✔ ${esc(t("com.verificado", {n: d.verificados}))}</span>` : "",
+    ...Object.entries(rep).map(([k, n]) => `<span class="chip ${k === "malware" ? "rojo" : "ambar"}">⚠ ${esc(t("com.rep." + k))} · ${n}</span>`)].join("");
+  const coms = (d.comentarios_lista || []).map(c => `<div class="coment" data-id="${c.id}">
+      <div class="quien"><b>${esc(c.apodo)}</b>${c.rol !== "user" ? ` <span class="chip verde">${esc(t("com.mod"))}</span>` : ""} · ${fechaCorta(c.creado)}${c.editado ? " · " + esc(t("com.editado")) : ""}${c.pendiente ? ` · <span class="chip ambar">${esc(t("com.pendiente"))}</span>` : ""}</div>
+      <div class="texto">${esc(c.texto)}</div>
+      <div class="acciones">
+        <a data-votar="1" class="${c.mi_voto > 0 ? "on" : ""}" title="${esc(t("com.util"))}">▲</a><span>${c.votos}</span><a data-votar="-1" class="${c.mi_voto < 0 ? "on" : ""}">▼</a>
+        ${c.mio ? `<a data-com-editar>${esc(t("com.editar"))}</a><a data-com-borrar>${esc(t("com.borrar"))}</a>` : (cuenta ? `<a data-com-marcar>${esc(t("com.marcar"))}</a>` : "")}
+      </div></div>`).join("");
+  const unirse = `<div class="unirse"><b>${esc(t("com.unirse.t"))}</b><p class="gris" style="margin:4px 0 0">${esc(t("com.unirse.p"))}</p>
+      <div class="fila"><input id="com-apodo" maxlength="24" placeholder="${esc(t("com.apodo"))}"><button class="btn pri" id="com-crear">${esc(t("com.crear"))}</button></div>
+      <div class="fila"><input id="com-token" placeholder="tls_…" style="flex:1;min-width:200px"><button class="btn" id="com-usar">${esc(t("com.usar"))}</button></div></div>`;
+  caja.innerHTML = `<h3>${esc(t("com.titulo"))}</h3>
+    ${insig ? `<div class="insignias">${insig}</div>` : ""}
+    <div class="gris" style="font-size:14px">${esc(t("com.algo_mal"))}</div>
+    <div class="reportar">${TIPOS_REP.map(k => `<button class="btn${mis.has(k) ? " hecho" : ""}" data-reportar="${k}" ${cuenta ? "" : "disabled"}>${mis.has(k) ? "✓ " : ""}${esc(t("com.rep." + k))}</button>`).join("")}</div>
+    <div>${coms || `<p class="gris">${esc(t("com.vacio"))}</p>`}</div>
+    ${cuenta ? `<div style="margin-top:12px"><textarea id="com-texto" maxlength="4000" placeholder="${esc(t("com.escribe"))}"></textarea>
+        <div class="fila"><button class="btn pri" id="com-publicar">${esc(t("com.publicar"))}</button>
+        <span class="gris" style="font-size:13px">${esc(t("com.como", {apodo: YO.apodo}))} · <a href="javascript:void 0" id="com-ver-token">${esc(t("com.ver_token"))}</a> · <a href="https://thelastshelf.org/community/" target="_blank" rel="noopener">${esc(t("com.foro"))}</a> · <a href="javascript:void 0" id="com-salir">${esc(t("com.salir"))}</a></span></div>
+        <div id="com-token-caja" class="unirse oculto"><p class="gris" style="margin:0 0 6px">${esc(t("com.token_p"))}</p><code class="mono peq" style="word-break:break-all">${esc(YO.token)}</code>
+        <div class="fila"><button class="btn" id="com-copiar">${esc(t("com.copiar"))}</button></div></div></div>` : unirse}`;
+}
+document.addEventListener("click", async ev => {
+  const caja = $("#comu"); if (!caja || !caja.contains(ev.target)) return;
+  const md5 = caja.dataset.md5, el = ev.target, com = el.closest(".coment"), id = com && +com.dataset.id;
+  const hacer = async (fn, ok) => { try { await fn(); if (ok) aviso(ok); pintarComunidad(md5); } catch (e) { aviso(e.message); } };
+  if (el.id === "com-crear") return hacer(() => api("/api/comunidad/registro", {apodo: $("#com-apodo").value.trim()}), t("com.hola"));
+  if (el.id === "com-usar") return hacer(() => api("/api/comunidad/token", {token: $("#com-token").value.trim()}), t("com.hola"));
+  if (el.id === "com-salir") return hacer(() => api("/api/comunidad/salir", {}));
+  if (el.id === "com-ver-token") return $("#com-token-caja").classList.toggle("oculto");
+  if (el.id === "com-copiar") { try { await navigator.clipboard.writeText(YO.token); aviso(t("com.copiado")); } catch (_) {} return; }
+  if (el.id === "com-publicar") {
+    const texto = $("#com-texto").value.trim(); if (!texto) return;
+    return hacer(async () => { const r = await api("/api/c/comentar", {md5, texto}); if (r.pendiente) aviso(t("com.pendiente_p")); });
+  }
+  if (el.dataset.reportar) {
+    const tipo = el.dataset.reportar;
+    if (el.classList.contains("hecho")) return;
+    const nota = tipo === "bad_metadata" || tipo === "wrong_book" ? (prompt(t("com.nota")) || "") : "";
+    return hacer(() => api("/api/c/reportar", {md5, tipo, nota}), t("com.gracias"));
+  }
+  if (!id) return;
+  if (el.dataset.votar) return hacer(() => api("/api/c/votar", {id, valor: el.classList.contains("on") ? 0 : +el.dataset.votar}));
+  if (el.hasAttribute("data-com-borrar")) return hacer(() => api("/api/c/borrar", {id}));
+  if (el.hasAttribute("data-com-marcar")) return hacer(() => api("/api/c/marcar", {id, motivo: prompt(t("com.marcar_p")) || ""}), t("com.gracias"));
+  if (el.hasAttribute("data-com-editar")) {
+    const nuevo = prompt(t("com.editar"), com.querySelector(".texto").textContent); if (!nuevo) return;
+    return hacer(() => api("/api/c/editar", {id, texto: nuevo}));
+  }
+});
 
 /* ================================================================ listas */
 async function pintarListas() {

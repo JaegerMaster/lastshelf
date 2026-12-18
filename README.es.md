@@ -1,90 +1,193 @@
-<p align="center"><img src="assets/logo.svg" width="96" alt=""></p>
+<p align="center"><img src="assets/banner.svg" alt="The Last Shelf: guarda lo que lees, comparte lo que guardas" width="100%"></p>
 
-<h1 align="center">The Last Shelf</h1>
+<p align="center">
+  <a href="https://git.thelastshelf.org/thelastshelf/lastshelf/releases/latest"><img alt="Latest version" src="https://img.shields.io/gitea/v/release/thelastshelf/lastshelf?gitea_url=https%3A%2F%2Fgit.thelastshelf.org&label=version&color=f59e0b"></a>
+  <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-3b82f6"></a>
+  <img alt="Windows · Linux · macOS · Docker" src="https://img.shields.io/badge/runs%20on-Windows%20·%20Linux%20·%20macOS%20·%20Docker-555">
+  <img alt="English · Español · Português" src="https://img.shields.io/badge/UI-EN%20·%20ES%20·%20PT-10b981">
+</p>
 
-<p align="center"><a href="README.md">English</a> · <b>Español</b></p>
+<p align="center">
+  <a href="https://git.thelastshelf.org/thelastshelf/lastshelf/releases/latest"><b>⬇ Descargar</b></a> ·
+  <a href="https://thelastshelf.org"><b>🌐 Página</b></a> ·
+  <a href="https://thelastshelf.org/community/"><b>💬 Comunidad</b></a> ·
+  <a href="#-apoya-el-proyecto"><b>💜 Apoyar</b></a>
+  <br><sub><a href="README.md">English</a> · <b>Español</b></sub>
+</p>
 
-**Guarda lo que lees, comparte lo que guardas.**
+---
 
-Buscas libros como en una biblioteca, marcas lo que quieres ("Quiero", "No", "todo de este
-autor"…) y Last Shelf baja **solo esos archivos** de los torrents públicos de libros. Luego los puedes
-leer en el propio programa y los **sigue compartiendo**. El catálogo (~62 millones de archivos,
-con todos sus datos) vive en servidores de la comunidad, así que nadie tiene que bajarlo.
+**Buscas libros como en una biblioteca, eliges exactamente los que quieres y The Last Shelf baja
+solo esos archivos de los torrents públicos de libros.** Los lees en el lector integrado y los
+sigues compartiendo para que nunca desaparezcan. Cada persona que guarda y comparte un libro es una
+copia más que sobrevive: *el último estante en pie.*
 
-Se llama The Last Shelf porque es el estante que queda en pie: si un servidor cae, el programa usa
-otro espejo, y cada persona que guarda y comparte un libro es una copia más que no se pierde.
+<p align="center"><img src="assets/screenshots/library.jpg" alt="Mis libros" width="880"></p>
 
-> **Proyecto independiente.** Last Shelf no forma parte de Anna's Archive, Library Genesis, Z-Library,
-> Sci-Hub ni de ninguna otra biblioteca, y no habla en su nombre. No aloja libros: solo usa los
-> metadatos y la lista de torrents que esas bibliotecas hicieron públicos. Cada quien baja y
-> comparte por BitTorrent bajo su propia responsabilidad. Al compartir, tu IP es visible para el
-> resto del enjambre, como con cualquier torrent.
+## ✨ Qué hace
 
-## Para usuarios
+<table>
+<tr>
+<td width="50%" valign="top">
 
-Necesitas [Python 3.9+](https://www.python.org/downloads/) (en Windows marca "Add python.exe to PATH")
-y qBittorrent 4.5+ (probado con 5.3).
+### 🎯 Solo lo que eliges
+Marca libros con **Quiero**, toma *todo de este autor* o escribe **reglas** (idioma, formato, saga,
+editorial, año, tamaño…). qBittorrent baja solo esos archivos, nunca el torrent entero.
 
-**Abrirlo:** doble clic en **`LastShelf.bat`** (Windows) o `./lastshelf.sh` (Linux / macOS).
-La primera vez instala `libtorrent` solo. Se abre en tu navegador (http://127.0.0.1:8765).
-Para cerrarlo, cierra la ventana negra.
-En Windows también puedes bajar **`LastShelf.exe`** de *Releases*: no necesita Python.
+</td>
+<td width="50%" valign="top">
 
-1. En qBittorrent: Herramientas → Opciones → **Interfaz web** → actívala. Puedes marcar
-   "Omitir autenticación para clientes en localhost" y así no hace falta contraseña.
-2. En **Ajustes**, pon la dirección de tu qBittorrent y pulsa "Probar".
-3. **Buscar** → marca libros con "Quiero", o con "Autor ▾ → Todo de este autor". Hay pestañas
-   para libros, artículos científicos y cómics/revistas, y filtros de contenido, formato e idioma.
-   **Reglas** → eliges en bloque (tipo, idioma, formato, saga, editorial, año, tamaño…).
-4. **Descargar** → "Calcular plan" → "Enviar a qBittorrent".
-   - Los libros sueltos los baja **qBittorrent**.
-   - Los libros que solo existen **dentro de paquetes .tar/.zip** gigantes los baja el **motor de
-     piezas** de Last Shelf: pide solo las piezas del torrent donde está tu libro (no el paquete
-     entero), lo saca, comprueba su md5 y sigue compartiendo esas piezas. Los otros libros que
-     venían completos en esas piezas se guardan también, en la carpeta **Extras**.
-   - **🌱 Adopta:** Last Shelf te sugiere libros de torrents casi muertos (de 1 a 3 seeders) de tamaño
-     parecido a lo que bajas. Es opcional, pero así ayudas a que no se pierdan.
-   - **💚 Dona espacio:** pones cuántos GB quieres prestar y Last Shelf elige torrents **completos** con
-     pocos seeders que quepan. Para preservar, sirven más las copias completas que las piezas sueltas.
-5. **Mis libros** → todo lo que tienes (de qBittorrent, del motor de piezas, lo donado y tus propias
-   carpetas), en estantería o lista, con **lector integrado** (EPUB, PDF, CBZ, FB2, TXT, HTML,
-   imágenes; también reconoce los archivos sin extensión) y "Mostrar en carpeta".
+### 🧩 Libros dentro de paquetes gigantes
+Algunos libros solo existen dentro de paquetes `.tar` de varios terabytes. El **motor de piezas** pide
+al enjambre solo las piezas de tu libro, comprueba su md5 y las comparte. Un libro de un paquete de
+3 TB ≈ 256 MB.
 
-Viene en español, English y Português, con modo oscuro. Tus listas, reglas y ajustes se guardan
-en `mis_datos/`, en tu PC.
+</td>
+</tr>
+<tr>
+<td valign="top">
 
-## En un servidor o NAS (Docker)
+### 📖 Una biblioteca en tu computadora
+Vista de estante o lista con portadas, filtros y un lector de EPUB, PDF, CBZ, FB2, TXT, HTML e
+imágenes. Reconoce hasta archivos sin extensión.
+
+</td>
+<td valign="top">
+
+### 🌱 Mantén vivos los libros
+**Adoptar** sugiere libros de torrents casi muertos; **Donar espacio** elige torrents enteros con
+pocos seeders que quepan en el disco que quieras prestar.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+### 💬 Comunidad, sin cuentas
+Comenta cualquier libro y avisa de archivos malos (no abre, no es el libro, datos mal, malware…).
+Eliges un apodo y te llevas un token: **sin correo ni contraseña.** Foro en
+[thelastshelf.org/community](https://thelastshelf.org/community/).
+
+</td>
+<td valign="top">
+
+### 🔒 Tuyo y privado
+Tus listas y ajustes se quedan en tu computadora. Sin cuentas, sin rastreo, sin anuncios. Lo único que
+el programa comparte es un conteo anónimo de lo que siembra (libros, bytes, torrents) para ver la salud
+del proyecto; se apaga con `"estadisticas_anonimas": false` en `mis_datos/config.json`.
+Español, English y Português; modo claro y oscuro.
+
+</td>
+</tr>
+</table>
+
+## 🔄 Cómo funciona
+
+```mermaid
+flowchart LR
+    A["🔎 Buscar<br>157M registros"] --> B["✅ Elegir<br>libros o reglas"]
+    B --> C["🧮 Plan<br>qué torrents, qué archivos"]
+    C --> D["⬇ qBittorrent<br>solo esos archivos"]
+    C --> E["🧩 Motor de piezas<br>libros dentro de paquetes"]
+    D --> F["📖 Leer<br>y seguir compartiendo"]
+    E --> F
+```
+
+El catálogo vive en los servidores del proyecto (con espejos), así que nadie tiene que bajarlo: el
+programa le pregunta qué es cada libro y en qué torrent está, y luego habla con tu qBittorrent.
+
+## 🖼️ Por dentro
+
+<table>
+  <tr>
+    <td><img src="assets/screenshots/search.jpg" alt="Buscar"></td>
+    <td><img src="assets/screenshots/book.jpg" alt="Ficha del libro"></td>
+  </tr>
+  <tr><td align="center"><b>Buscar</b></td><td align="center"><b>Ficha del libro</b></td></tr>
+  <tr>
+    <td><img src="assets/screenshots/library.jpg" alt="Mis libros"></td>
+    <td><img src="assets/screenshots/download.jpg" alt="Bajando y compartiendo"></td>
+  </tr>
+  <tr><td align="center"><b>Mis libros</b></td><td align="center"><b>Bajando y compartiendo</b></td></tr>
+</table>
+
+## 🚀 Empezar
+
+Necesitas **[qBittorrent](https://www.qbittorrent.org/) 4.5+** con la interfaz web activada
+(Herramientas → Opciones → **Interfaz web**; puedes marcar "Omitir autenticación para clientes en localhost").
+
+| | Cómo | |
+|---|---|---|
+| 🪟 **Windows** | Baja `LastShelf.exe` y dale doble clic. No necesita Python. | [Descargar](https://git.thelastshelf.org/thelastshelf/lastshelf/releases/latest) |
+| 🐧 **Linux · macOS** | Python 3.9+ y luego `./lastshelf.sh`. La primera vez instala `libtorrent` solo. | [.tar.gz / .zip](https://git.thelastshelf.org/thelastshelf/lastshelf/releases/latest) |
+| 🐳 **Docker · NAS** | `docker compose up -d` levanta The Last Shelf **y** qBittorrent, con contraseña. | [Abajo](#-docker) |
+
+Se abre en tu navegador en http://127.0.0.1:8765. Después:
+
+1. **Ajustes** → la dirección de tu qBittorrent → **Probar**.
+2. **Buscar** y marca libros con **Quiero**, o pon **Reglas**.
+3. **Descargar** → *Calcular plan* → *Enviar a qBittorrent*.
+4. Lee y organiza todo en **Mis libros**.
+
+### 🐳 Docker
 
 ```sh
 cp .env.ejemplo .env      # pon tus contraseñas
-docker compose up -d      # Last Shelf + qBittorrent
+docker compose up -d      # The Last Shelf + qBittorrent, ya conectados
 ```
-Ábrelo en `http://TU-SERVIDOR:8765`: pide el usuario y la contraseña del `.env`.
-Si no usas Docker: `python3 lastshelf.py --host 0.0.0.0 --usuario yo --clave algo-largo`.
 
-## El catálogo
+Abre `http://TU-SERVIDOR:8765`; pide el usuario y la contraseña del `.env`. La imagen se compila en
+público: `docker pull git.thelastshelf.org/thelastshelf/lastshelf:latest`.
 
-El catálogo lo sirve el proyecto desde varios servidores. En **Ajustes → Servidor del catálogo**
-se pueden poner varias direcciones separadas por espacios: si una no responde, Last Shelf usa la siguiente.
+## 🔏 Compilado en público: comprueba tu descarga
 
-## Límites conocidos
+Cada archivo de [Releases](https://git.thelastshelf.org/thelastshelf/lastshelf/releases) lo genera el [flujo público](.forgejo/workflows/build.yml)
+de este repositorio a partir del código etiquetado, nunca en la computadora de alguien. Cada versión
+trae la SHA-256 de sus archivos y el enlace a su registro de compilación. En Windows:
 
-- El catálogo viene del último volcado público de metadatos (2026-02-08). Lo que se añadió
-  después aparece en `torrents.json`, pero sin ficha.
-- Faltan las posiciones de los 33 paquetes de scihub de 2026.
-- Para que el motor de piezas comparta, Last Shelf tiene que estar abierto (igual que qBittorrent).
+```bat
+certutil -hashfile LastShelf.exe SHA256
+```
 
-## Contacto
+El programa no pide permisos de administrador, no instala servicios, solo habla con el catálogo y
+con tu qBittorrent, y se quita borrando su carpeta.
 
-Preguntas, prensa o avisos de seguridad: **thelastshelf@tutamail.com**
+## 🗂️ El catálogo
 
-## Licencia y contribuir
+Lo sirve el proyecto desde varios espejos. En **Ajustes → Servidor del catálogo** puedes poner varias
+direcciones separadas por espacios: si una no responde, se usa la siguiente.
 
-El programa es software libre bajo la **AGPL-3.0** (ver `LICENSE`): puedes usarlo, estudiarlo,
-cambiarlo y compartirlo, siempre que compartas tus cambios con la misma licencia.
-¿Quieres ayudar (traducir, programar, probar)? Lee [`CONTRIBUIR.md`](CONTRIBUIR.md).
+**Límites conocidos:** el catálogo viene del último volcado público de metadatos (2026-02-08), así
+que los archivos posteriores salen sin ficha; faltan las posiciones de los 33 paquetes de scihub de
+2026; el motor de piezas comparte mientras The Last Shelf está abierto.
 
-## Gracias 📚
+> **Proyecto independiente.** The Last Shelf no forma parte de Anna's Archive, Library Genesis,
+> Z-Library, Sci-Hub ni de ninguna otra biblioteca, y no habla en su nombre. No aloja libros: solo
+> usa los metadatos y la lista de torrents que esas bibliotecas hicieron públicos. Cada quien baja y
+> comparte por BitTorrent bajo su propia responsabilidad. Al compartir, tu IP es visible para el
+> resto del enjambre, como con cualquier torrent.
 
-A **Anna's Archive**, **Library Genesis**, **Z-Library**, **Sci-Hub** y a toda la gente que siembra.
-Su trabajo y los datos que hicieron públicos hacen posible Last Shelf. No hablamos en su nombre.
+## 🤝 Contribuir
+
+Traducciones, pruebas, código y documentación son bienvenidos. Lee [CONTRIBUIR.md](CONTRIBUIR.md),
+pregunta en la [comunidad](https://thelastshelf.org/community/) o abre un issue.
+
+## 💜 Apoya el proyecto
+
+Gratis para siempre: sin pagos, sin cuentas, sin velocidad de pago. La donación más valiosa es
+**dejar el programa abierto compartiendo**. Para ayudar con servidores y discos, las direcciones
+para donar están en [thelastshelf.org](https://thelastshelf.org/#support) y en el enlace 💜 del programa.
+
+## 📬 Contacto
+
+Preguntas, prensa o reportes de seguridad: **thelastshelf@tutamail.com**
+
+## 📜 Licencia
+
+[AGPL-3.0-or-later](LICENSE): úsalo, estúdialo, cámbialo y compártelo, siempre que compartas tus
+cambios con la misma licencia.
+
+## 📚 Gracias
+
+A **Anna's Archive**, **Library Genesis**, **Z-Library**, **Sci-Hub** y a todos los que comparten.
+Su trabajo y los datos que hicieron públicos hacen posible The Last Shelf. No hablamos en su nombre.
