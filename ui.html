@@ -552,7 +552,7 @@ es: {
   "desc.resumen":"Tienes {q} en «Quiero», {n} en «No quiero» y {r} reglas.","desc.paso2":"2. Enviar a qBittorrent",
   "desc.paso2.ayuda":"Se añaden solo los torrents necesarios y, dentro de cada uno, solo tus archivos. Al terminar, qBittorrent los sigue <b>compartiendo</b> mientras esté abierto.",
   "desc.primeros":"Empezar solo con los primeros","desc.primeros2":"torrents (vacío = todos)","desc.enviar":"Enviar a qBittorrent","desc.parar":"Parar","desc.paso3":"3. Descargando y compartiendo",
-  "plan.archivos":"Archivos","plan.bajar":"Vas a bajar","plan.libros_pesan":"los libros pesan {b}","plan.piezas_ayuda":"BitTorrent baja piezas completas (de 256 KB a 16 MB), así que se baja algo más que los libros: un poco de los archivos vecinos. Es un máximo estimado.","plan.torrents":"Torrents","plan.ahorras":"Te ahorras",
+  "plan.archivos":"Archivos","plan.bajar":"Vas a bajar","q.real":"con piezas completas baja {b}","plan.libros_pesan":"los libros pesan {b}","plan.piezas_ayuda":"BitTorrent baja piezas completas (de 256 KB a 16 MB), así que se baja algo más que los libros: un poco de los archivos vecinos. Es un máximo estimado.","plan.torrents":"Torrents","plan.ahorras":"Te ahorras",
   "plan.paquetes":"{n} archivos ({b}) solo están dentro de paquetes .tar/.zip en {t} torrents y no se pueden bajar sueltos. Marca la casilla de arriba si los quieres igual (se baja el paquete entero).",
   "plan.paq_incl":"⚠ Incluye {t} paquetes completos que pesan {b} en total, solo para {n} libros que elegiste. Revisa que de verdad los quieres.","plan.confirmar_paq":"⚠ OJO: de esto, {b} son paquetes .tar/.zip completos ({t} torrents). ¿Seguro que quieres bajarlos enteros?",
   "plan.sin_t":"{n} archivos que elegiste no están en ningún torrent.","plan.del":"Plan del {f}.","plan.coleccion":"Colección","plan.primero":"Primero calcula el plan.",
@@ -625,7 +625,7 @@ en: {
   "desc.resumen":"You have {q} in “Want”, {n} in “Don't want” and {r} rules.","desc.paso2":"2. Send to qBittorrent",
   "desc.paso2.ayuda":"Only the needed torrents are added and, inside each one, only your files. When done, qBittorrent keeps <b>seeding</b> them while it's open.",
   "desc.primeros":"Start with only the first","desc.primeros2":"torrents (empty = all)","desc.enviar":"Send to qBittorrent","desc.parar":"Stop","desc.paso3":"3. Downloading and seeding",
-  "plan.archivos":"Files","plan.bajar":"To download","plan.libros_pesan":"the books are {b}","plan.piezas_ayuda":"BitTorrent downloads whole pieces (256 KB to 16 MB), so a bit more than the books comes down: slices of the neighbouring files. This is an estimated maximum.","plan.torrents":"Torrents","plan.ahorras":"You save",
+  "plan.archivos":"Files","plan.bajar":"To download","q.real":"with whole pieces it downloads {b}","plan.libros_pesan":"the books are {b}","plan.piezas_ayuda":"BitTorrent downloads whole pieces (256 KB to 16 MB), so a bit more than the books comes down: slices of the neighbouring files. This is an estimated maximum.","plan.torrents":"Torrents","plan.ahorras":"You save",
   "plan.paquetes":"{n} files ({b}) are only inside .tar/.zip packages in {t} torrents and can't be downloaded alone. Tick the box above if you want them anyway (the whole package is downloaded).",
   "plan.paq_incl":"⚠ Includes {t} whole packages weighing {b} in total, just for {n} books you picked. Make sure you really want them.","plan.confirmar_paq":"⚠ CAREFUL: {b} of this are whole .tar/.zip packages ({t} torrents). Download them entirely?",
   "plan.sin_t":"{n} files you picked aren't in any torrent.","plan.del":"Plan from {f}.","plan.coleccion":"Collection","plan.primero":"Calculate the plan first.",
@@ -698,7 +698,7 @@ pt: {
   "desc.resumen":"Você tem {q} em «Quero», {n} em «Não quero» e {r} regras.","desc.paso2":"2. Enviar ao qBittorrent",
   "desc.paso2.ayuda":"Só os torrents necessários são adicionados e, dentro de cada um, só os seus arquivos. Ao terminar, o qBittorrent continua <b>compartilhando</b> enquanto estiver aberto.",
   "desc.primeros":"Começar só com os primeiros","desc.primeros2":"torrents (vazio = todos)","desc.enviar":"Enviar ao qBittorrent","desc.parar":"Parar","desc.paso3":"3. Baixando e compartilhando",
-  "plan.archivos":"Arquivos","plan.bajar":"Vai baixar","plan.libros_pesan":"os livros pesam {b}","plan.piezas_ayuda":"O BitTorrent baixa peças inteiras (de 256 KB a 16 MB), então vem um pouco mais que os livros: pedaços dos arquivos vizinhos. É um máximo estimado.","plan.torrents":"Torrents","plan.ahorras":"Você economiza",
+  "plan.archivos":"Arquivos","plan.bajar":"Vai baixar","q.real":"com peças inteiras baixa {b}","plan.libros_pesan":"os livros pesam {b}","plan.piezas_ayuda":"O BitTorrent baixa peças inteiras (de 256 KB a 16 MB), então vem um pouco mais que os livros: pedaços dos arquivos vizinhos. É um máximo estimado.","plan.torrents":"Torrents","plan.ahorras":"Você economiza",
   "plan.paquetes":"{n} arquivos ({b}) só estão dentro de pacotes .tar/.zip em {t} torrents e não podem ser baixados soltos. Marque a caixa acima se quiser mesmo assim (baixa o pacote inteiro).",
   "plan.paq_incl":"⚠ Inclui {t} pacotes inteiros que pesam {b} no total, só para {n} livros que você escolheu. Confira se quer mesmo.","plan.confirmar_paq":"⚠ ATENÇÃO: {b} disso são pacotes .tar/.zip inteiros ({t} torrents). Baixar inteiros mesmo?",
   "plan.sin_t":"{n} arquivos que você escolheu não estão em nenhum torrent.","plan.del":"Plano de {f}.","plan.coleccion":"Coleção","plan.primero":"Calcule o plano primeiro.",
@@ -1030,7 +1030,7 @@ async function buscar(pagina, mantenerFacetas) {
   if (![...p.keys()].some(k => !["orden","pagina","tipo"].includes(k))) return;
   $("#resultados").innerHTML = cargandoHtml("buscar.buscando");
   try {
-    const r = await api("/api/buscar?" + p);
+    const r = await api("/api/search?" + p);
     ultimaBusqueda = r;
     if (!mantenerFacetas) pintarFacetas(r);
     pintarResultados();
@@ -1064,11 +1064,11 @@ function fuentesPortada(l) {
   const f = [];
   if (l._local) return [l._local, ...fuentesPortada({...l, _local: ""})];  // primero la que trae el propio archivo
   // después, la caché central de portadas del servidor (ya busca en todos los sitios por nosotros)
-  if (INFO.local && INFO.portadas && /^[0-9a-f]{32}$/.test(l.md5 || "")) return ["/api/portada_md5/" + l.md5];
+  if (INFO.local && INFO.portadas && /^[0-9a-f]{32}$/.test(l.md5 || "")) return ["/api/cover/" + l.md5];
   if (l.portada && !PORTADA_BLOQUEADA.test(l.portada)) f.push(l.portada);
   const isbn = (l.isbn || (l.isbn13 || "").split(",")[0] || "").trim();
   if (isbn) f.push(`https://covers.openlibrary.org/b/isbn/${encodeURIComponent(isbn)}-M.jpg?default=false`);
-  return INFO.local ? f.map(x => x.startsWith("/") ? x : "/api/portada?u=" + encodeURIComponent(x)) : f;
+  return INFO.local ? f.map(x => x.startsWith("/") ? x : "/api/cover-proxy?u=" + encodeURIComponent(x)) : f;
 }
 function siguientePortada(img) {
   const resto = JSON.parse(img.dataset.resto || "[]");
@@ -1131,7 +1131,7 @@ function filaResultado(l) {
 async function insigniasComunidad() {
   const els = [...document.querySelectorAll(".comu-ins[data-md5]:empty")].filter(e => /^[0-9a-f]{32}$/.test(e.dataset.md5));
   if (!els.length) return;
-  let d; try { d = await api("/api/c/resumenes", {md5s: [...new Set(els.map(e => e.dataset.md5))]}); } catch (_) { return; }
+  let d; try { d = await api("/api/c/summaries", {md5s: [...new Set(els.map(e => e.dataset.md5))]}); } catch (_) { return; }
   for (const e of els) {
     const x = d[e.dataset.md5]; if (!x) continue;
     const rep = Object.entries(x.reportes || {}), malo = rep.some(([k]) => k === "malware" || k === "broken" || k === "wrong_book");
@@ -1176,16 +1176,16 @@ document.addEventListener("click", async e => {
   const b = e.target.closest("[data-lista]");
   if (b && !b.closest("#p-listas")) {
     const ya = LISTAS[b.dataset.lista][b.dataset.md5] !== undefined;
-    try { LISTAS = await api("/api/listas", {md5: b.dataset.md5, lista: b.dataset.lista, accion: ya ? "quitar" : "poner", desc: JSON.parse(b.dataset.desc)}); }
+    try { LISTAS = await api("/api/lists", {md5: b.dataset.md5, lista: b.dataset.lista, accion: ya ? "quitar" : "poner", desc: JSON.parse(b.dataset.desc)}); }
     catch (err) { return aviso(err.message); }
     repintarBotones(); aviso(t(ya ? "aviso.quitado" : (b.dataset.lista === "quiero" ? "aviso.quiero" : "aviso.no")));
     return;
   }
   const r = e.target.closest("[data-regla]");
   if (r) {
-    REGLAS = await api("/api/reglas");
+    REGLAS = await api("/api/rules");
     REGLAS[r.dataset.regla].push({autor: [r.dataset.autor]});
-    await api("/api/reglas", REGLAS);
+    await api("/api/rules", REGLAS);
     aviso(t(r.dataset.regla === "incluir" ? "aviso.regla_todo" : "aviso.regla_nada", {a: r.dataset.autor}));
   }
 });
@@ -1202,8 +1202,9 @@ function repintarBotones() {
 async function verLibro(md5) {
   $("#ficha").innerHTML = cargandoHtml("cargando");
   try {
-    const l = await api("/api/libro/" + md5), d = l.detalles || {};
+    const l = await api("/api/book/" + md5), d = l.detalles || {};
     l.nombre_original = d.original_filename_best || "";
+    if (INFO.local && /^[0-9a-f]{32}$/.test(l.md5 || "")) l._local = "/api/my-cover/" + l.md5;  // si lo tienes: la portada grande del propio archivo
     const fila = (k, v) => v && String(v).trim() ? `<dt>${esc(t(k))}</dt><dd>${v}</dd>` : "";
     const lista = a => (a || []).filter(Boolean).map(esc).join("<br>");
     const ids = Object.entries(d.identifiers_unified || {}).filter(([k]) => k !== "aacid" && k !== "md5")
@@ -1243,7 +1244,7 @@ async function pintarComunidad(md5) {
   const caja = $("#comu"); if (!caja) return;
   caja.dataset.md5 = md5;
   let d;
-  try { [YO, d] = await Promise.all([api("/api/comunidad/yo").catch(() => ({sin_cuenta: true})), api("/api/c/libro/" + md5)]); }
+  try { [YO, d] = await Promise.all([api("/api/community/me").catch(() => ({sin_cuenta: true})), api("/api/c/book/" + md5)]); }
   catch (e) { caja.innerHTML = `<h3>${esc(t("com.titulo"))}</h3><p class="gris">${esc(t("com.no_disp"))}</p>`; return; }
   if (caja.dataset.md5 !== md5) return;
   const cuenta = YO && !YO.sin_cuenta;
@@ -1274,40 +1275,40 @@ async function pintarComunidad(md5) {
 }
 document.addEventListener("change", async ev => {
   if (ev.target.id !== "com-ranking") return;
-  try { await api("/api/c/ajustes", {ranking: ev.target.checked}); aviso(t(ev.target.checked ? "com.ranking_on" : "com.ranking_off")); } catch (e) { aviso(e.message); }
+  try { await api("/api/c/settings", {ranking: ev.target.checked}); aviso(t(ev.target.checked ? "com.ranking_on" : "com.ranking_off")); } catch (e) { aviso(e.message); }
 });
 document.addEventListener("click", async ev => {
   const caja = $("#comu"); if (!caja || !caja.contains(ev.target)) return;
   const md5 = caja.dataset.md5, el = ev.target, com = el.closest(".coment"), id = com && +com.dataset.id;
   const hacer = async (fn, ok) => { try { await fn(); if (ok) aviso(ok); pintarComunidad(md5); } catch (e) { aviso(e.message); } };
-  if (el.id === "com-crear") return hacer(() => api("/api/comunidad/registro", {apodo: $("#com-apodo").value.trim()}), t("com.hola"));
-  if (el.id === "com-usar") return hacer(() => api("/api/comunidad/token", {token: $("#com-token").value.trim()}), t("com.hola"));
-  if (el.id === "com-salir") return hacer(() => api("/api/comunidad/salir", {}));
+  if (el.id === "com-crear") return hacer(() => api("/api/community/join", {apodo: $("#com-apodo").value.trim()}), t("com.hola"));
+  if (el.id === "com-usar") return hacer(() => api("/api/community/token", {token: $("#com-token").value.trim()}), t("com.hola"));
+  if (el.id === "com-salir") return hacer(() => api("/api/community/leave", {}));
   if (el.id === "com-ver-token") return $("#com-token-caja").classList.toggle("oculto");
   if (el.id === "com-copiar") { try { await navigator.clipboard.writeText(YO.token); aviso(t("com.copiado")); } catch (_) {} return; }
   if (el.id === "com-publicar") {
     const texto = $("#com-texto").value.trim(); if (!texto) return;
-    return hacer(async () => { const r = await api("/api/c/comentar", {md5, texto}); if (r.pendiente) aviso(t("com.pendiente_p")); });
+    return hacer(async () => { const r = await api("/api/c/comment", {md5, texto}); if (r.pendiente) aviso(t("com.pendiente_p")); });
   }
   if (el.dataset.reportar) {
     const tipo = el.dataset.reportar;
     if (el.classList.contains("hecho")) return;
     const nota = tipo === "bad_metadata" || tipo === "wrong_book" ? (prompt(t("com.nota")) || "") : "";
-    return hacer(() => api("/api/c/reportar", {md5, tipo, nota}), t("com.gracias"));
+    return hacer(() => api("/api/c/report", {md5, tipo, nota}), t("com.gracias"));
   }
   if (!id) return;
-  if (el.dataset.votar) return hacer(() => api("/api/c/votar", {id, valor: el.classList.contains("on") ? 0 : +el.dataset.votar}));
-  if (el.hasAttribute("data-com-borrar")) return hacer(() => api("/api/c/borrar", {id}));
-  if (el.hasAttribute("data-com-marcar")) return hacer(() => api("/api/c/marcar", {id, motivo: prompt(t("com.marcar_p")) || ""}), t("com.gracias"));
+  if (el.dataset.votar) return hacer(() => api("/api/c/vote", {id, valor: el.classList.contains("on") ? 0 : +el.dataset.votar}));
+  if (el.hasAttribute("data-com-borrar")) return hacer(() => api("/api/c/delete", {id}));
+  if (el.hasAttribute("data-com-marcar")) return hacer(() => api("/api/c/flag", {id, motivo: prompt(t("com.marcar_p")) || ""}), t("com.gracias"));
   if (el.hasAttribute("data-com-editar")) {
     const nuevo = prompt(t("com.editar"), com.querySelector(".texto").textContent); if (!nuevo) return;
-    return hacer(() => api("/api/c/editar", {id, texto: nuevo}));
+    return hacer(() => api("/api/c/edit", {id, texto: nuevo}));
   }
 });
 
 /* ================================================================ listas */
 async function pintarListas() {
-  LISTAS = await api("/api/listas");
+  LISTAS = await api("/api/lists");
   const pinta = (obj, nombre) => Object.keys(obj).length ? Object.entries(obj).map(([m, d]) =>
     `<div class="res" style="padding:7px 0"><div class="cuerpo"><a href="#book/${m}">${esc(d || m)}</a><div class="ruta">${m}</div></div>
      <button class="x" title="${esc(t("quitar"))}" data-quitar-lista="${nombre}" data-md5="${m}">×</button></div>`).join("")
@@ -1319,7 +1320,7 @@ async function pintarListas() {
 }
 $("#p-listas").addEventListener("click", async e => {
   const b = e.target.closest("[data-quitar-lista]"); if (!b) return;
-  LISTAS = await api("/api/listas", {md5: b.dataset.md5, lista: b.dataset.quitarLista, accion: "quitar"});
+  LISTAS = await api("/api/lists", {md5: b.dataset.md5, lista: b.dataset.quitarLista, accion: "quitar"});
   pintarListas();
 });
 
@@ -1331,7 +1332,7 @@ const CONDS = {
   anio_min: "", anio_max: "", tamano_min_mb: "", tamano_max_mb: "", md5: "",
 };
 const NUMERICAS = new Set(["anio_min","anio_max","tamano_min_mb","tamano_max_mb"]);
-async function cargarReglas() { REGLAS = await api("/api/reglas"); pintarReglas(); }
+async function cargarReglas() { REGLAS = await api("/api/rules"); pintarReglas(); }
 function pintarReglas() {
   for (const sec of ["incluir","excluir","siempre"]) {
     $("#r-" + sec).innerHTML = (REGLAS[sec] || []).map((r, i) => `<div class="regla" data-sec="${sec}" data-i="${i}">
@@ -1372,13 +1373,13 @@ $("#guardar-reglas").onclick = async () => {
   try {
     const r = leerReglasDelFormulario();
     for (const s in r) r[s] = r[s].map(x => Object.fromEntries(Object.entries(x).filter(([, v]) => v !== "" && !(Array.isArray(v) && !v.length)))).filter(x => Object.keys(x).length);
-    REGLAS = await api("/api/reglas", r); pintarReglas(); $("#reglas-msg").textContent = t("reglas.guardadas"); aviso(t("reglas.guardadas"));
+    REGLAS = await api("/api/rules", r); pintarReglas(); $("#reglas-msg").textContent = t("reglas.guardadas"); aviso(t("reglas.guardadas"));
   } catch (e) { $("#reglas-msg").textContent = e.message; }
 };
 
 /* ================================================================ descargar */
 async function abrirDescargar() {
-  LISTAS = await api("/api/listas"); REGLAS = await api("/api/reglas");
+  LISTAS = await api("/api/lists"); REGLAS = await api("/api/rules");
   const nr = REGLAS.incluir.length + REGLAS.excluir.length + REGLAS.siempre.length;
   $("#sel-resumen").textContent = t("desc.resumen", {q: Object.keys(LISTAS.quiero).length, n: Object.keys(LISTAS.no_quiero).length, r: nr});
   pintarPlan(await api("/api/plan"));
@@ -1390,7 +1391,7 @@ async function cargarAdoptar(r) {
   if (!r || !r.archivos) { caja.innerHTML = ""; return; }
   try {
     const media = Math.round((r.bytes_elegidos || r.bytes) / Math.max(1, r.archivos));
-    const a = await api(`/api/adoptar?bytes=${media}&n=3&piezas=1`);
+    const a = await api(`/api/adopt?bytes=${media}&n=3&piezas=1`);
     caja.innerHTML = `<div class="adoptar"><h3>🌱 ${esc(t("adop.t"))}</h3><p class="gris peq">${esc(t("adop.ayuda"))}</p>
       ${a.resultados.length ? a.resultados.map(l => `<div class="adop-item"><span class="chip ambar">${esc(t("adop.seeders", {s: l.adoptar.seeders}))}</span>${filaResultado(l)}</div>`).join("")
         : `<p class="gris peq">${esc(t("adop.nada"))}</p>`}
@@ -1400,7 +1401,7 @@ async function cargarAdoptar(r) {
 }
 async function estadoMotor() {
   const caja = $("#motor"); if (!caja) return;
-  let m; try { m = await api("/api/piezas"); } catch (e) { caja.innerHTML = `<div class="aviso">${esc(e.message)}</div>`; return; }
+  let m; try { m = await api("/api/pieces"); } catch (e) { caja.innerHTML = `<div class="aviso">${esc(e.message)}</div>`; return; }
   if (!m.disponible) { caja.innerHTML = `<div class="aviso">${esc(t("motor.sin_lt"))}</div>`; return; }
   if (!m.torrents.length) { caja.innerHTML = `<p class="gris peq">${esc(t("motor.vacio"))}</p>`; return; }
   caja.innerHTML = `<p class="peq gris">${esc(t("motor.resumen", {c: m.carpeta, b: humano(m.subido_total)}))}</p>
@@ -1415,7 +1416,7 @@ async function estadoMotor() {
 document.addEventListener("click", async e => {
   const b = e.target.closest("[data-quitar-motor]"); if (!b) return;
   if (!confirm(t("motor.quitar.conf"))) return;
-  try { await api("/api/piezas/quitar", {btih: b.dataset.quitarMotor}); estadoMotor(); } catch (err) { aviso(err.message); }
+  try { await api("/api/pieces/remove", {btih: b.dataset.quitarMotor}); estadoMotor(); } catch (err) { aviso(err.message); }
 });
 function pintarPlan(p) {
   if (!p || !p.resumen) { $("#plan").innerHTML = ""; $("#adoptar").innerHTML = ""; return; }
@@ -1442,7 +1443,7 @@ $("#calcular").onclick = async () => {
   b.disabled = true; b.innerHTML = `<span class="girando" aria-hidden="true"></span> ${esc(t("plan.calculando"))}`;
   $("#plan").innerHTML = `<div class="vacio" id="plan-espera"><span class="girando" aria-hidden="true"></span>${esc(t("plan.calculando"))}<div class="peq gris" id="plan-avance">${esc(t("plan.espera"))}</div></div>`;
   const reloj = setInterval(async () => {
-    const x = await api("/api/tarea").catch(() => null), av = $("#plan-avance");
+    const x = await api("/api/task").catch(() => null), av = $("#plan-avance");
     if (av) av.textContent = `${Math.round((Date.now() - t0) / 1000)} s · ${trMsg(((x && x.log) || []).slice(-1)[0] || t("plan.espera")).trim()}`;
   }, 1000);
   const acabar = () => { clearInterval(reloj); b.disabled = false; b.textContent = texto; };
@@ -1461,19 +1462,19 @@ $("#enviar").onclick = async () => {
     if (!confirm(t("plan.confirmar", {t: miles($("#max-t").value || p.resumen.torrents), b: humano(p.resumen.bytes)}))) return;
     const pq = p.resumen.paquetes_incluidos;
     if (pq && pq.torrents && !confirm(t("plan.confirmar_paq", {b: humano(pq.bytes), t: pq.torrents}))) return;
-    await api("/api/descargar", {max_torrents: +$("#max-t").value || 0}); sondearTarea("Enviar a qBittorrent", estadoQbit);
+    await api("/api/download", {max_torrents: +$("#max-t").value || 0}); sondearTarea("Enviar a qBittorrent", estadoQbit);
   } catch (e) { aviso(e.message); }
 };
 $("#donar").onclick = async () => {
   const gb = +$("#don-gb").value || 0; if (gb <= 0) return;
   if (!confirm(t("don.confirmar", {g: miles(gb)}))) return;
-  try { await api("/api/donar", {gb}); sondearTarea("Donar espacio", estadoQbit); } catch (e) { aviso(e.message); }
+  try { await api("/api/donate", {gb}); sondearTarea("Donar espacio", estadoQbit); } catch (e) { aviso(e.message); }
 };
-$("#parar").onclick = () => api("/api/tarea/parar", {}).then(() => aviso(t("parando")));
+$("#parar").onclick = () => api("/api/task/stop", {}).then(() => aviso(t("parando")));
 function sondearTarea(nombre, alAcabar) {
   const caja = $("#log");
   const tick = async () => {
-    const x = await api("/api/tarea").catch(() => null);
+    const x = await api("/api/task").catch(() => null);
     if (!x || !x.nombre || (nombre && x.nombre !== nombre)) return;
     caja.classList.remove("oculto"); caja.textContent = `${trMsg(x.nombre)}${x.activa ? " (" + t("en_marcha") + ")" : ""}\n` + trLog(x.log); caja.scrollTop = 1e9;
     if (x.activa) setTimeout(tick, 1500); else if (alAcabar) { alAcabar(x); alAcabar = null; }
@@ -1482,12 +1483,12 @@ function sondearTarea(nombre, alAcabar) {
 }
 async function estadoQbit() {
   try {
-    const q = await api("/api/qbit/estado"), tr = q.transfer || {};
+    const q = await api("/api/qbit/status"), tr = q.transfer || {};
     marcarQbit(true, q.version);
     const ts = q.torrents.sort((a, b) => a.progress - b.progress);
     $("#qbit").innerHTML = `<p class="peq gris">${esc(t("q.resumen", {v: q.version, d: humano(tr.dl_info_speed), u: humano(tr.up_info_speed), c: humano(tr.up_info_data)}))}</p>
       ${ts.length ? `<table class="rayas fija t-qbit"><tr><th>${t("ficha.torrent")}</th><th>${t("q.progreso")}</th><th class="num">↓</th><th class="num">↑</th><th class="num">${t("q.compartido")}</th><th>${t("q.estado")}</th></tr>
-      ${ts.slice(0, 300).map(x => `<tr><td title="${esc(x.name)}">${esc(x.name)}</td><td><div class="barra-prog"><i style="width:${(x.progress * 100).toFixed(1)}%"></i></div><span class="peq gris">${esc(t("q.de", {p: (x.progress * 100).toFixed(1), t: humano(x.size)}))}</span></td>
+      ${ts.slice(0, 300).map(x => `<tr><td title="${esc(x.name)}">${esc(x.name)}</td><td><div class="barra-prog"><i style="width:${(x.progress * 100).toFixed(1)}%"></i></div><span class="peq gris">${esc(t("q.de", {p: (x.progress * 100).toFixed(1), t: humano(x.size)}))}${x.real > x.size * 1.05 ? ` · <span title="${esc(t("plan.piezas_ayuda"))}">${esc(t("q.real", {b: humano(x.real)}))}</span>` : ""}</span></td>
         <td class="num">${humano(x.dlspeed)}/s</td><td class="num">${humano(x.upspeed)}/s</td><td class="num">${humano(x.uploaded)}</td><td>${esc(t("e." + x.state) === "e." + x.state ? x.state : t("e." + x.state))}</td></tr>`).join("")}</table>`
       : vacioHtml("🧲", esc(t("q.vacio")))}`;
   } catch (e) { marcarQbit(false); $("#qbit").innerHTML = `<div class="aviso">${t("q.error", {e: esc(e.message)})}</div>`; }
@@ -1499,7 +1500,7 @@ const LEGIBLE = new Set(["epub", "pdf", "cbz", "txt", "fb2", "html", "htm", "jpg
 async function cargarMis() {
   $("#mis-lista").innerHTML = cargandoHtml("cargando");
   let r;
-  try { r = await api("/api/mis_libros"); }
+  try { r = await api("/api/library"); }
   catch (e) { $("#mis-lista").innerHTML = `<div class="vacio">${esc(e.message)}<br><a href="#settings">${esc(t("revisar_ajustes"))}</a></div>`; return; }
   MIS = r.libros; MIS_CARPETAS = r.carpetas || [];
   $("#mis-avisos").innerHTML = (r.avisos || []).map(a => `<div class="aviso">${esc(trMsg(a))}</div>`).join("");
@@ -1529,7 +1530,7 @@ function pintarMis() {
     $("#mis-lista").innerHTML = `<div class="estante">${vista.map(x => {
       const l = datos(x);
       return `<div class="libro"><div class="tapa" data-leer="${x.id}" title="${esc(x.ruta)}">${x.progreso < 1 ? `<span class="sello bajando">${Math.floor(x.progreso * 100)}%</span>` : `<span class="sello">${esc(x.formato)}</span>`}
-        ${tapa(x.existe && x.progreso >= 1 && /^(epub|cbz|fb2|mobi|azw3?|prc)$/.test(x.formato) ? {...l, _local: "/api/tapa_local/" + x.id} : l).replace(/^<div class="tapa">|<\/div>$/g, "")}</div>
+        ${tapa(x.existe && x.progreso >= 1 && /^(epub|cbz|fb2|mobi|azw3?|prc)$/.test(x.formato) ? {...l, _local: "/api/file-cover/" + x.id} : l).replace(/^<div class="tapa">|<\/div>$/g, "")}</div>
         <div class="t" title="${esc(l.titulo)}">${l.md5 ? `<a href="#book/${l.md5}">${esc(l.titulo)}</a>` : esc(l.titulo)}</div>
         <div class="a">${esc(l.autor || "\u00a0")}</div>
         <div class="bot">${btnLeer(x)}<button class="btn chico" data-carpeta="${x.id}" title="${esc(t("mis.carpeta"))}" ${x.existe ? "" : "disabled"}>📁</button></div></div>`;
@@ -1540,7 +1541,7 @@ function pintarMis() {
       const est = x.progreso >= 1 ? `<span class="chip verde">${esc(t("mis.listo"))}</span>` : `<span class="chip ambar">${esc(t("mis.bajando", {p: Math.floor(x.progreso * 100)}))}</span>`;
       const origen = x.origen === "carpeta" ? `📁 ${esc(t("mis.o.carpetas"))}` : x.origen === "piezas" ? `🧩 ${esc(t("mis.o.piezas"))}${x.extra ? ` <span class="chip">${esc(t("mis.extra"))}</span>` : ""}`
         : x.origen === "donado" ? `💚 ${esc(t("mis.o.donado"))} · ${esc(x.torrent || "")}` : `🧲 ${esc(x.torrent || "qBittorrent")}`;
-      return `<div class="res">${tapa(x.existe && x.progreso >= 1 && /^(epub|cbz|fb2|mobi|azw3?|prc)$/.test(x.formato) ? {...l, _local: "/api/tapa_local/" + x.id} : l, l.md5 ? "#book/" + l.md5 : "")}<div class="cuerpo"><div>
+      return `<div class="res">${tapa(x.existe && x.progreso >= 1 && /^(epub|cbz|fb2|mobi|azw3?|prc)$/.test(x.formato) ? {...l, _local: "/api/file-cover/" + x.id} : l, l.md5 ? "#book/" + l.md5 : "")}<div class="cuerpo"><div>
         <div class="ruta" title="${esc(x.ruta)}">${rutaCorta(x.ruta)}</div>
         ${l.md5 ? `<a class="tit" href="#book/${l.md5}">${esc(l.titulo)}</a>` : `<span class="tit">${esc(l.titulo)}</span>`}
         ${l.autor ? `<div class="linea">👤 ${esc(l.autor)}</div>` : ""}</div>
@@ -1564,12 +1565,12 @@ $("#mis-recargar").onclick = () => cargarMis();
 $("#mis-carpetas-btn").onclick = () => $("#mis-carpetas").classList.toggle("oculto");
 document.querySelectorAll("[data-vista-mis]").forEach(b => b.onclick = () => { VISTA_MIS = b.dataset.vistaMis; localStorage.setItem("vista_mis", VISTA_MIS); pintarMis(); });
 $("#mis-carpeta-add").onclick = async () => {
-  try { MIS_CARPETAS = (await api("/api/carpetas", {carpeta: $("#mis-carpeta-nueva").value})).carpetas; $("#mis-carpeta-nueva").value = ""; cargarMis(); }
+  try { MIS_CARPETAS = (await api("/api/folders", {carpeta: $("#mis-carpeta-nueva").value})).carpetas; $("#mis-carpeta-nueva").value = ""; cargarMis(); }
   catch (e) { aviso(e.message); }
 };
 $("#mis-carpetas-lista").onclick = async e => {
   const b = e.target.closest("[data-quitar-carpeta]"); if (!b) return;
-  MIS_CARPETAS = (await api("/api/carpetas", {carpeta: b.dataset.quitarCarpeta, accion: "quitar"})).carpetas; cargarMis();
+  MIS_CARPETAS = (await api("/api/folders", {carpeta: b.dataset.quitarCarpeta, accion: "quitar"})).carpetas; cargarMis();
 };
 $("#mis-csv").onclick = () => {
   const cols = ["titulo", "autor", "anio", "idiomas", "formato", "tamano", "md5", "origen", "ruta"];
@@ -1579,11 +1580,11 @@ $("#mis-csv").onclick = () => {
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "mis_libros.csv"; a.click();
 };
 $("#mis-renombrar").onclick = async () => {
-  try { await api("/api/renombrar", {}); } catch (e) { return aviso(e.message); }
+  try { await api("/api/rename", {}); } catch (e) { return aviso(e.message); }
   aviso(t("mis.renombrando"));
   for (let i = 0; i < 120; i++) {
     await new Promise(r => setTimeout(r, 1000));
-    const x = await api("/api/tarea").catch(() => null);
+    const x = await api("/api/task").catch(() => null);
     if (x && x.fin) { aviso(trMsg((x.log || []).slice(-1)[0]) || t("listo")); break; }
   }
   cargarMis();
@@ -1591,7 +1592,7 @@ $("#mis-renombrar").onclick = async () => {
 const porId = id => MIS.find(x => x.id === id);
 async function abrirFuera(id, carpeta) {
   const x = porId(id); if (!x) return;
-  try { await api("/api/abrir", {ruta: x.ruta, carpeta}); } catch (err) { aviso(err.message); }
+  try { await api("/api/open", {ruta: x.ruta, carpeta}); } catch (err) { aviso(err.message); }
 }
 $("#mis-lista").onclick = e => {
   const l = e.target.closest("[data-leer]"); if (l && !l.disabled) { e.preventDefault(); return leer(l.dataset.leer); }
@@ -1605,7 +1606,7 @@ async function leer(id) {
   const x = porId(id); if (!x) return;
   if (!LEGIBLE.has(x.formato)) return abrirFuera(id, false);
   let info;
-  try { info = await api("/api/lector/" + id); } catch (e) { return aviso(e.message); }
+  try { info = await api("/api/reader/" + id); } catch (e) { return aviso(e.message); }
   if (info.tipo === "otro") return abrirFuera(id, false);
   Object.assign(LEC, {id, info, pos: +(localStorage.getItem("lec_pos_" + id) || 0)});
   $("#lec-titulo").textContent = x.libro?.titulo || x.archivo;
@@ -1622,14 +1623,14 @@ function pintarLector() {
   $(".lec-tam").classList.toggle("oculto", info.tipo !== "epub");
   $("#lec-pos").textContent = ` ${LEC.pos + 1} / ${n} `;
   const oscuro = document.documentElement.dataset.tema === "oscuro" ? 1 : 0;
-  const parte = p => "/libro/" + id + "/" + p.split("/").map(encodeURIComponent).join("/");
+  const parte = p => "/read/" + id + "/" + p.split("/").map(encodeURIComponent).join("/");
   if (info.tipo === "cbz" || info.tipo === "imagen") {
-    marco.classList.add("oculto"); img.classList.remove("oculto"); img.src = info.tipo === "imagen" ? "/archivo/" + id : parte(info.paginas[LEC.pos]);
+    marco.classList.add("oculto"); img.classList.remove("oculto"); img.src = info.tipo === "imagen" ? "/file/" + id : parte(info.paginas[LEC.pos]);
   } else {
     img.classList.add("oculto"); marco.classList.remove("oculto");
     // EPUB/TXT aislados (sin scripts); el visor de PDF del navegador no funciona aislado.
     if (info.tipo === "pdf") marco.removeAttribute("sandbox"); else marco.setAttribute("sandbox", "");
-    marco.src = info.tipo === "epub" ? parte(info.capitulos[LEC.pos]) + `?t=${LEC.tam}&o=${oscuro}` : "/archivo/" + id;
+    marco.src = info.tipo === "epub" ? parte(info.capitulos[LEC.pos]) + `?t=${LEC.tam}&o=${oscuro}` : "/file/" + id;
   }
 }
 function cerrarLector() { $("#lector").classList.add("oculto"); $("#lec-marco").src = "about:blank"; document.body.style.overflow = ""; }
@@ -1664,14 +1665,14 @@ $("#c-guardar").onclick = async () => { try { await guardarAjustes(); iniciar();
 $("#c-probar").onclick = async () => {
   $("#c-msg").textContent = t("aj.probando");
   try { await guardarAjustes(); } catch (e) { $("#c-msg").textContent = t("aj.no_guardado", {e: e.message}); return; }
-  try { const r = await api("/api/qbit/probar", {}); $("#c-msg").textContent = t("aj.conectado", {v: r.version}); marcarQbit(true, r.version); }
+  try { const r = await api("/api/qbit/test", {}); $("#c-msg").textContent = t("aj.conectado", {v: r.version}); marcarQbit(true, r.version); }
   catch (e) { $("#c-msg").textContent = t("aj.no_conecta", {e: e.message}); marcarQbit(false); }
 };
 
 /* ================================================================ estado de qBittorrent (pastilla) y guía rápida */
 let QBIT = null; // null = sin comprobar; {ok, v}
 function marcarQbit(ok, v) { QBIT = {ok, v}; pintarQbit(); }
-async function revisarQbit() { try { marcarQbit(true, (await api("/api/qbit/estado")).version); } catch { marcarQbit(false); } }
+async function revisarQbit() { try { marcarQbit(true, (await api("/api/qbit/status")).version); } catch { marcarQbit(false); } }
 function pintarQbit() {
   const ok = !!(QBIT && QBIT.ok), mal = !!(QBIT && !QBIT.ok), p = $("#estado-qbit");
   p.classList.toggle("ok", ok); p.classList.toggle("mal", mal);
@@ -1747,7 +1748,7 @@ async function iniciar() {
     $("#nombre").innerHTML = m ? `${esc(m[1])}<small>${esc(m[2])}</small>` : esc(document.title); }
   pintarEstado();
   if (INFO.servidor_ok === false) $("#resultados").innerHTML = `<div class="vacio">${esc(t("sin_servidor"))}<br><span class="peq">${esc(INFO.servidor_error || "")}</span><br><a href="#settings">${esc(t("revisar_ajustes"))}</a></div>`;
-  if (INFO.local) LISTAS = await api("/api/listas").catch(() => LISTAS);
+  if (INFO.local) LISTAS = await api("/api/lists").catch(() => LISTAS);
   ir();
   if (INFO.local) {
     if (location.hash.slice(1).split("/")[0] !== "download") revisarQbit(); // en Descargar ya lo consulta estadoQbit

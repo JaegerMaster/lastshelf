@@ -129,7 +129,7 @@ function pintar() {
     : `<div class="vacio">${esc(t("vacio"))}</div>`;
 }
 async function cargar() {
-  try { DATOS = await (await fetch(API + "/api/c/guardianes?orden=" + ORDEN)).json(); } catch (_) { DATOS = {guardianes: [], personas: 0, gb_total: 0, rescatados_total: 0}; }
+  try { DATOS = await (await fetch(API + "/api/c/guardians?orden=" + ORDEN)).json(); } catch (_) { DATOS = {guardianes: [], personas: 0, gb_total: 0, rescatados_total: 0}; }
   pintar();
 }
 $("#ordenes").addEventListener("click", e => { const b = e.target.closest("button[data-o]"); if (!b) return;

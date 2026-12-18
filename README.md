@@ -118,7 +118,7 @@ You need **[qBittorrent](https://www.qbittorrent.org/) 4.5+** with its Web UI on
 | | How | |
 |---|---|---|
 | 🪟 **Windows** | Download `LastShelf.exe` and double-click it. No Python needed. | [Download](https://git.thelastshelf.org/thelastshelf/lastshelf/releases/latest) |
-| 🐧 **Linux · macOS** | Python 3.9+, then `./lastshelf.sh`. The first run installs `libtorrent` by itself. | [.tar.gz / .zip](https://git.thelastshelf.org/thelastshelf/lastshelf/releases/latest) |
+| 🐍 **Without the .exe** (Windows, Linux, macOS) | Python 3.9+, unzip, then `LastShelf.bat` (Windows) or `./lastshelf.sh`. The first run installs `libtorrent` by itself. | [.tar.gz / .zip](https://git.thelastshelf.org/thelastshelf/lastshelf/releases/latest) |
 | 🐳 **Docker · NAS** | `docker compose up -d` brings up The Last Shelf **and** qBittorrent, password-protected. | [See below](#-docker) |
 
 It opens in your browser at http://127.0.0.1:8765. Then:

@@ -54,7 +54,7 @@ CONFIG_DEF = {
     # versión, con un id al azar de esta instalación: sin IP guardada, sin nombres de libros. false = no mandar.
     "estadisticas_anonimas": True,
 }
-VERSION = "1.2.1"
+VERSION = "1.2.2"
 
 
 # En disco todo va en inglés (nombres de archivo y claves); por dentro el código usa sus nombres de siempre.
@@ -127,6 +127,68 @@ def config():
                 break
     c.update(leer_json("config.json", {}))
     return c
+
+
+RUTAS_EN = [
+    ("/api/c/delete-account", "/api/c/borrar_cuenta"),
+    ("/api/community/leave", "/api/comunidad/salir"),
+    ("/api/community/token", "/api/comunidad/token"),
+    ("/api/community/join", "/api/comunidad/registro"),
+    ("/api/pieces/remove", "/api/piezas/quitar"),
+    ("/api/community/me", "/api/comunidad/yo"),
+    ("/api/cover-proxy", "/api/portada"),
+    ("/api/qbit/status", "/api/qbit/estado"),
+    ("/api/c/challenge", "/api/c/reto"),
+    ("/api/c/summaries", "/api/c/resumenes"),
+    ("/api/c/guardians", "/api/c/guardianes"),
+    ("/api/file-cover", "/api/tapa_local"),
+    ("/api/c/settings", "/api/c/ajustes"),
+    ("/api/c/moderate", "/api/c/moderar"),
+    ("/api/inventory", "/api/inventario"),
+    ("/api/qbit/test", "/api/qbit/probar"),
+    ("/api/task/stop", "/api/tarea/parar"),
+    ("/api/c/comment", "/api/c/comentar"),
+    ("/api/c/threads", "/api/c/hilos"),
+    ("/api/c/notices", "/api/c/avisos"),
+    ("/api/download", "/api/descargar"),
+    ("/api/my-cover", "/api/tapa_md5"),
+    ("/api/c/delete", "/api/c/borrar"),
+    ("/api/c/thread", "/api/c/hilo"),
+    ("/api/c/report", "/api/c/reportar"),
+    ("/api/c/verify", "/api/c/verificar"),
+    ("/api/c/recent", "/api/c/recientes"),
+    ("/api/folders", "/api/carpetas"),
+    ("/api/library", "/api/mis_libros"),
+    ("/api/search", "/api/buscar"),
+    ("/api/donate", "/api/donar"),
+    ("/api/reader", "/api/lector"),
+    ("/api/pieces", "/api/piezas"),
+    ("/api/rename", "/api/renombrar"),
+    ("/api/c/join", "/api/c/registro"),
+    ("/api/c/edit", "/api/c/editar"),
+    ("/api/c/vote", "/api/c/votar"),
+    ("/api/c/flag", "/api/c/marcar"),
+    ("/api/c/book", "/api/c/libro"),
+    ("/api/adopt", "/api/adoptar"),
+    ("/api/lists", "/api/listas"),
+    ("/api/cover", "/api/portada_md5"),
+    ("/api/rules", "/api/reglas"),
+    ("/api/open", "/api/abrir"),
+    ("/api/book", "/api/libro"),
+    ("/api/task", "/api/tarea"),
+    ("/api/c/me", "/api/c/yo"),
+    ("/file", "/archivo"),
+    ("/read", "/libro"),
+]
+
+def ruta_interna(p):
+    """Las rutas públicas van en inglés y cortas; por dentro se siguen llamando como siempre (y las viejas
+    siguen funcionando, para los programas que aún no se actualizan)."""
+    camino, sep, resto = p.partition("?")
+    for en, es in RUTAS_EN:
+        if camino == en or camino.startswith(en + "/"):
+            return es + camino[len(en):] + sep + resto
+    return p
 
 
 # ----------------------------------------------------------------------------- servidor remoto
@@ -203,20 +265,20 @@ def comunidad(camino, cuerpo=None):
 
 def comunidad_registrar(apodo):
     import hashlib
-    r = remoto("/api/c/reto", timeout=30)
+    r = remoto("/api/c/challenge", timeout=30)
     reto, bits, n = r["reto"], int(r["dificultad"]), 0
     while int.from_bytes(hashlib.sha256(f"{reto}:{n}".encode()).digest()[:4], "big") >> (32 - bits):
         n += 1
-    yo = remoto("/api/c/registro", {"apodo": apodo, "reto": reto, "nonce": n}, timeout=30)
+    yo = remoto("/api/c/join", {"apodo": apodo, "reto": reto, "nonce": n}, timeout=30)
     guardar_json("comunidad.json", {"token": yo["token"]})
-    return comunidad("/api/c/yo")
+    return comunidad("/api/c/me")
 
 
 def comunidad_usar_token(token):
     token = (token or "").strip()
     if not token.startswith("tls_"):
         raise ValueError("that is not a community token")
-    yo = remoto("/api/c/yo", timeout=30, cabeceras={"X-Community-Token": token})
+    yo = remoto("/api/c/me", timeout=30, cabeceras={"X-Community-Token": token})
     guardar_json("comunidad.json", {"token": token})
     return yo
 
@@ -305,7 +367,7 @@ def motor(crear=True):
             def vecinos(ruta, rangos):
                 if not config().get("extras", True):
                     return []
-                return remoto("/api/vecinos", {"ruta": ruta, "rangos": rangos}, timeout=60)["libros"]
+                return remoto("/api/neighbors", {"ruta": ruta, "rangos": rangos}, timeout=60)["libros"]
 
             _MOTOR["m"] = mp.Motor(ruta("piezas"), carpeta_piezas(), int(c.get("puerto_piezas") or 6891),
                                    nombre_de=nombre, escribir=_log_motor, vecinos=vecinos)
@@ -336,7 +398,7 @@ def tarea_plan(t, contenedores):
     piezas = bool(config().get("piezas", True)) and mp.disponible() and not contenedores
     tid = remoto("/api/plan", {"reglas": reglas, "contenedores": contenedores, "piezas": piezas})["trabajo"]
     while True:
-        r = remoto(f"/api/trabajo/{tid}", timeout=600)
+        r = remoto(f"/api/job/{tid}", timeout=600)
         if r["estado"] == "listo":
             plan = r["resultado"]
             break
@@ -394,7 +456,7 @@ def tarea_donar(t, gb):
     if presupuesto <= 0:
         t.escribir(f"Ya donas {fa.humano(ya)}: no cabe nada más en {gb} GB.")
         return
-    r = remoto(f"/api/donar?bytes={presupuesto}&tengo={','.join(tengo)}", timeout=60)
+    r = remoto(f"/api/donate?bytes={presupuesto}&tengo={','.join(tengo)}", timeout=60)
     if not r["torrents"]:
         t.escribir("No encontré torrents que quepan en ese espacio.")
         return
@@ -425,7 +487,7 @@ def tarea_inventario(t, carpeta):
     claves = list(en_disco)
     info = {}
     for i in range(0, len(claves), 20000):
-        info.update(remoto("/api/identificar", {"claves": claves[i:i + 20000]}, timeout=600))
+        info.update(remoto("/api/identify", {"claves": claves[i:i + 20000]}, timeout=600))
         t.escribir(f"  {min(i + 20000, len(claves)):,} de {len(claves):,}")
     filas, por = [], {}
     for k, ps in en_disco.items():
@@ -938,7 +1000,7 @@ def mis_libros():
     for i in range(0, len(faltan), 2000):
         trozo = faltan[i:i + 2000]
         try:
-            r = remoto("/api/identificar", {"claves": trozo})
+            r = remoto("/api/identify", {"claves": trozo})
         except RuntimeError:
             avisos.append("Sin conexión con el catálogo: algunos libros salen sin título.")
             break
@@ -1189,7 +1251,7 @@ class Local(BaseHTTPRequestHandler):
         self.send_response(codigo)
         self.send_header("Content-Type", tipo)
         self.send_header("Content-Length", str(len(datos)))
-        self.send_header("Cache-Control", "private, max-age=86400" if tipo.startswith("image/") else "no-store")
+        self.send_header("Cache-Control", "private, max-age=600" if tipo.startswith("image/") else "no-store")
         self.end_headers()
         self.wfile.write(datos)
 
@@ -1218,6 +1280,7 @@ class Local(BaseHTTPRequestHandler):
         return False
 
     def do_GET(self):
+        self.path = ruta_interna(self.path)
         if not self.autorizado():
             return
         u = urllib.parse.urlparse(self.path)
@@ -1241,7 +1304,7 @@ class Local(BaseHTTPRequestHandler):
                 if not r:
                     return self.responder({"error": "sin portada"}, 404)
                 return self.responder(r[0], tipo=r[1])
-            if u.path == "/api/portada":
+            if u.path == "/api/portada_md5":
                 r = obtener_portada((urllib.parse.parse_qs(u.query).get("u") or [""])[0])
                 if not r:
                     return self.responder({"error": "sin portada"}, 404)
@@ -1254,7 +1317,7 @@ class Local(BaseHTTPRequestHandler):
             if u.path == "/api/comunidad/yo":
                 if not _token_comunidad():
                     return self.responder({"sin_cuenta": True})
-                return self.responder(dict(comunidad("/api/c/yo"), token=_token_comunidad()))
+                return self.responder(dict(comunidad("/api/c/me"), token=_token_comunidad()))
             if u.path.startswith("/api/c/"):
                 return self.responder(comunidad(u.path + ("?" + u.query if u.query else "")))
             if u.path == "/api/buscar" or u.path.startswith("/api/libro/"):
@@ -1290,6 +1353,12 @@ class Local(BaseHTTPRequestHandler):
             if u.path == "/api/mis_libros":
                 libros, avisos = mis_libros()
                 return self.responder({"libros": libros, "avisos": avisos, "carpetas": leer_json("carpetas.json", [])})
+            if u.path.startswith("/api/tapa_md5/"):  # la portada que trae tu copia de ese libro, si la tienes
+                ruta_t = (_MIS.get("con_tapa") or {}).get(u.path.split("/")[3].lower())
+                r = tapa_de_archivo(ruta_t) if ruta_t else None
+                if not r:
+                    return self.responder({"error": "sin portada"}, 404)
+                return self.responder(r[0], tipo=r[1])
             if u.path.startswith("/api/tapa_local/"):
                 r = tapa_de_archivo(ruta_de_id(u.path.split("/")[3]))
                 if not r:
@@ -1340,13 +1409,15 @@ class Local(BaseHTTPRequestHandler):
                 ts = json.loads(qb.get(f"/api/v2/torrents/info?category={urllib.parse.quote(c['categoria'] or 'lastshelf')}"))
                 tr = json.loads(qb.get("/api/v2/transfer/info"))
                 return self.responder({"version": qb.version, "transfer": tr, "torrents": [
-                    {k: x.get(k) for k in ("name", "hash", "progress", "dlspeed", "upspeed", "ratio", "state", "size",
-                                           "downloaded", "uploaded", "num_seeds", "num_leechs")} for x in ts]})
+                    dict({k: x.get(k) for k in ("name", "hash", "progress", "dlspeed", "upspeed", "ratio", "state", "size",
+                                                "downloaded", "uploaded", "num_seeds", "num_leechs")},
+                         real=_bytes_reales(qb, x)) for x in ts]})
             self.responder({"error": "ruta desconocida"}, 404)
         except Exception as e:  # noqa: BLE001
             self.responder({"error": str(e)}, 502 if isinstance(e, RuntimeError) else 500)
 
     def do_POST(self):
+        self.path = ruta_interna(self.path)
         if not self.autorizado():
             return
         u = urllib.parse.urlparse(self.path)
@@ -1490,7 +1561,7 @@ def _mandar_verificados(inst):
     """Anónimo (id de instalación, no tu apodo): «estos archivos están íntegros». Solo los nuevos."""
     nuevos = sorted(set(_MIS.get("verificados") or ()) - set(leer_json("verificados_enviados.json", [])))
     for i in range(0, len(nuevos), 2000):
-        remoto("/api/c/verificar", {"instalacion": inst, "md5s": nuevos[i:i + 2000]}, timeout=30)
+        remoto("/api/c/verify", {"instalacion": inst, "md5s": nuevos[i:i + 2000]}, timeout=30)
         guardar_json("verificados_enviados.json", sorted(set(leer_json("verificados_enviados.json", [])) | set(nuevos[i:i + 2000])))
 
 
@@ -1499,6 +1570,31 @@ def _sin_error(f, *a):
         return f(*a)
     except Exception:  # noqa: BLE001 (en segundo plano: que nunca tumbe nada)
         return None
+
+
+_REALES = {}
+
+
+def _bytes_reales(qb, t):
+    """Lo que de verdad baja ese torrent: piezas completas de los archivos elegidos (qBittorrent
+    sí sabe el tamaño de pieza y dónde cae cada archivo). Se calcula una vez por torrent y selección."""
+    clave = (t.get("hash"), t.get("size"))
+    if clave in _REALES:
+        return _REALES[clave]
+    try:
+        pieza = json.loads(qb.get(f"/api/v2/torrents/properties?hash={t['hash']}")).get("piece_size") or 0
+        archivos = json.loads(qb.get(f"/api/v2/torrents/files?hash={t['hash']}"))
+    except Exception:  # noqa: BLE001
+        return None
+    if not pieza or not archivos:
+        return None  # todavía sin metadatos
+    piezas = set()
+    for f in archivos:
+        if f.get("priority") and f.get("piece_range"):
+            a, b = f["piece_range"]
+            piezas.update(range(a, b + 1))
+    _REALES[clave] = len(piezas) * pieza
+    return _REALES[clave]
 
 
 def subir_tapa(md5):
@@ -1512,7 +1608,7 @@ def subir_tapa(md5):
     r = tapa_de_archivo(ruta_l)
     if not r or len(r[0]) > 6_000_000:
         return None
-    res = remoto("/api/portada_libro", {"md5": md5, "imagen": base64.b64encode(r[0]).decode()}, timeout=60).get("resultado")
+    res = remoto("/api/cover-upload", {"md5": md5, "imagen": base64.b64encode(r[0]).decode()}, timeout=60).get("resultado")
     cache = os.path.join(ruta("portadas"), "md5_" + md5)
     if res == "guardada" and os.path.exists(cache) and not os.path.getsize(cache):
         os.remove(cache)  # la próxima vez se pide otra vez al servidor, que ya la tiene
@@ -1536,7 +1632,7 @@ def _mandar_portadas():
 
 def _latido_guardian():
     """Solo si tienes apodo y activaste «mostrarme en el ranking»: qué torrents compartes (infohash y bytes)."""
-    if not _token_comunidad() or not comunidad("/api/c/yo").get("ranking"):
+    if not _token_comunidad() or not comunidad("/api/c/me").get("ranking"):
         return
     c, qb = config(), qbit()
     cat = c["categoria"] or "lastshelf"
@@ -1557,7 +1653,7 @@ def _latidos():
                 if not inst.get("id"):
                     inst = {"id": secrets.token_hex(16)}
                     guardar_json("instalacion.json", inst)
-                remoto("/api/latido", dict(_cuanto_comparto(), id=inst["id"], version=VERSION), timeout=30)
+                remoto("/api/heartbeat", dict(_cuanto_comparto(), id=inst["id"], version=VERSION), timeout=30)
                 _mandar_verificados(inst["id"])
                 _mandar_portadas()
         except Exception:  # noqa: BLE001  sin qBittorrent o sin red: se intenta en el próximo

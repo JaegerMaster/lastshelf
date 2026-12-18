@@ -193,7 +193,7 @@ async function prueba(reto, bits) {  // prueba de trabajo para registrarse (1-2 
 /* ---------------------------------------------------------------- cuenta */
 async function pintarCuenta() {
   const c = $("#cuenta");
-  if (TOKEN) { try { YO = await api("/api/c/yo"); } catch (e) { if (/sign in/.test(e.message)) { TOKEN = ""; localStorage.removeItem("tls_token"); } YO = null; } }
+  if (TOKEN) { try { YO = await api("/api/c/me"); } catch (e) { if (/sign in/.test(e.message)) { TOKEN = ""; localStorage.removeItem("tls_token"); } YO = null; } }
   if (!YO) {
     c.innerHTML = `<b>${esc(t("unirse"))}</b><p>${esc(t("unirse_p"))}</p>
       <div class="fila"><input id="c-apodo" maxlength="24" placeholder="${esc(t("apodo"))}"></div>
@@ -203,7 +203,7 @@ async function pintarCuenta() {
     return;
   }
   let nuevos = 0;
-  try { nuevos = (await api("/api/c/avisos?desde=" + (+localStorage.getItem("tls_avisos") || 0))).avisos.length; } catch (_) {}
+  try { nuevos = (await api("/api/c/notices?desde=" + (+localStorage.getItem("tls_avisos") || 0))).avisos.length; } catch (_) {}
   c.innerHTML = `<b>${esc(t("hola", {a: YO.apodo}))}</b>
     <p>${n(YO.comentarios)} ${esc(t("comentarios"))} · ${n(YO.reportes)} ${esc(t("reportes"))}</p>
     <p><a href="#/avisos">🔔 ${esc(nuevos ? t("avisos_n", {n: nuevos}) : t("avisos"))}</a></p>
@@ -220,8 +220,8 @@ document.addEventListener("click", async e => {
     if (id === "c-crear") {
       const apodo = $("#c-apodo").value.trim(); if (!apodo) return;
       e.target.disabled = true; e.target.textContent = t("calculando");
-      try { const r = await api("/api/c/reto"); const nonce = await prueba(r.reto, r.dificultad);
-            const yo = await api("/api/c/registro", {apodo, reto: r.reto, nonce}); guardarToken(yo.token); }
+      try { const r = await api("/api/c/challenge"); const nonce = await prueba(r.reto, r.dificultad);
+            const yo = await api("/api/c/join", {apodo, reto: r.reto, nonce}); guardarToken(yo.token); }
       finally { e.target.disabled = false; }
       await pintarCuenta(); $("#c-tok") && $("#c-tok").classList.remove("oculto"); ruta();
     }
@@ -229,10 +229,10 @@ document.addEventListener("click", async e => {
     if (id === "c-mostrar") $("#c-tok").classList.toggle("oculto");
     if (id === "c-copiar") { await navigator.clipboard.writeText(TOKEN); aviso(t("copiado")); }
     if (id === "c-salir") { guardarToken(""); YO = null; await pintarCuenta(); ruta(); }
-    if (id === "c-borrar" && confirm(t("borrar_cuenta_p"))) { await api("/api/c/borrar_cuenta", {}); guardarToken(""); YO = null; await pintarCuenta(); ruta(); }
+    if (id === "c-borrar" && confirm(t("borrar_cuenta_p"))) { await api("/api/c/delete-account", {}); guardarToken(""); YO = null; await pintarCuenta(); ruta(); }
   } catch (err) { aviso(err.message); }
 });
-document.addEventListener("change", async e => { if (e.target.id === "c-ranking") { try { YO = await api("/api/c/ajustes", {ranking: e.target.checked}); } catch (err) { aviso(err.message); } } });
+document.addEventListener("change", async e => { if (e.target.id === "c-ranking") { try { YO = await api("/api/c/settings", {ranking: e.target.checked}); } catch (err) { aviso(err.message); } } });
 
 /* ---------------------------------------------------------------- vistas */
 function pintarCats(cats, actual) {
@@ -246,7 +246,7 @@ const formNuevo = cat => YO ? `<div class="caja" style="margin:0 0 22px"><input 
 
 async function verLista(cat) {
   const v = $("#vista");
-  const [d, rec] = await Promise.all([api("/api/c/hilos" + (cat ? "?cat=" + cat : "")), cat ? null : api("/api/c/recientes").catch(() => null)]);
+  const [d, rec] = await Promise.all([api("/api/c/threads" + (cat ? "?cat=" + cat : "")), cat ? null : api("/api/c/recent").catch(() => null)]);
   pintarCats(d.categorias, cat);
   v.innerHTML = `<h1>${esc(cat ? t("cat." + cat) : t("bienvenida"))}</h1><p class="sub">${esc(cat ? t("desc." + cat) : t("bienvenida_p"))}</p>
     ${rec ? `<div class="cifras"><span><b>${n(rec.personas)}</b>${esc(t("personas"))}</span><span><b>${n(rec.total_comentarios)}</b>${esc(t("comentarios"))}</span><span><b>${n(rec.total_reportes)}</b>${esc(t("reportes"))}</span><span><b>${n(rec.total_verificados)}</b>${esc(t("verificados"))}</span></div>` : ""}
@@ -260,7 +260,7 @@ const postHtml = c => `<div class="post" data-id="${c.id}"><div class="quien"><b
   <div class="acc"><a data-v="1" class="${c.mi_voto > 0 ? "on" : ""}">▲</a><span>${c.votos}</span><a data-v="-1" class="${c.mi_voto < 0 ? "on" : ""}">▼</a>
   ${YO ? (c.mio ? `<a data-ed>${esc(t("editar"))}</a><a data-bo>${esc(t("borrar"))}</a>` : `<a data-ma>${esc(t("marcar"))}</a>`) : ""}</div></div>`;
 async function verHilo(id) {
-  const d = await api("/api/c/hilo/" + id), h = d.hilo;
+  const d = await api("/api/c/thread/" + id), h = d.hilo;
   pintarCats(null, h.categoria);
   $("#vista").innerHTML = `<p><a href="#/c/${h.categoria}">${esc(t("volver"))}</a></p><span class="etiq">${esc(t("cat." + h.categoria))}</span>
     <h1>${esc(h.titulo)}</h1><p class="sub">${esc(t("por"))} ${esc(h.apodo)} · ${hace(h.creado)}</p>
@@ -269,12 +269,12 @@ async function verHilo(id) {
 }
 async function verLibro(md5) {
   pintarCats(null, "");
-  const [d, l] = await Promise.all([api("/api/c/libro/" + md5), api("/api/libro/" + md5).catch(() => null)]);
+  const [d, l] = await Promise.all([api("/api/c/book/" + md5), api("/api/book/" + md5).catch(() => null)]);
   const mis = new Set(d.mis_reportes || []);
   const chips = [d.verificados ? `<span class="chip v">✔ ${esc(t("verificado", {n: d.verificados}))}</span>` : "",
     ...Object.entries(d.reportes || {}).map(([k, c]) => `<span class="chip ${k === "malware" ? "r" : "a"}">⚠ ${esc(t("rep." + k))} · ${c}</span>`)].join("");
   $("#vista").innerHTML = `<p><a href="#/">${esc(t("volver"))}</a></p>
-    <div class="libro"><img src="${API}/api/portada/${md5}" alt="" onerror="this.remove()"><div><span class="etiq">${esc(t("libro_t"))}</span>
+    <div class="libro"><img src="${API}/api/cover/${md5}" alt="" onerror="this.remove()"><div><span class="etiq">${esc(t("libro_t"))}</span>
       <h1>${esc(l && l.titulo || md5)}</h1><p class="sub" style="margin:0">${esc(l && l.autor || "")}${l && l.extension ? " · " + esc(l.extension) : ""}${l && l.idioma ? " · " + esc(l.idioma) : ""}</p>
       <div class="mono" style="color:var(--tenue);margin-top:4px">${esc(md5)}</div></div></div>
     <p class="sub">${esc(t("libro_p"))}</p><div>${chips}</div>
@@ -286,7 +286,7 @@ async function verLibro(md5) {
 async function verAvisos() {
   pintarCats(null, "");
   if (!YO) { $("#vista").innerHTML = `<p class="sub">${esc(t("necesitas"))}</p>`; return; }
-  const d = await api("/api/c/avisos?desde=0");
+  const d = await api("/api/c/notices?desde=0");
   try { localStorage.setItem("tls_avisos", Math.floor(Date.now() / 1000)); } catch (_) {}
   $("#vista").innerHTML = `<h1>${esc(t("avisos"))}</h1>` + (d.avisos.length ? d.avisos.map(a => `<div class="post"><div class="quien"><b>${esc(a.apodo)}</b> · ${hace(a.creado)} · ${a.hilo
       ? `${esc(t("en"))} <a href="#/t/${a.hilo}">${esc(a.titulo)}</a>` : `<a href="#/book/${a.md5}">${esc(t("en_libro"))}</a>`}</div><div class="texto">${esc(a.texto)}</div></div>`).join("")
@@ -306,23 +306,23 @@ document.addEventListener("click", async e => {
   const el = e.target, post = el.closest(".post"), pid = post && +post.dataset.id;
   try {
     if (el.id === "n-pub") {
-      const r = await api("/api/c/hilo", {categoria: $("#n-cat").value, titulo: $("#n-tit").value.trim(), texto: $("#n-txt").value.trim()});
+      const r = await api("/api/c/thread", {categoria: $("#n-cat").value, titulo: $("#n-tit").value.trim(), texto: $("#n-txt").value.trim()});
       if (r.pendiente) aviso(t("pendiente_p")); location.hash = "#/t/" + r.id; return;
     }
     if (el.id === "r-pub") {
       const texto = $("#r-txt").value.trim(); if (!texto) return;
-      const r = await api("/api/c/comentar", el.dataset.md5 ? {md5: el.dataset.md5, texto} : {hilo: +el.dataset.hilo, texto});
+      const r = await api("/api/c/comment", el.dataset.md5 ? {md5: el.dataset.md5, texto} : {hilo: +el.dataset.hilo, texto});
       if (r.pendiente) aviso(t("pendiente_p")); return ruta();
     }
     if (el.dataset.rep) {
       const nota = ["bad_metadata", "wrong_book"].includes(el.dataset.rep) ? (prompt(t("nota")) || "") : "";
-      await api("/api/c/reportar", {md5: location.hash.split("/")[2], tipo: el.dataset.rep, nota}); aviso(t("gracias")); return ruta();
+      await api("/api/c/report", {md5: location.hash.split("/")[2], tipo: el.dataset.rep, nota}); aviso(t("gracias")); return ruta();
     }
     if (!pid) return;
-    if (el.dataset.v) { if (!YO) return aviso(t("necesitas")); await api("/api/c/votar", {id: pid, valor: el.classList.contains("on") ? 0 : +el.dataset.v}); return ruta(); }
-    if (el.hasAttribute("data-bo")) { await api("/api/c/borrar", {id: pid}); return ruta(); }
-    if (el.hasAttribute("data-ma")) { await api("/api/c/marcar", {id: pid, motivo: prompt(t("marcar_p")) || ""}); aviso(t("gracias")); return; }
-    if (el.hasAttribute("data-ed")) { const nuevo = prompt(t("editar"), post.querySelector(".texto").textContent); if (nuevo) { await api("/api/c/editar", {id: pid, texto: nuevo}); ruta(); } }
+    if (el.dataset.v) { if (!YO) return aviso(t("necesitas")); await api("/api/c/vote", {id: pid, valor: el.classList.contains("on") ? 0 : +el.dataset.v}); return ruta(); }
+    if (el.hasAttribute("data-bo")) { await api("/api/c/delete", {id: pid}); return ruta(); }
+    if (el.hasAttribute("data-ma")) { await api("/api/c/flag", {id: pid, motivo: prompt(t("marcar_p")) || ""}); aviso(t("gracias")); return; }
+    if (el.hasAttribute("data-ed")) { const nuevo = prompt(t("editar"), post.querySelector(".texto").textContent); if (nuevo) { await api("/api/c/edit", {id: pid, texto: nuevo}); ruta(); } }
   } catch (err) { aviso(err.message); }
 });
 
