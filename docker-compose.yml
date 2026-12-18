@@ -4,7 +4,8 @@
 #   3. Abre http://TU-SERVIDOR:8765 (te pedirá el usuario y la contraseña del .env).
 services:
   lastshelf:
-    build: .
+    image: git.thelastshelf.org/thelastshelf/lastshelf:latest   # built in public by .forgejo/workflows/build.yml
+    build: .                                                    # or build it yourself from this folder
     restart: unless-stopped
     env_file: .env
     environment:
