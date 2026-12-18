@@ -56,7 +56,7 @@ CONFIG_DEF = {
     # en el mapa de torrents de la web: mostrar tu apodo junto a las piezas que guardas (si no, «anonymous»)
     "apodo_en_mapa": False,
 }
-VERSION = "1.3.1"
+VERSION = "1.3.2"
 DONADOS = "-donated"  # sufijo de la categoría de qBittorrent para lo que prestas
 
 
@@ -593,7 +593,7 @@ _MIS_PIEZAS = {"t": 0, "datos": []}
 def mis_piezas():
     """Las piezas que guardas de cada torrent de la biblioteca: las del motor de piezas (libros sueltos y
     bloques donados) y las de qBittorrent (tus categorías). Para «Lo que guardo» y el mapa de la web."""
-    if time.time() - _MIS_PIEZAS["t"] < 60:
+    if time.time() - _MIS_PIEZAS["t"] < 10:
         return _MIS_PIEZAS["datos"]
     out = {}
     m = _MOTOR.get("m")
@@ -607,7 +607,7 @@ def mis_piezas():
                 if any(tengo):
                     out[h] = {"btih": h, "nombre": m.trabajos.get(h, {}).get("ruta", h).rsplit("/", 1)[-1],
                               "total": ti.num_pieces(), "pieza": ti.piece_length(), "rangos": _a_rangos(tengo),
-                              "via": "motor"}
+                              "via": "motor", "subido": hd.status().all_time_upload, "ruta": m.trabajos.get(h, {}).get("ruta", "")}
             except Exception:  # noqa: BLE001 - un torrent raro no tumba la lista
                 continue
     try:
@@ -623,7 +623,8 @@ def mis_piezas():
                 if any(tengo):
                     props = json.loads(qb.get(f"/api/v2/torrents/properties?hash={h}"))
                     out[h] = {"btih": h, "nombre": t.get("name") or h, "total": len(estados),
-                              "pieza": props.get("piece_size") or 0, "rangos": _a_rangos(tengo), "via": "qbittorrent"}
+                              "pieza": props.get("piece_size") or 0, "rangos": _a_rangos(tengo), "via": "qbittorrent",
+                              "subido": int(t.get("uploaded") or 0), "ruta": ""}
     except Exception:  # noqa: BLE001 - qBittorrent apagado: solo lo del motor
         pass
     for x in out.values():
@@ -1664,6 +1665,9 @@ class Local(BaseHTTPRequestHandler):
                     if k in b and not (k in ("qbit_clave", "servidor_clave") and b[k] == "•••"):
                         c[k] = b[k]
                 guardar_json("config.json", c)
+                inst = (leer_json("instalacion.json", {}) or {}).get("id")
+                if "apodo_en_mapa" in b and inst and c.get("estadisticas_anonimas", True):
+                    threading.Thread(target=_sin_error, args=(_avisar_piezas, inst), daemon=True).start()
                 return self.responder({"ok": True})
             if u.path == "/api/carpetas":
                 cs = leer_json("carpetas.json", [])
@@ -1884,7 +1888,8 @@ def _latidos():
                 if not inst.get("id"):
                     inst = {"id": secrets.token_hex(16)}
                     guardar_json("instalacion.json", inst)
-                remoto("/api/heartbeat", dict(_cuanto_comparto(), id=inst["id"], version=VERSION), timeout=30)
+                # cada aviso por su lado: si uno falla, los demás igual se mandan
+                _sin_error(lambda: remoto("/api/heartbeat", dict(_cuanto_comparto(), id=inst["id"], version=VERSION), timeout=30))
                 _mandar_verificados(inst["id"])
                 _mandar_portadas()
                 _sin_error(_avisar_bloques, inst["id"])

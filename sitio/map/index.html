@@ -101,7 +101,7 @@ canvas{display:block;width:100%;image-rendering:pixelated;cursor:crosshair}
 <div class="globo" id="globo"></div>
 <script>
 const API = "https://catalog.thelastshelf.org";
-const EN = {tuya:"yours", tu:"you", d_tuyas:"Your pieces are the amber ones.", cubre:"{p}% kept by {n} on The Last Shelf", tiene_p:"{n} pieces ({p}%)", pieza_i:"Piece {i} of {n}", piezas_r:"Pieces {a}–{b} of {n}", d_grupo:"Too many pieces to draw one by one: each square is {g} pieces.", d_sin_pieza:"We don't have this torrent's piece size yet, so it is drawn by blocks for now.", d_pieza:"Each square is one piece ({p}). Whoever donates space keeps a block of ~1 GB = {n} pieces in a row.", mapa:"Map", inicio:"Home", comunidad:"Community", guardianes:"Guardians", descargar:"Download", titulo:"Every torrent, today.",
+const EN = {tuyo:"yours", tuya:"yours", tu:"you", d_tuyas:"Your pieces are the amber ones.", cubre:"{p}% kept by {n} on The Last Shelf", tiene_p:"{n} pieces ({p}%)", pieza_i:"Piece {i} of {n}", piezas_r:"Pieces {a}–{b} of {n}", d_grupo:"Too many pieces to draw one by one: each square is {g} pieces.", d_sin_pieza:"We don't have this torrent's piece size yet, so it is drawn by blocks for now.", d_pieza:"Each square is one piece ({p}). Whoever donates space keeps a block of ~1 GB = {n} pieces in a row.", mapa:"Map", inicio:"Home", comunidad:"Community", guardianes:"Guardians", descargar:"Download", titulo:"Every torrent, today.",
   intro:"Each square is one public library torrent, coloured by how many people seed it today (checked every day with the tracker). A white ring means people using The Last Shelf keep blocks of it. Click any square to see its blocks and who keeps them.",
   l0:"nobody seeds it", l1:"1 seeder", l2:"2–3", l3:"4–10", l4:"more than 10", lg:"kept by The Last Shelf users", solo:"Only torrents we keep pieces of",
   cargando:"Loading the map…", fecha:"Seeders checked {f}", c_t:"torrents", c_cero:"with nobody seeding", c_riesgo:"with 1–3 seeders", c_kept:"with pieces kept by us",
@@ -110,7 +110,7 @@ const EN = {tuya:"yours", tu:"you", d_tuyas:"Your pieces are the amber ones.", c
   d_ayuda:"Help keep it: in the app, Download → Donate space hands out the blocks nobody has yet.", lista:"Who keeps what", sin:"No blocks kept yet.",
   err:"The map isn't available right now."};
 const T = {
- es: {tuya:"tuya", tu:"tú", d_tuyas:"Tus piezas son las de color ámbar.", cubre:"{p}% lo guardan {n} de The Last Shelf", tiene_p:"{n} piezas ({p} %)", pieza_i:"Pieza {i} de {n}", piezas_r:"Piezas {a}–{b} de {n}", d_grupo:"Son demasiadas piezas para dibujarlas una por una: cada cuadrito son {g} piezas.", d_sin_pieza:"Aún no tenemos el tamaño de pieza de este torrent; por ahora se dibuja por bloques.", d_pieza:"Cada cuadrito es una pieza ({p}). Quien dona espacio guarda un bloque de ~1 GB = {n} piezas seguidas.", mapa:"Mapa", inicio:"Inicio", comunidad:"Comunidad", guardianes:"Guardianes", descargar:"Descargar", titulo:"Todos los torrents, hoy.",
+ es: {tuyo:"tuyo", tuya:"tuya", tu:"tú", d_tuyas:"Tus piezas son las de color ámbar.", cubre:"{p}% lo guardan {n} de The Last Shelf", tiene_p:"{n} piezas ({p} %)", pieza_i:"Pieza {i} de {n}", piezas_r:"Piezas {a}–{b} de {n}", d_grupo:"Son demasiadas piezas para dibujarlas una por una: cada cuadrito son {g} piezas.", d_sin_pieza:"Aún no tenemos el tamaño de pieza de este torrent; por ahora se dibuja por bloques.", d_pieza:"Cada cuadrito es una pieza ({p}). Quien dona espacio guarda un bloque de ~1 GB = {n} piezas seguidas.", mapa:"Mapa", inicio:"Inicio", comunidad:"Comunidad", guardianes:"Guardianes", descargar:"Descargar", titulo:"Todos los torrents, hoy.",
   intro:"Cada cuadrito es un torrent público de las bibliotecas, de color según cuánta gente lo comparte hoy (lo revisamos cada día con el tracker). Un anillo blanco quiere decir que gente de The Last Shelf guarda bloques de él. Da clic en cualquiera para ver sus bloques y quién los guarda.",
   l0:"nadie lo comparte", l1:"1 seeder", l2:"2–3", l3:"4–10", l4:"más de 10", lg:"guardado por gente de The Last Shelf", solo:"Solo torrents de los que guardamos piezas",
   cargando:"Cargando el mapa…", fecha:"Seeders revisados {f}", c_t:"torrents", c_cero:"sin nadie compartiendo", c_riesgo:"con 1–3 seeders", c_kept:"con piezas guardadas por nosotros",
@@ -118,7 +118,7 @@ const T = {
   d_seed:"{s} seeders hoy · {b} · {n} bloques de ~1 GB", d_sin_meta:"Bloques calculados por tamaño: aún estamos bajando la lista de archivos de este torrent; al tenerla se ajustan a sus archivos reales.",
   d_ayuda:"Ayuda a guardarlo: en el programa, Descargar → Donar espacio reparte los bloques que nadie tiene.", lista:"Quién guarda qué", sin:"Todavía nadie guarda bloques.",
   err:"El mapa no está disponible ahora."},
- pt: {tuya:"sua", tu:"você", d_tuyas:"Suas peças são as cor de âmbar.", cubre:"{p}% guardado por {n} do The Last Shelf", tiene_p:"{n} peças ({p} %)", pieza_i:"Peça {i} de {n}", piezas_r:"Peças {a}–{b} de {n}", d_grupo:"São peças demais para desenhar uma a uma: cada quadradinho são {g} peças.", d_sin_pieza:"Ainda não temos o tamanho de peça deste torrent; por enquanto é desenhado por blocos.", d_pieza:"Cada quadradinho é uma peça ({p}). Quem doa espaço guarda um bloco de ~1 GB = {n} peças seguidas.", mapa:"Mapa", inicio:"Início", comunidad:"Comunidade", guardianes:"Guardiões", descargar:"Baixar", titulo:"Todos os torrents, hoje.",
+ pt: {tuyo:"seu", tuya:"sua", tu:"você", d_tuyas:"Suas peças são as cor de âmbar.", cubre:"{p}% guardado por {n} do The Last Shelf", tiene_p:"{n} peças ({p} %)", pieza_i:"Peça {i} de {n}", piezas_r:"Peças {a}–{b} de {n}", d_grupo:"São peças demais para desenhar uma a uma: cada quadradinho são {g} peças.", d_sin_pieza:"Ainda não temos o tamanho de peça deste torrent; por enquanto é desenhado por blocos.", d_pieza:"Cada quadradinho é uma peça ({p}). Quem doa espaço guarda um bloco de ~1 GB = {n} peças seguidas.", mapa:"Mapa", inicio:"Início", comunidad:"Comunidade", guardianes:"Guardiões", descargar:"Baixar", titulo:"Todos os torrents, hoje.",
   intro:"Cada quadradinho é um torrent público das bibliotecas, colorido por quantas pessoas o semeiam hoje (verificado todo dia com o tracker). Um anel branco quer dizer que gente do The Last Shelf guarda blocos dele. Clique em qualquer um para ver seus blocos e quem os guarda.",
   l0:"ninguém semeia", l1:"1 seeder", l2:"2–3", l3:"4–10", l4:"mais de 10", lg:"guardado por gente do The Last Shelf", solo:"Só torrents dos quais guardamos peças",
   cargando:"Carregando o mapa…", fecha:"Seeders verificados {f}", c_t:"torrents", c_cero:"sem ninguém semeando", c_riesgo:"com 1–3 seeders", c_kept:"com peças guardadas por nós",
@@ -126,7 +126,7 @@ const T = {
   d_seed:"{s} seeders hoje · {b} · {n} blocos de ~1 GB", d_sin_meta:"Blocos calculados pelo tamanho: ainda estamos baixando a lista de arquivos deste torrent; depois se ajustam aos arquivos reais.",
   d_ayuda:"Ajude a guardá-lo: no app, Baixar → Doar espaço distribui os blocos que ninguém tem.", lista:"Quem guarda o quê", sin:"Ninguém guarda blocos ainda.",
   err:"O mapa não está disponível agora."}};
-let LANG = "en", D = null, SOLO = false, CAJAS = [], SEL = -1;
+let LANG = "en", D = null, SOLO = false, CAJAS = [], SEL = -1, MI_IDX = -1;
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const t = (k, v) => { let s = (T[LANG] || {})[k] ?? EN[k] ?? k; for (const [a, b] of Object.entries(v || {})) s = s.split("{" + a + "}").join(b); return s; };
@@ -165,7 +165,16 @@ function dibujar() {
     const c = D.celdas[i];
     g.fillStyle = color(c[0]); g.fillRect(x, yy, px, px);
     if (c[2] > 0) { g.strokeStyle = "#fff"; g.lineWidth = 1.5; g.strokeRect(x + .75, yy + .75, px - 1.5, px - 1.5); }
-    if (i === SEL) { g.strokeStyle = "#fbbf24"; g.lineWidth = 2; g.strokeRect(x - 1, yy - 1, px + 2, px + 2); }
+    if (i === SEL) { g.strokeStyle = "#fff"; g.lineWidth = 2; g.strokeRect(x - 2, yy - 2, px + 4, px + 4); }
+  }
+  // tu torrent (enlace desde el programa): anillo ámbar grueso y etiqueta encima para encontrarlo
+  const mio = pos.find(p => p[0] === MI_IDX);
+  if (mio) {
+    const [, x, yy] = mio;
+    g.strokeStyle = "#f59e0b"; g.lineWidth = 3; g.strokeRect(x - 4, yy - 4, px + 8, px + 8);
+    const txt = "★ " + t("tuyo"), w = g.measureText(txt).width + 12, lx = Math.min(Math.max(0, x + px / 2 - w / 2), ancho - w), ly = Math.max(0, yy - 26);
+    g.fillStyle = "#f59e0b"; g.beginPath(); g.roundRect(lx, ly, w, 18, 9); g.fill();
+    g.fillStyle = "#1c1300"; g.font = "700 11.5px system-ui, sans-serif"; g.fillText(txt, lx + 6, ly + 13);
   }
   $("#cargando").style.display = "none";
 }
@@ -206,7 +215,8 @@ const MIAS = (() => {
 })();
 async function abrir(i, pre) {
   SEL = i; dibujar();
-  const p = $("#panel"); p.style.display = "block"; p.innerHTML = `<div class="cargando">${esc(t("cargando"))}</div>`;
+  const p = $("#panel");
+  p.style.display = "block"; p.innerHTML = `<div class="cargando">${esc(t("cargando"))}</div>`;
   try {
     const d = pre || await (await fetch(API + "/api/c/map/" + i)).json();
     const yo = MIAS.btih && MIAS.btih === d.btih ? MIAS.rangos : null;
@@ -247,7 +257,7 @@ async function abrir(i, pre) {
       }
       nota = t("d_sin_pieza");
     }
-    const listaP = PZ.quien.map(q => { const tot = q.rangos.reduce((s2, [a, b]) => s2 + b - a + 1, 0); return `<li>${esc(q.apodo || t("anon"))}: ${esc(t("tiene_p", {n: tot, p: Math.round(100 * tot / (PZ.total || 1))}))}</li>`; }).join("");
+    const listaP = PZ.quien.map(q => { const tot = q.rangos.reduce((s2, [a, b]) => s2 + b - a + 1, 0); return `<li>${esc(q.apodo || t("anon"))}: ${esc(t("tiene_p", {n: tot, p: (x => x > 0 && x < 1 ? "<1" : Math.round(x))(100 * tot / (PZ.total || 1))}))}</li>`; }).join("");
     const lista = listaP || Object.entries(d.bloques).map(([b, q]) => `<li>${esc(t("bloque", {i: +b + 1, n: nb}))}: ${q.map(x => `${esc(x.apodo || t("anon"))} (${Math.round(x.progreso * 100)} %)`).join(", ")}</li>`).join("");
     p.innerHTML = `<button class="cerrar" aria-label="Close" onclick="cerrarPanel()">×</button><h2>${esc(d.ruta.split("/").pop())}</h2><div class="datos">${esc(d.ruta)}<br>${esc(t("d_seed", {s: d.seeders ?? "?", b: tam((d.bytes || 0) / 1e9), n: nb}))}</div>
       ${d.pieza ? `<p class="datos">${esc(t("d_pieza", {p: d.pieza >= 2**20 ? d.pieza / 2**20 + " MB" : d.pieza / 1024 + " KB", n: Math.max(1, Math.round(2**30 / d.pieza))}))}</p>` : ""}
@@ -276,9 +286,10 @@ fetch(API + "/api/c/map").then(r => r.json()).then(async d => {
     try {
       const x = await (await fetch(API + "/api/c/map/b/" + MIAS.btih)).json();
       if (x.indice >= 0) {
+        MI_IDX = x.indice;
         await abrir(x.indice, x);
         const caja = CAJAS.find(c => c[0] === x.indice), r = $("#mapa").getBoundingClientRect();
-        if (caja) window.scrollTo({top: window.scrollY + r.top + caja[2] - 200, behavior: "smooth"});
+        if (caja) window.scrollTo({top: window.scrollY + r.top + caja[2] - window.innerHeight / 2, behavior: "smooth"});
       }
     } catch (_) {}
   }
