@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<!-- The Last Shelf · landing · SPDX-License-Identifier: AGPL-3.0-or-later -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Last Shelf: keep what you read, share what you keep</title>
+<meta name="description" content="Pick exactly the books you want from the public book torrents, read them, and keep them alive by sharing. Free, open source, independent.">
+<meta property="og:title" content="The Last Shelf">
+<meta property="og:description" content="Keep what you read. Share what you keep.">
+<meta name="theme-color" content="#14110d">
+<link rel="icon" href="logo.svg">
+<style>
+:root{
+  --fondo:#14110d; --fondo2:#1c1813; --carta:#221d17; --linea:#3a3128;
+  --tinta:#f3ece2; --suave:#b9ad9c; --tenue:#8a7f70;
+  --ambar:#f59e0b; --ambar2:#fbbf24; --brasa:#ea580c; --verde:#10b981; --azul:#3b82f6;
+  --serif: "Iowan Old Style","Palatino Linotype",Palatino,Georgia,"Times New Roman",serif;
+  --sans: system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--fondo);color:var(--tinta);font:17px/1.65 var(--sans);-webkit-font-smoothing:antialiased}
+a{color:var(--ambar2);text-decoration:none}
+a:hover{text-decoration:underline}
+.ancho{max-width:1080px;margin:0 auto;padding:0 22px}
+.estrecho{max-width:760px}
+h1,h2,h3{font-family:var(--serif);font-weight:700;line-height:1.15;margin:0}
+h2{font-size:clamp(30px,4vw,42px);margin-bottom:18px}
+h3{font-size:21px;margin-bottom:6px}
+p{margin:0 0 14px}
+.antetitulo{font:700 13px/1 var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--ambar);margin-bottom:14px}
+section{padding:92px 0;border-top:1px solid var(--linea)}
+
+/* cabecera */
+.barra{position:sticky;top:0;z-index:20;background:rgba(20,17,13,.86);backdrop-filter:blur(10px);border-bottom:1px solid var(--linea)}
+.barra .ancho{display:flex;align-items:center;gap:22px;height:62px}
+.marca{display:flex;align-items:center;gap:10px;color:var(--tinta);font:700 19px var(--serif)}
+.marca:hover{text-decoration:none}
+.marca img{width:30px;height:30px}
+.barra nav{display:flex;gap:18px;margin-left:auto;font-size:15px}
+.barra nav a{color:var(--suave)}
+.barra nav a:hover{color:var(--tinta);text-decoration:none}
+.idioma{background:var(--carta);color:var(--tinta);border:1px solid var(--linea);border-radius:8px;padding:5px 8px;font:inherit;font-size:14px}
+@media (max-width:820px){.barra nav{display:none}.idioma{margin-left:auto}}
+
+/* portada */
+.portada{position:relative;overflow:hidden;padding:110px 0 96px;border-top:0}
+.portada::before{content:"";position:absolute;inset:auto -20% -60% -20%;height:90%;background:radial-gradient(ellipse at center,rgba(234,88,12,.28),rgba(245,158,11,.08) 45%,transparent 70%);pointer-events:none}
+.portada .ancho{position:relative;display:grid;grid-template-columns:1.25fr .75fr;gap:40px;align-items:center}
+.portada h1{font-size:clamp(44px,7vw,82px);letter-spacing:-.01em}
+.portada h1 em{font-style:italic;color:var(--ambar2)}
+.portada .bajada{font-size:clamp(18px,2.1vw,21px);color:var(--suave);max-width:560px;margin:22px 0 32px}
+.botones{display:flex;flex-wrap:wrap;gap:12px}
+.boton{display:inline-flex;align-items:center;gap:8px;padding:13px 22px;border-radius:10px;font-weight:700;font-size:16px;border:1px solid transparent}
+.boton:hover{text-decoration:none;filter:brightness(1.08)}
+.boton.primario{background:var(--ambar);color:#1a1208}
+.boton.segundo{border-color:var(--linea);color:var(--tinta);background:rgba(255,255,255,.02)}
+.estante-arte{width:100%;max-width:360px;justify-self:center;filter:drop-shadow(0 20px 50px rgba(234,88,12,.25))}
+.chispas span{position:absolute;width:4px;height:4px;border-radius:50%;background:var(--ambar2);opacity:0;animation:chispa 6s linear infinite}
+@keyframes chispa{0%{transform:translateY(0);opacity:0}10%{opacity:.9}100%{transform:translateY(-260px) translateX(30px);opacity:0}}
+@media (prefers-reduced-motion:reduce){.chispas{display:none}}
+@media (max-width:820px){.portada .ancho{grid-template-columns:1fr}.estante-arte{max-width:220px;order:-1}}
+
+/* historia */
+.linea-tiempo{position:relative;margin:40px 0 10px;padding-left:28px}
+.linea-tiempo::before{content:"";position:absolute;left:7px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--brasa),var(--ambar),var(--verde))}
+.hito{position:relative;margin-bottom:30px}
+.hito::before{content:"";position:absolute;left:-27px;top:8px;width:14px;height:14px;border-radius:50%;background:var(--fondo);border:3px solid var(--ambar)}
+.hito:last-child::before{border-color:var(--verde)}
+.hito .cuando{font:700 13px var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--ambar)}
+.hito:last-child .cuando{color:var(--verde)}
+.hito p{color:var(--suave);margin:4px 0 0}
+.cita{font:italic 400 clamp(22px,2.8vw,30px)/1.35 var(--serif);color:var(--tinta);border-left:3px solid var(--ambar);padding:4px 0 4px 22px;margin:34px 0 0}
+
+/* misión */
+.mision{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:34px}
+.tarjeta{background:var(--carta);border:1px solid var(--linea);border-radius:14px;padding:24px}
+.tarjeta .ico{font-size:28px;margin-bottom:10px}
+.tarjeta p{color:var(--suave);margin:0;font-size:16px}
+@media (max-width:820px){.mision{grid-template-columns:1fr}}
+
+/* cómo funciona */
+.pasos{counter-reset:paso;display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:34px}
+.paso{position:relative;background:var(--carta);border:1px solid var(--linea);border-radius:14px;padding:58px 20px 22px}
+.paso::before{counter-increment:paso;content:counter(paso);position:absolute;top:18px;left:20px;width:30px;height:30px;border-radius:50%;background:var(--ambar);color:#1a1208;font:800 15px/30px var(--sans);text-align:center}
+.paso p{color:var(--suave);font-size:15.5px;margin:0}
+@media (max-width:900px){.pasos{grid-template-columns:1fr 1fr}}
+@media (max-width:560px){.pasos{grid-template-columns:1fr}}
+.piezas{display:grid;grid-template-columns:1fr 1fr;gap:34px;align-items:center;margin-top:56px;background:linear-gradient(135deg,rgba(245,158,11,.08),rgba(16,185,129,.05));border:1px solid var(--linea);border-radius:18px;padding:34px}
+.piezas p{color:var(--suave)}
+.rejilla{display:grid;grid-template-columns:repeat(16,1fr);gap:4px}
+.rejilla i{aspect-ratio:1;border-radius:3px;background:#2d261e}
+.rejilla i.mia{background:var(--ambar);box-shadow:0 0 12px rgba(245,158,11,.6)}
+.rejilla-pie{font-size:13.5px;color:var(--tenue);margin-top:10px}
+@media (max-width:820px){.piezas{grid-template-columns:1fr}}
+.captura{margin-top:56px;border-radius:14px;border:1px solid var(--linea);overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.45)}
+.captura img{display:block;width:100%;height:auto}
+
+/* números y objetivos */
+.cifras{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin:34px 0 50px}
+.cifra{text-align:center;padding:24px 10px;border:1px solid var(--linea);border-radius:14px;background:var(--fondo2)}
+.cifra b{display:block;font:700 clamp(30px,4vw,42px)/1.1 var(--serif);color:var(--ambar2)}
+.cifra span{font-size:14px;color:var(--suave)}
+@media (max-width:820px){.cifras{grid-template-columns:1fr 1fr}}
+.objetivos{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.objetivos li{display:flex;gap:14px;align-items:flex-start;background:var(--carta);border:1px solid var(--linea);border-radius:12px;padding:16px 18px}
+.objetivos .estado{flex:none;font:700 12px/1 var(--sans);letter-spacing:.06em;text-transform:uppercase;padding:6px 9px;border-radius:999px;margin-top:2px}
+.estado.hecho{background:rgba(16,185,129,.15);color:#34d399}
+.estado.ahora{background:rgba(245,158,11,.15);color:var(--ambar2)}
+.estado.luego{background:rgba(255,255,255,.06);color:var(--suave)}
+.objetivos b{display:block;font-weight:700}
+.objetivos small{color:var(--suave);font-size:15px}
+
+/* descarga */
+.descargas{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:34px}
+.descarga{display:flex;flex-direction:column;background:var(--carta);border:1px solid var(--linea);border-radius:14px;padding:24px}
+.descarga p{color:var(--suave);font-size:15.5px;flex:1}
+.descarga code{background:#0f0c09;border:1px solid var(--linea);border-radius:8px;padding:10px 12px;display:block;font-size:13.5px;color:#e8dccb;overflow-x:auto;white-space:pre;margin-bottom:14px}
+.descarga .boton{justify-content:center}
+.boton[aria-disabled="true"]{opacity:.55;pointer-events:none}
+@media (max-width:820px){.descargas{grid-template-columns:1fr}}
+.requisito{margin-top:18px;color:var(--tenue);font-size:15px}
+
+/* apoyo */
+.apoyo{display:grid;grid-template-columns:1.1fr .9fr;gap:34px;align-items:start}
+.apoyo ul{margin:0;padding-left:20px;color:var(--suave)}
+.apoyo li{margin-bottom:8px}
+.caja-apoyo{background:var(--carta);border:1px solid var(--linea);border-radius:14px;padding:24px}
+.caja-apoyo p{color:var(--suave);font-size:15.5px}
+@media (max-width:820px){.apoyo{grid-template-columns:1fr}}
+
+/* preguntas */
+details{border-bottom:1px solid var(--linea);padding:18px 0}
+summary{cursor:pointer;font:700 19px var(--serif);list-style:none;display:flex;justify-content:space-between;gap:16px}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";color:var(--ambar);font:400 26px/1 var(--sans)}
+details[open] summary::after{content:"−"}
+details p{color:var(--suave);margin:12px 0 0}
+
+/* pie */
+footer{border-top:1px solid var(--linea);padding:54px 0 70px;color:var(--tenue);font-size:15px}
+footer .aviso{background:var(--fondo2);border:1px solid var(--linea);border-radius:12px;padding:18px 20px;margin-bottom:26px;color:var(--suave)}
+footer .fila{display:flex;flex-wrap:wrap;gap:12px 26px;align-items:center}
+</style>
+</head>
+<body>
+
+<header class="barra"><div class="ancho">
+  <a class="marca" href="#"><img src="logo.svg" alt="">The Last Shelf</a>
+  <nav>
+    <a href="#story" data-t="nav.historia">Story</a>
+    <a href="#mission" data-t="nav.mision">Mission</a>
+    <a href="#how" data-t="nav.como">How it works</a>
+    <a href="#goals" data-t="nav.objetivos">Goals</a>
+    <a href="#faq" data-t="nav.faq">FAQ</a>
+    <a href="#download" data-t="nav.descargar">Download</a>
+  </nav>
+  <select class="idioma" id="idioma" aria-label="Language"><option value="en">English</option><option value="es">Español</option><option value="pt">Português</option></select>
+</div></header>
+
+<main>
+<section class="portada">
+  <div class="chispas" aria-hidden="true"></div>
+  <div class="ancho">
+    <div>
+      <div class="antetitulo" data-t="hero.ante">Free · Open source · Independent</div>
+      <h1 data-h="hero.titulo">The last shelf <em>standing</em>.</h1>
+      <p class="bajada" data-t="hero.bajada">Pick exactly the books you want from the public book torrents, read them, and keep them alive by sharing them. No accounts, no paywalls, no single point of failure.</p>
+      <div class="botones">
+        <a class="boton primario" href="#download" data-t="hero.descargar">Download</a>
+        <a class="boton segundo" href="#how" data-t="hero.como">How it works</a>
+      </div>
+    </div>
+    <svg class="estante-arte" viewBox="0 0 64 64" role="img" aria-label="">
+      <rect x="42" y="41" width="17" height="8" rx="1.5" fill="#10b981"/>
+      <rect x="44" y="43.5" width="13" height="1.4" fill="#065f46" opacity=".5"/>
+      <g transform="rotate(-20 19 49)"><rect x="12" y="23" width="10" height="26" rx="1.5" fill="#3b82f6"/><rect x="14" y="27" width="6" height="1.4" fill="#1e3a8a" opacity=".5"/></g>
+      <rect x="26" y="9" width="13" height="40" rx="1.8" fill="#f59e0b"/>
+      <rect x="28.5" y="14" width="8" height="2" fill="#78350f" opacity=".55"/>
+      <rect x="28.5" y="41" width="8" height="2" fill="#78350f" opacity=".55"/>
+      <rect x="4" y="49" width="56" height="6" rx="2" fill="#a16207"/>
+      <rect x="8" y="55" width="4" height="5" rx="1" fill="#854d0e"/>
+      <rect x="52" y="55" width="4" height="5" rx="1" fill="#854d0e"/>
+    </svg>
+  </div>
+</section>
+
+<section id="story">
+  <div class="ancho estrecho">
+    <div class="antetitulo" data-t="hist.ante">Our story</div>
+    <h2 data-t="hist.titulo">Libraries burn. Copies survive.</h2>
+    <p data-t="hist.p1">For as long as there have been libraries, there have been fires. The lesson has always been the same: a book kept in one place can be lost in one night. A book copied many times, in many hands, survives.</p>
+    <div class="linea-tiempo">
+      <div class="hito"><div class="cuando" data-t="hist.h1.c">Antiquity</div><h3 data-t="hist.h1.t">Alexandria</h3><p data-t="hist.h1.p">The greatest library of the ancient world faded through fires, wars and neglect. Much of what it held exists today only because someone, somewhere, had made a copy.</p></div>
+      <div class="hito"><div class="cuando" data-t="hist.h2.c">The digital age</div><h3 data-t="hist.h2.t">Shadow libraries</h3><p data-t="hist.h2.p">Volunteers gathered millions of books and papers and, crucially, published them as open torrents and open metadata, so that no single website would hold the only copy.</p></div>
+      <div class="hito"><div class="cuando" data-t="hist.h3.c">Recently</div><h3 data-t="hist.h3.t">Websites go dark</h3><p data-t="hist.h3.p">Domains get seized, servers go offline, websites die. Each time, the torrents keep working, but only as long as people are seeding them. And those torrents are enormous: nobody can download hundreds of terabytes to keep a few books they love.</p></div>
+      <div class="hito"><div class="cuando" data-t="hist.h4.c">Now</div><h3 data-t="hist.h4.t">The Last Shelf</h3><p data-t="hist.h4.p">So we built a tool that lets anyone take just the books they care about out of those giant torrents, read them, and keep sharing exactly those pieces. Thousands of small shelves instead of one great library that can burn.</p></div>
+    </div>
+    <p class="cita" data-t="hist.cita">A library is not a building. It's the people who keep the books.</p>
+  </div>
+</section>
+
+<section id="mission">
+  <div class="ancho">
+    <div class="antetitulo" data-t="mis.ante">Mission</div>
+    <h2 data-t="mis.titulo">Make every book harder to lose.</h2>
+    <p class="estrecho" style="color:var(--suave)" data-t="mis.p">Our mission is simple: turn readers into keepers. Every person who downloads a book and keeps sharing it becomes one more copy that survives, one more shelf still standing.</p>
+    <div class="mision">
+      <div class="tarjeta"><div class="ico">📖</div><h3 data-t="mis.1.t">Read freely</h3><p data-t="mis.1.p">Find any book in a catalog of tens of millions, download only what you want, and read it in the app.</p></div>
+      <div class="tarjeta"><div class="ico">🌱</div><h3 data-t="mis.2.t">Keep it alive</h3><p data-t="mis.2.p">What you download, you share. The app gently points you to nearly dead torrents so you can adopt them. Optional, never forced.</p></div>
+      <div class="tarjeta"><div class="ico">🕸️</div><h3 data-t="mis.3.t">No single point of failure</h3><p data-t="mis.3.p">No accounts, no central file server. If one catalog mirror falls, the app uses another. The code is open for anyone to run.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="how">
+  <div class="ancho">
+    <div class="antetitulo" data-t="como.ante">How it works</div>
+    <h2 data-t="como.titulo">Four steps, then it runs on its own.</h2>
+    <div class="pasos">
+      <div class="paso"><h3 data-t="como.1.t">Search</h3><p data-t="como.1.p">Browse the catalog like a library: titles, authors, covers, languages, formats.</p></div>
+      <div class="paso"><h3 data-t="como.2.t">Choose</h3><p data-t="como.2.p">Mark books you want, or set rules: “everything by this author”, “Spanish EPUBs”, “this series”.</p></div>
+      <div class="paso"><h3 data-t="como.3.t">Download</h3><p data-t="como.3.p">Your qBittorrent fetches only those files, never the whole torrent.</p></div>
+      <div class="paso"><h3 data-t="como.4.t">Read &amp; share</h3><p data-t="como.4.p">Read in the built-in reader. While the app is open, you're seeding, and keeping those books alive.</p></div>
+    </div>
+
+    <div class="piezas">
+      <div>
+        <h3 data-t="como.pz.t">Books hidden inside giant packages</h3>
+        <p data-t="como.pz.p1">Many books only exist inside archives of several terabytes. Downloading a whole package to read one book makes no sense.</p>
+        <p data-t="como.pz.p2">The built-in piece engine asks the swarm only for the pieces that contain your book, extracts it, verifies its fingerprint (md5) and then keeps sharing those pieces. Any other complete books that came along are kept as “extras”.</p>
+        <p style="margin:0;color:var(--tinta)"><b data-t="como.pz.ej">One book from a 3 TB package ≈ 256 MB downloaded.</b></p>
+      </div>
+      <div>
+        <div class="rejilla" id="rejilla" aria-hidden="true"></div>
+        <div class="rejilla-pie" data-t="como.pz.pie">Each square is a piece of the package. You only download the highlighted ones.</div>
+      </div>
+    </div>
+
+    <div class="captura"><img src="screenshots/library.jpg" alt="" loading="lazy" data-alt="como.captura"></div>
+  </div>
+</section>
+
+<section id="goals">
+  <div class="ancho">
+    <div class="antetitulo" data-t="obj.ante">Goals</div>
+    <h2 data-t="obj.titulo">Where we are, where we're going.</h2>
+    <div class="cifras">
+      <div class="cifra"><b>62M+</b><span data-t="obj.c1">files in the catalog</span></div>
+      <div class="cifra"><b>25k+</b><span data-t="obj.c2">public torrents</span></div>
+      <div class="cifra"><b>3</b><span data-t="obj.c3">languages</span></div>
+      <div class="cifra"><b>0</b><span data-t="obj.c4">accounts or paywalls</span></div>
+    </div>
+    <ul class="objetivos">
+      <li><span class="estado hecho" data-t="obj.hecho">Done</span><div><b data-t="obj.1.t">Pick and download only what you want</b><small data-t="obj.1.p">Search, lists, rules, qBittorrent integration, built-in reader, covers.</small></div></li>
+      <li><span class="estado hecho" data-t="obj.hecho">Done</span><div><b data-t="obj.2.t">Piece engine for giant packages</b><small data-t="obj.2.p">Single books out of multi-terabyte archives, verified and seeded.</small></div></li>
+      <li><span class="estado ahora" data-t="obj.ahora">Now</span><div><b data-t="obj.3.t">Full public catalog online</b><small data-t="obj.3.p">All 62 million records with fast search, behind multiple mirrors.</small></div></li>
+      <li><span class="estado luego" data-t="obj.luego">Next</span><div><b data-t="obj.4.t">Every book with at least 3 seeders</b><small data-t="obj.4.p">A public health map of the torrents and a community push to adopt the weakest ones.</small></div></li>
+      <li><span class="estado luego" data-t="obj.luego">Next</span><div><b data-t="obj.5.t">The catalog itself as a torrent</b><small data-t="obj.5.p">So anyone can run their own mirror, and the project never depends on a single server.</small></div></li>
+      <li><span class="estado luego" data-t="obj.luego">Next</span><div><b data-t="obj.6.t">More languages, more platforms</b><small data-t="obj.6.p">Translations by the community, a macOS app, and a phone-friendly reader.</small></div></li>
+    </ul>
+  </div>
+</section>
+
+<section id="download">
+  <div class="ancho">
+    <div class="antetitulo" data-t="des.ante">Download</div>
+    <h2 data-t="des.titulo">Get The Last Shelf.</h2>
+    <div class="descargas">
+      <div class="descarga"><h3>Windows</h3><p data-t="des.win">One file. Double-click and it opens in your browser. No Python needed.</p><a class="boton primario" data-enlace="exe" href="#" data-t="des.bajar">Download .exe</a></div>
+      <div class="descarga"><h3>Linux · macOS</h3><p data-t="des.src">Needs Python 3.9+. The first run installs everything by itself.</p><code>./lastshelf.sh</code><a class="boton segundo" data-enlace="codigo" href="#" data-t="des.codigo">Source code</a></div>
+      <div class="descarga"><h3>Docker · NAS</h3><p data-t="des.docker">Runs together with qBittorrent on your server, protected with a password.</p><code>docker compose up -d</code><a class="boton segundo" data-enlace="docker" href="#" data-t="des.guia">Setup guide</a></div>
+    </div>
+    <p class="requisito" data-h="des.req">You also need <a href="https://www.qbittorrent.org/" rel="noopener">qBittorrent</a> 4.5 or newer, with its Web UI turned on. The app walks you through it.</p>
+  </div>
+</section>
+
+<section id="support">
+  <div class="ancho apoyo">
+    <div>
+      <div class="antetitulo" data-t="apo.ante">Support</div>
+      <h2 data-t="apo.titulo">Free forever. Kept alive by you.</h2>
+      <p style="color:var(--suave)" data-t="apo.p">The Last Shelf will never charge for access. Servers, bandwidth and disks cost money, though, and time spent on the project is time not spent elsewhere. You can help in many ways:</p>
+      <ul>
+        <li data-h="apo.1"><b>Seed.</b> Keep the app open. It's the most valuable donation.</li>
+        <li data-h="apo.2"><b>Adopt</b> a nearly dead torrent, or <b>donate disk space</b> from the app.</li>
+        <li data-h="apo.3"><b>Translate</b> the app into your language, report bugs, write docs.</li>
+        <li data-h="apo.4"><b>Run a catalog mirror</b> to make the project harder to take down.</li>
+        <li data-h="apo.5"><b>Donate</b> for servers, with the 💜 link inside the app.</li>
+      </ul>
+    </div>
+    <div class="caja-apoyo">
+      <h3 data-t="apo.caja.t">Transparent by design</h3>
+      <p data-t="apo.caja.p1">Donations only go to servers, domains and disks. We publish what comes in and what goes out.</p>
+      <p style="margin:0" data-t="apo.caja.p2">Donating never unlocks anything: everyone gets the same app, the same catalog and the same speed.</p>
+    </div>
+  </div>
+</section>
+
+<section id="faq">
+  <div class="ancho estrecho">
+    <div class="antetitulo" data-t="faq.ante">FAQ</div>
+    <h2 data-t="faq.titulo">Questions.</h2>
+    <details><summary data-t="faq.1.q">Are you part of Anna's Archive, LibGen or Z-Library?</summary><p data-t="faq.1.a">No. The Last Shelf is an independent project. We don't speak for any library. We only use the metadata and torrent lists they made public, and we are grateful for their work.</p></details>
+    <details><summary data-t="faq.2.q">Do you host any books?</summary><p data-t="faq.2.a">No. Our servers only hold the catalog (titles, authors, which torrent each file is in). The books travel between people over BitTorrent.</p></details>
+    <details><summary data-t="faq.3.q">Is it safe? Is my IP visible?</summary><p data-t="faq.3.a">The app is open source, so anyone can check what it does. Like any torrent, when you download and share, your IP is visible to the other people in that swarm. Depending on where you live, you may want to use a VPN. Each person is responsible for what they download.</p></details>
+    <details><summary data-t="faq.4.q">Why do I have to keep sharing?</summary><p data-t="faq.4.a">You don't have to. But a book only survives if someone keeps a copy online. The app shares while it's open, and it suggests torrents that are about to die. Helping is optional, and it makes all the difference.</p></details>
+    <details><summary data-t="faq.5.q">Why is the catalog server not open source?</summary><p data-t="faq.5.a">The app you run, the piece engine and the interface are free software (AGPL-3.0). How the central catalog server is operated stays private for the safety of the people running it. The goal is to publish the catalog itself as a torrent so anyone can host a mirror.</p></details>
+    <details><summary data-t="faq.6.q">What does it cost?</summary><p data-t="faq.6.a">Nothing, ever. There are no accounts, no premium tiers and no paid speed. Donations are welcome and only pay for servers.</p></details>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="ancho">
+    <div class="aviso" data-t="pie.aviso">The Last Shelf is an independent project, not affiliated with Anna's Archive, Library Genesis, Z-Library, Sci-Hub or any other library. It hosts no books. Everyone downloads and shares over BitTorrent at their own responsibility.</div>
+    <p data-h="pie.gracias">Thanks to <b>Anna's Archive</b>, <b>Library Genesis</b>, <b>Z-Library</b>, <b>Sci-Hub</b> and everyone who seeds. 📚</p>
+    <div class="fila">
+      <span>The Last Shelf · AGPL-3.0</span>
+      <a data-enlace="codigo" href="#" data-t="pie.codigo">Source code</a>
+      <a href="#support" data-t="pie.apoyo">Support</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+// Enlaces: rellenar cuando exista el repositorio. Si están vacíos, el botón sale como "Pronto".
+const ENLACES = { exe: "", codigo: "", docker: "" };
+
+const T = {
+es: {
+ "nav.historia":"Historia","nav.mision":"Misión","nav.como":"Cómo funciona","nav.objetivos":"Objetivos","nav.faq":"Preguntas","nav.descargar":"Descargar",
+ "hero.ante":"Gratis · Código abierto · Independiente","hero.titulo":"El último estante <em>en pie</em>.",
+ "hero.bajada":"Elige exactamente los libros que quieres de los torrents públicos de libros, léelos y mantenlos vivos compartiéndolos. Sin cuentas, sin pagos, sin un solo punto de falla.",
+ "hero.descargar":"Descargar","hero.como":"Cómo funciona",
+ "hist.ante":"Nuestra historia","hist.titulo":"Las bibliotecas arden. Las copias sobreviven.",
+ "hist.p1":"Desde que existen las bibliotecas existen los incendios. La lección siempre fue la misma: un libro guardado en un solo lugar puede perderse en una noche. Un libro copiado muchas veces, en muchas manos, sobrevive.",
+ "hist.h1.c":"Antigüedad","hist.h1.t":"Alejandría","hist.h1.p":"La mayor biblioteca del mundo antiguo se fue apagando entre incendios, guerras y abandono. Mucho de lo que guardaba existe hoy solo porque alguien, en algún lugar, había hecho una copia.",
+ "hist.h2.c":"La era digital","hist.h2.t":"Las bibliotecas en la sombra","hist.h2.p":"Voluntarios reunieron millones de libros y artículos y, lo más importante, los publicaron como torrents y metadatos abiertos, para que ningún sitio web tuviera la única copia.",
+ "hist.h3.c":"Hace poco","hist.h3.t":"Los sitios se apagan","hist.h3.p":"Se incautan dominios, se caen servidores, mueren sitios web. Cada vez, los torrents siguen funcionando, pero solo mientras haya gente compartiéndolos. Y son enormes: nadie puede bajar cientos de terabytes para guardar unos cuantos libros que ama.",
+ "hist.h4.c":"Ahora","hist.h4.t":"The Last Shelf","hist.h4.p":"Por eso hicimos una herramienta para que cualquiera saque de esos torrents gigantes solo los libros que le importan, los lea y siga compartiendo exactamente esas piezas. Miles de estantes pequeños en lugar de una gran biblioteca que puede arder.",
+ "hist.cita":"Una biblioteca no es un edificio. Es la gente que guarda los libros.",
+ "mis.ante":"Misión","mis.titulo":"Que cada libro sea más difícil de perder.",
+ "mis.p":"Nuestra misión es sencilla: convertir lectores en guardianes. Cada persona que baja un libro y lo sigue compartiendo es una copia más que sobrevive, un estante más que sigue en pie.",
+ "mis.1.t":"Lee libremente","mis.1.p":"Encuentra cualquier libro en un catálogo de decenas de millones, baja solo lo que quieres y léelo en el programa.",
+ "mis.2.t":"Mantenlo vivo","mis.2.p":"Lo que bajas, lo compartes. El programa te sugiere torrents casi muertos para que los adoptes. Opcional, nunca obligatorio.",
+ "mis.3.t":"Sin un solo punto de falla","mis.3.p":"Sin cuentas ni servidor central de archivos. Si un espejo del catálogo cae, el programa usa otro. El código es abierto para que cualquiera lo corra.",
+ "como.ante":"Cómo funciona","como.titulo":"Cuatro pasos, y luego funciona solo.",
+ "como.1.t":"Busca","como.1.p":"Recorre el catálogo como una biblioteca: títulos, autores, portadas, idiomas, formatos.",
+ "como.2.t":"Elige","como.2.p":"Marca los libros que quieres o pon reglas: «todo de este autor», «EPUB en español», «esta saga».",
+ "como.3.t":"Descarga","como.3.p":"Tu qBittorrent baja solo esos archivos, nunca el torrent entero.",
+ "como.4.t":"Lee y comparte","como.4.p":"Lee en el lector integrado. Mientras el programa está abierto, compartes y mantienes vivos esos libros.",
+ "como.pz.t":"Libros escondidos en paquetes gigantes","como.pz.p1":"Muchos libros solo existen dentro de archivos de varios terabytes. Bajar el paquete entero para leer un libro no tiene sentido.",
+ "como.pz.p2":"El motor de piezas integrado pide al enjambre solo las piezas que contienen tu libro, lo saca, comprueba su huella (md5) y sigue compartiendo esas piezas. Los otros libros completos que venían con ellas se guardan como «extras».",
+ "como.pz.ej":"Un libro de un paquete de 3 TB ≈ 256 MB de descarga.","como.pz.pie":"Cada cuadro es una pieza del paquete. Solo bajas las iluminadas.","como.captura":"Mis libros en The Last Shelf",
+ "obj.ante":"Objetivos","obj.titulo":"Dónde estamos, a dónde vamos.",
+ "obj.c1":"archivos en el catálogo","obj.c2":"torrents públicos","obj.c3":"idiomas","obj.c4":"cuentas o pagos",
+ "obj.hecho":"Hecho","obj.ahora":"Ahora","obj.luego":"Después",
+ "obj.1.t":"Elegir y bajar solo lo que quieres","obj.1.p":"Búsqueda, listas, reglas, integración con qBittorrent, lector integrado, portadas.",
+ "obj.2.t":"Motor de piezas para paquetes gigantes","obj.2.p":"Libros sueltos sacados de archivos de varios terabytes, verificados y compartidos.",
+ "obj.3.t":"Catálogo público completo en línea","obj.3.p":"Los 62 millones de registros con búsqueda rápida, detrás de varios espejos.",
+ "obj.4.t":"Cada libro con al menos 3 seeders","obj.4.p":"Un mapa público de la salud de los torrents y un empujón de la comunidad para adoptar los más débiles.",
+ "obj.5.t":"El propio catálogo como torrent","obj.5.p":"Para que cualquiera monte su espejo y el proyecto nunca dependa de un solo servidor.",
+ "obj.6.t":"Más idiomas, más plataformas","obj.6.p":"Traducciones de la comunidad, app para macOS y un lector cómodo en el móvil.",
+ "des.ante":"Descargar","des.titulo":"Consigue The Last Shelf.",
+ "des.win":"Un solo archivo. Doble clic y se abre en tu navegador. No necesita Python.","des.bajar":"Bajar .exe",
+ "des.src":"Necesita Python 3.9+. La primera vez instala todo solo.","des.codigo":"Código fuente",
+ "des.docker":"Corre junto con qBittorrent en tu servidor, protegido con contraseña.","des.guia":"Guía de instalación",
+ "des.req":"También necesitas <a href=\"https://www.qbittorrent.org/\" rel=\"noopener\">qBittorrent</a> 4.5 o más nuevo, con su interfaz web activada. El programa te guía.",
+ "des.pronto":"Pronto",
+ "apo.ante":"Apoyo","apo.titulo":"Gratis para siempre. Vivo gracias a ti.",
+ "apo.p":"The Last Shelf nunca cobrará por el acceso. Pero los servidores, el ancho de banda y los discos cuestan, y el tiempo dedicado al proyecto es tiempo que no va a otra cosa. Puedes ayudar de muchas formas:",
+ "apo.1":"<b>Comparte.</b> Deja el programa abierto. Es la donación más valiosa.",
+ "apo.2":"<b>Adopta</b> un torrent casi muerto o <b>dona espacio</b> desde el programa.",
+ "apo.3":"<b>Traduce</b> el programa a tu idioma, reporta errores, escribe guías.",
+ "apo.4":"<b>Monta un espejo del catálogo</b> para que el proyecto sea más difícil de tumbar.",
+ "apo.5":"<b>Dona</b> para los servidores, con el enlace 💜 dentro del programa.",
+ "apo.caja.t":"Transparente por diseño","apo.caja.p1":"Las donaciones solo van a servidores, dominios y discos. Publicamos lo que entra y lo que sale.",
+ "apo.caja.p2":"Donar nunca desbloquea nada: todos tienen el mismo programa, el mismo catálogo y la misma velocidad.",
+ "faq.ante":"Preguntas","faq.titulo":"Preguntas.",
+ "faq.1.q":"¿Son parte de Anna's Archive, LibGen o Z-Library?","faq.1.a":"No. The Last Shelf es un proyecto independiente. No hablamos en nombre de ninguna biblioteca. Solo usamos los metadatos y las listas de torrents que hicieron públicos, y agradecemos su trabajo.",
+ "faq.2.q":"¿Alojan libros?","faq.2.a":"No. Nuestros servidores solo tienen el catálogo (títulos, autores, en qué torrent está cada archivo). Los libros viajan entre personas por BitTorrent.",
+ "faq.3.q":"¿Es seguro? ¿Se ve mi IP?","faq.3.a":"El programa es de código abierto: cualquiera puede revisar lo que hace. Como en cualquier torrent, al bajar y compartir tu IP es visible para el resto de ese enjambre. Según dónde vivas, quizá quieras usar una VPN. Cada quien es responsable de lo que baja.",
+ "faq.4.q":"¿Por qué tengo que seguir compartiendo?","faq.4.a":"No tienes que hacerlo. Pero un libro solo sobrevive si alguien mantiene una copia en línea. El programa comparte mientras está abierto y te sugiere torrents a punto de morir. Ayudar es opcional, y marca toda la diferencia.",
+ "faq.5.q":"¿Por qué el servidor del catálogo no es de código abierto?","faq.5.a":"El programa que corres, el motor de piezas y la interfaz son software libre (AGPL-3.0). Cómo se opera el servidor central del catálogo queda privado por la seguridad de quienes lo mantienen. La meta es publicar el propio catálogo como torrent para que cualquiera monte un espejo.",
+ "faq.6.q":"¿Cuánto cuesta?","faq.6.a":"Nada, nunca. No hay cuentas, ni planes premium, ni velocidad de pago. Las donaciones son bienvenidas y solo pagan servidores.",
+ "pie.aviso":"The Last Shelf es un proyecto independiente, sin relación con Anna's Archive, Library Genesis, Z-Library, Sci-Hub ni ninguna otra biblioteca. No aloja libros. Cada quien baja y comparte por BitTorrent bajo su propia responsabilidad.",
+ "pie.gracias":"Gracias a <b>Anna's Archive</b>, <b>Library Genesis</b>, <b>Z-Library</b>, <b>Sci-Hub</b> y a toda la gente que siembra. 📚",
+ "pie.codigo":"Código fuente","pie.apoyo":"Apoyar"
+},
+pt: {
+ "nav.historia":"História","nav.mision":"Missão","nav.como":"Como funciona","nav.objetivos":"Objetivos","nav.faq":"Perguntas","nav.descargar":"Baixar",
+ "hero.ante":"Grátis · Código aberto · Independente","hero.titulo":"A última estante <em>de pé</em>.",
+ "hero.bajada":"Escolha exatamente os livros que você quer dos torrents públicos de livros, leia e mantenha-os vivos compartilhando. Sem contas, sem pagamentos, sem um único ponto de falha.",
+ "hero.descargar":"Baixar","hero.como":"Como funciona",
+ "hist.ante":"Nossa história","hist.titulo":"Bibliotecas queimam. Cópias sobrevivem.",
+ "hist.p1":"Desde que existem bibliotecas existem incêndios. A lição sempre foi a mesma: um livro guardado num só lugar pode se perder numa noite. Um livro copiado muitas vezes, em muitas mãos, sobrevive.",
+ "hist.h1.c":"Antiguidade","hist.h1.t":"Alexandria","hist.h1.p":"A maior biblioteca do mundo antigo foi se apagando entre incêndios, guerras e abandono. Muito do que ela guardava existe hoje só porque alguém, em algum lugar, tinha feito uma cópia.",
+ "hist.h2.c":"A era digital","hist.h2.t":"As bibliotecas nas sombras","hist.h2.p":"Voluntários reuniram milhões de livros e artigos e, o mais importante, publicaram tudo como torrents e metadados abertos, para que nenhum site tivesse a única cópia.",
+ "hist.h3.c":"Recentemente","hist.h3.t":"Os sites se apagam","hist.h3.p":"Domínios são apreendidos, servidores caem, sites morrem. A cada vez, os torrents continuam funcionando, mas só enquanto houver gente compartilhando. E eles são enormes: ninguém consegue baixar centenas de terabytes para guardar alguns livros que ama.",
+ "hist.h4.c":"Agora","hist.h4.t":"The Last Shelf","hist.h4.p":"Por isso fizemos uma ferramenta para que qualquer pessoa tire desses torrents gigantes só os livros que lhe importam, leia e continue compartilhando exatamente essas peças. Milhares de estantes pequenas em vez de uma grande biblioteca que pode queimar.",
+ "hist.cita":"Uma biblioteca não é um prédio. São as pessoas que guardam os livros.",
+ "mis.ante":"Missão","mis.titulo":"Tornar cada livro mais difícil de perder.",
+ "mis.p":"Nossa missão é simples: transformar leitores em guardiões. Cada pessoa que baixa um livro e continua compartilhando é mais uma cópia que sobrevive, mais uma estante de pé.",
+ "mis.1.t":"Leia livremente","mis.1.p":"Encontre qualquer livro num catálogo de dezenas de milhões, baixe só o que quer e leia no programa.",
+ "mis.2.t":"Mantenha vivo","mis.2.p":"O que você baixa, você compartilha. O programa sugere torrents quase mortos para você adotar. Opcional, nunca obrigatório.",
+ "mis.3.t":"Sem um único ponto de falha","mis.3.p":"Sem contas nem servidor central de arquivos. Se um espelho do catálogo cai, o programa usa outro. O código é aberto para qualquer um rodar.",
+ "como.ante":"Como funciona","como.titulo":"Quatro passos, e depois funciona sozinho.",
+ "como.1.t":"Busque","como.1.p":"Navegue pelo catálogo como numa biblioteca: títulos, autores, capas, idiomas, formatos.",
+ "como.2.t":"Escolha","como.2.p":"Marque os livros que quer ou crie regras: «tudo deste autor», «EPUB em português», «esta série».",
+ "como.3.t":"Baixe","como.3.p":"Seu qBittorrent baixa só esses arquivos, nunca o torrent inteiro.",
+ "como.4.t":"Leia e compartilhe","como.4.p":"Leia no leitor integrado. Enquanto o programa está aberto, você compartilha e mantém esses livros vivos.",
+ "como.pz.t":"Livros escondidos em pacotes gigantes","como.pz.p1":"Muitos livros só existem dentro de arquivos de vários terabytes. Baixar o pacote inteiro para ler um livro não faz sentido.",
+ "como.pz.p2":"O motor de peças integrado pede ao enxame só as peças que contêm seu livro, extrai, confere a impressão digital (md5) e continua compartilhando essas peças. Os outros livros completos que vieram junto ficam como «extras».",
+ "como.pz.ej":"Um livro de um pacote de 3 TB ≈ 256 MB de download.","como.pz.pie":"Cada quadrado é uma peça do pacote. Você só baixa as destacadas.","como.captura":"Meus livros no The Last Shelf",
+ "obj.ante":"Objetivos","obj.titulo":"Onde estamos, para onde vamos.",
+ "obj.c1":"arquivos no catálogo","obj.c2":"torrents públicos","obj.c3":"idiomas","obj.c4":"contas ou pagamentos",
+ "obj.hecho":"Feito","obj.ahora":"Agora","obj.luego":"Depois",
+ "obj.1.t":"Escolher e baixar só o que você quer","obj.1.p":"Busca, listas, regras, integração com qBittorrent, leitor integrado, capas.",
+ "obj.2.t":"Motor de peças para pacotes gigantes","obj.2.p":"Livros avulsos tirados de arquivos de vários terabytes, verificados e compartilhados.",
+ "obj.3.t":"Catálogo público completo online","obj.3.p":"Os 62 milhões de registros com busca rápida, atrás de vários espelhos.",
+ "obj.4.t":"Cada livro com pelo menos 3 seeders","obj.4.p":"Um mapa público da saúde dos torrents e um empurrão da comunidade para adotar os mais fracos.",
+ "obj.5.t":"O próprio catálogo como torrent","obj.5.p":"Para que qualquer um monte seu espelho e o projeto nunca dependa de um só servidor.",
+ "obj.6.t":"Mais idiomas, mais plataformas","obj.6.p":"Traduções da comunidade, app para macOS e um leitor confortável no celular.",
+ "des.ante":"Baixar","des.titulo":"Baixe The Last Shelf.",
+ "des.win":"Um único arquivo. Clique duas vezes e abre no seu navegador. Não precisa de Python.","des.bajar":"Baixar .exe",
+ "des.src":"Precisa de Python 3.9+. Na primeira vez instala tudo sozinho.","des.codigo":"Código-fonte",
+ "des.docker":"Roda junto com o qBittorrent no seu servidor, protegido por senha.","des.guia":"Guia de instalação",
+ "des.req":"Você também precisa do <a href=\"https://www.qbittorrent.org/\" rel=\"noopener\">qBittorrent</a> 4.5 ou mais novo, com a interface web ativada. O programa te guia.",
+ "des.pronto":"Em breve",
+ "apo.ante":"Apoio","apo.titulo":"Grátis para sempre. Vivo graças a você.",
+ "apo.p":"The Last Shelf nunca vai cobrar pelo acesso. Mas servidores, banda e discos custam, e o tempo dedicado ao projeto é tempo que não vai para outra coisa. Você pode ajudar de várias formas:",
+ "apo.1":"<b>Compartilhe.</b> Deixe o programa aberto. É a doação mais valiosa.",
+ "apo.2":"<b>Adote</b> um torrent quase morto ou <b>doe espaço</b> pelo programa.",
+ "apo.3":"<b>Traduza</b> o programa para o seu idioma, relate erros, escreva guias.",
+ "apo.4":"<b>Monte um espelho do catálogo</b> para que o projeto seja mais difícil de derrubar.",
+ "apo.5":"<b>Doe</b> para os servidores, com o link 💜 dentro do programa.",
+ "apo.caja.t":"Transparente por princípio","apo.caja.p1":"As doações só vão para servidores, domínios e discos. Publicamos o que entra e o que sai.",
+ "apo.caja.p2":"Doar nunca desbloqueia nada: todos têm o mesmo programa, o mesmo catálogo e a mesma velocidade.",
+ "faq.ante":"Perguntas","faq.titulo":"Perguntas.",
+ "faq.1.q":"Vocês fazem parte do Anna's Archive, LibGen ou Z-Library?","faq.1.a":"Não. The Last Shelf é um projeto independente. Não falamos em nome de nenhuma biblioteca. Só usamos os metadados e as listas de torrents que elas tornaram públicos, e agradecemos o trabalho delas.",
+ "faq.2.q":"Vocês hospedam livros?","faq.2.a":"Não. Nossos servidores só têm o catálogo (títulos, autores, em qual torrent está cada arquivo). Os livros viajam entre pessoas por BitTorrent.",
+ "faq.3.q":"É seguro? Meu IP fica visível?","faq.3.a":"O programa é de código aberto: qualquer um pode conferir o que ele faz. Como em qualquer torrent, ao baixar e compartilhar seu IP fica visível para o resto daquele enxame. Dependendo de onde você mora, talvez queira usar uma VPN. Cada um é responsável pelo que baixa.",
+ "faq.4.q":"Por que tenho que continuar compartilhando?","faq.4.a":"Você não tem. Mas um livro só sobrevive se alguém mantiver uma cópia online. O programa compartilha enquanto está aberto e sugere torrents prestes a morrer. Ajudar é opcional, e faz toda a diferença.",
+ "faq.5.q":"Por que o servidor do catálogo não é de código aberto?","faq.5.a":"O programa que você roda, o motor de peças e a interface são software livre (AGPL-3.0). Como o servidor central do catálogo é operado fica privado pela segurança de quem o mantém. A meta é publicar o próprio catálogo como torrent para que qualquer um monte um espelho.",
+ "faq.6.q":"Quanto custa?","faq.6.a":"Nada, nunca. Não há contas, planos premium nem velocidade paga. Doações são bem-vindas e só pagam servidores.",
+ "pie.aviso":"The Last Shelf é um projeto independente, sem relação com Anna's Archive, Library Genesis, Z-Library, Sci-Hub ou qualquer outra biblioteca. Não hospeda livros. Cada um baixa e compartilha por BitTorrent sob sua própria responsabilidade.",
+ "pie.gracias":"Obrigado ao <b>Anna's Archive</b>, <b>Library Genesis</b>, <b>Z-Library</b>, <b>Sci-Hub</b> e a todas as pessoas que semeiam. 📚",
+ "pie.codigo":"Código-fonte","pie.apoyo":"Apoiar"
+}};
+
+// El inglés es el texto que ya está en el HTML: se guarda para poder volver a él.
+const EN = {};
+document.querySelectorAll("[data-t]").forEach(e => EN[e.dataset.t] = e.textContent);
+document.querySelectorAll("[data-h]").forEach(e => EN[e.dataset.h] = e.innerHTML);
+document.querySelectorAll("[data-alt]").forEach(e => EN[e.dataset.alt] = "My books in The Last Shelf");
+EN["des.pronto"] = "Coming soon";
+
+function idioma(l) {
+  const d = l === "en" ? EN : Object.assign({}, EN, T[l]);
+  document.documentElement.lang = l;
+  document.querySelectorAll("[data-t]").forEach(e => { if (d[e.dataset.t] != null) e.textContent = d[e.dataset.t]; });
+  document.querySelectorAll("[data-h]").forEach(e => { if (d[e.dataset.h] != null) e.innerHTML = d[e.dataset.h]; });
+  document.querySelectorAll("[data-alt]").forEach(e => e.alt = d[e.dataset.alt] || "");
+  document.querySelectorAll("[data-enlace]").forEach(a => {
+    const url = ENLACES[a.dataset.enlace];
+    if (url) { a.href = url; a.removeAttribute("aria-disabled"); }
+    else { a.removeAttribute("href"); a.setAttribute("aria-disabled", "true"); a.textContent = d["des.pronto"]; }
+  });
+  $sel.value = l;
+  try { localStorage.setItem("idioma", l); } catch (_) {}
+}
+const $sel = document.getElementById("idioma");
+$sel.addEventListener("change", () => idioma($sel.value));
+let guardado = null; try { guardado = localStorage.getItem("idioma"); } catch (_) {}
+const nav = (navigator.language || "en").slice(0, 2);
+idioma(guardado || (["es", "pt"].includes(nav) ? nav : "en"));
+
+// rejilla de piezas: unas pocas iluminadas en medio de muchas
+const rej = document.getElementById("rejilla");
+for (let i = 0; i < 96; i++) { const c = document.createElement("i"); if (i === 41 || i === 42) c.className = "mia"; rej.appendChild(c); }
+
+// chispas de la portada
+const ch = document.querySelector(".chispas");
+for (let i = 0; i < 18; i++) {
+  const s = document.createElement("span");
+  s.style.left = (8 + Math.random() * 84) + "%"; s.style.bottom = (Math.random() * 20) + "%";
+  s.style.animationDelay = (Math.random() * 6) + "s"; s.style.animationDuration = (4 + Math.random() * 4) + "s";
+  ch.appendChild(s);
+}
+</script>
+</body>
+</html>

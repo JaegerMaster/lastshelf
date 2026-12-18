@@ -1,0 +1,6 @@
+mis_datos/
+__pycache__/
+.env
+datos/
+descargas/
+qbittorrent/
