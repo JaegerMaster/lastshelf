@@ -48,7 +48,7 @@ section{padding:92px 0;border-top:1px solid var(--linea)}
 .barra nav a{color:var(--suave)}
 .barra nav a:hover{color:var(--tinta);text-decoration:none}
 .idioma{background:var(--carta);color:var(--tinta);border:1px solid var(--linea);border-radius:8px;padding:5px 8px;font:inherit;font-size:14px}
-@media (max-width:1020px){.barra nav{display:none}.idioma{margin-left:auto}}
+
 
 /* portada */
 .portada{position:relative;overflow:hidden;padding:110px 0 96px;border-top:0}
@@ -238,21 +238,37 @@ details p{color:var(--suave);margin:12px 0 0}
 footer{border-top:1px solid var(--linea);padding:54px 0 70px;color:var(--tenue);font-size:15px}
 footer .aviso{background:var(--fondo2);border:1px solid var(--linea);border-radius:12px;padding:18px 20px;margin-bottom:26px;color:var(--suave)}
 footer .fila{display:flex;flex-wrap:wrap;gap:12px 26px;align-items:center}
+
+/* menú de arriba: idéntico en todas las páginas (no depende del ancho del contenido de cada una) */
+.barra{background:rgba(20,17,13,.9)}
+.barra>.ancho{max-width:1180px;padding:0 22px;height:62px;gap:22px}
+.barra .marca{font:700 19px var(--serif);gap:10px;color:var(--tinta)}
+.barra .marca img{width:30px;height:30px}
+.barra nav.menu{display:flex;gap:18px;margin-left:auto;font-size:15px}
+.barra nav.menu a{color:var(--suave);white-space:nowrap}.barra nav.menu a:hover{color:var(--tinta);text-decoration:none}
+.barra nav.menu a.dl{color:var(--ambar2);font-weight:700}.barra nav.menu a.aqui{color:var(--tinta);box-shadow:inset 0 -2px 0 var(--ambar)}
+.barra select{background:var(--carta);color:var(--tinta);border:1px solid var(--linea);border-radius:8px;padding:5px 8px;font:inherit;font-size:14px;flex:none}
+.barra .marca span{display:none}
+.barra .marca,.barra nav.menu{line-height:24px}
+@media (max-width:1020px){.barra>.ancho{flex-wrap:wrap;height:auto;padding-top:10px;padding-bottom:0;row-gap:6px}
+  .barra nav.menu{display:flex!important;order:3;width:100%;margin:0;overflow-x:auto;padding-bottom:10px;scrollbar-width:none}
+  .barra select{margin-left:auto}}
 </style>
 </head>
 <body>
 
 <header class="barra"><div class="ancho">
   <a class="marca" href="#"><img src="logo.svg" alt="">The Last Shelf</a>
-  <nav>
+  <nav class="menu">
     <a href="#how" data-t="nav.como">How it works</a>
     <a href="#shelf" data-t="nav.estante">The shelf</a>
+    <a href="#preservation" data-t="nav.pres">Preservation</a>
     <a href="#support" data-t="nav.donar">Donate</a>
     <a href="community/" data-t="nav.comunidad">Community</a>
     <a href="map/" data-t="nav.mapa">Map</a>
     <a href="guardians/" data-t="nav.guardianes">Guardians</a>
     <a href="https://git.thelastshelf.org/thelastshelf/lastshelf" data-t="nav.codigo">Code</a>
-    <a href="#download" data-t="nav.descargar" style="color:var(--ambar2);font-weight:700">Download</a>
+    <a href="#download" data-t="nav.descargar" class="dl">Download</a>
   </nav>
   <select class="idioma" id="idioma" aria-label="Language"><option value="en">English</option><option value="es">Español</option><option value="pt">Português</option></select>
 </div></header>
@@ -536,7 +552,7 @@ es: {
  "como.pz.ej":"Un libro de un paquete de 3 TB ≈ 256 MB de descarga.","como.pz.pie":"Cada cuadro es una pieza del paquete. Solo bajas las iluminadas.","como.captura":"Mis libros en The Last Shelf",
  "obj.ante":"Objetivos","obj.titulo":"Dónde estamos, a dónde vamos.",
  "obj.c1":"registros en el catálogo",
- "pre.ante":"Preservación","pre.titulo":"Cuánto está a salvo hoy, y cuánto se nos está yendo.","pre.p":"Cada noche le preguntamos al tracker cuánta gente comparte cada uno de los torrents públicos de las bibliotecas. Un torrent que nadie comparte ya no se puede bajar de nadie: sus libros están a un disco duro de perderse. Esta es la foto de hoy, y cómo cambia día a día.","pre.linea":"Día a día","pre.ayuda.t":"Lo que guarda la gente de The Last Shelf","pre.como.t":"Cómo repartimos el trabajo","pre.como.p1":"Casi todos pueden prestar 1 GB, no 3 TB. Por eso los torrents raros se parten en bloques de ~1 GB, y cada persona que dona espacio recibe un bloque distinto: el que menos gente guarda. Mil personas con 1 GB cubren mil bloques distintos.","pre.como.p2":"Cada bloque aparece en el mapa con quién lo guarda: con su apodo solo si eligió aparecer; si no, «anonymous».","pre.mapa":"Abrir el mapa de torrents","pre.c.cero":"sin nadie compartiendo","pre.c.uno":"con un solo seeder","pre.c.riesgo":"con 2–3 seeders","pre.c.salvo":"con 4 o más","pre.l.cero":"nadie","pre.l.uno":"1 seeder","pre.l.riesgo":"2–3","pre.l.pocos":"4–10","pre.l.bien":"más de 10","pre.a.personas":"personas compartiendo con el programa (24 h)","pre.a.bytes":"guardado por ellas","pre.a.libros":"libros guardados","pre.a.raros":"torrents raros adoptados","pre.sin":"El primer censo se hace esta noche.","pre.l.perdido":"nadie lo comparte","pre.l.enriesgo":"1–3 seeders","pre.l.asalvo":"4 o más","pre.uno_dia":"La línea crece un punto cada día.","nav.mapa":"Mapa","nav.estante":"El estante","nav.donar":"Donar",
+ "nav.pres":"Preservación","pre.ante":"Preservación","pre.titulo":"Cuánto está a salvo hoy, y cuánto se nos está yendo.","pre.p":"Cada noche le preguntamos al tracker cuánta gente comparte cada uno de los torrents públicos de las bibliotecas. Un torrent que nadie comparte ya no se puede bajar de nadie: sus libros están a un disco duro de perderse. Esta es la foto de hoy, y cómo cambia día a día.","pre.linea":"Día a día","pre.ayuda.t":"Lo que guarda la gente de The Last Shelf","pre.como.t":"Cómo repartimos el trabajo","pre.como.p1":"Casi todos pueden prestar 1 GB, no 3 TB. Por eso los torrents raros se parten en bloques de ~1 GB, y cada persona que dona espacio recibe un bloque distinto: el que menos gente guarda. Mil personas con 1 GB cubren mil bloques distintos.","pre.como.p2":"Cada bloque aparece en el mapa con quién lo guarda: con su apodo solo si eligió aparecer; si no, «anonymous».","pre.mapa":"Abrir el mapa de torrents","pre.c.cero":"sin nadie compartiendo","pre.c.uno":"con un solo seeder","pre.c.riesgo":"con 2–3 seeders","pre.c.salvo":"con 4 o más","pre.l.cero":"nadie","pre.l.uno":"1 seeder","pre.l.riesgo":"2–3","pre.l.pocos":"4–10","pre.l.bien":"más de 10","pre.a.personas":"personas compartiendo con el programa (24 h)","pre.a.bytes":"guardado por ellas","pre.a.libros":"libros guardados","pre.a.raros":"torrents raros adoptados","pre.sin":"El primer censo se hace esta noche.","pre.l.perdido":"nadie lo comparte","pre.l.enriesgo":"1–3 seeders","pre.l.asalvo":"4 o más","pre.uno_dia":"La línea crece un punto cada día.","nav.mapa":"Mapa","nav.estante":"El estante","nav.donar":"Donar",
  "col.ante":"El estante","col.titulo":"Todo lo que alcanza el programa.",
  "col.p":"The Last Shelf indexa todos los torrents públicos de las bibliotecas en la sombra: libros, artículos, cómics y revistas. Nunca tienes que bajar un torrent entero: eliges un solo libro y el programa trae solo sus piezas.",
  "col.c1":"libros y artículos en el catálogo","col.c2":"torrents públicos","col.c3":"de libros en total","col.c4":"torrents con menos de 4 seeders",
@@ -615,7 +631,7 @@ pt: {
  "como.pz.ej":"Um livro de um pacote de 3 TB ≈ 256 MB de download.","como.pz.pie":"Cada quadrado é uma peça do pacote. Você só baixa as destacadas.","como.captura":"Meus livros no The Last Shelf",
  "obj.ante":"Objetivos","obj.titulo":"Onde estamos, para onde vamos.",
  "obj.c1":"registros no catálogo",
- "pre.ante":"Preservação","pre.titulo":"Quanto está a salvo hoje, e quanto está escapando.","pre.p":"Toda noite perguntamos ao tracker quantas pessoas semeiam cada um dos torrents públicos das bibliotecas. Um torrent que ninguém semeia não pode mais ser baixado de ninguém: seus livros estão a um disco rígido de se perder. Esta é a foto de hoje, e como muda dia a dia.","pre.linea":"Dia a dia","pre.ayuda.t":"O que a gente do The Last Shelf guarda","pre.como.t":"Como dividimos o trabalho","pre.como.p1":"Quase todos podem emprestar 1 GB, não 3 TB. Por isso os torrents raros são divididos em blocos de ~1 GB, e cada pessoa que doa espaço recebe um bloco diferente: o que menos gente guarda. Mil pessoas com 1 GB cobrem mil blocos diferentes.","pre.como.p2":"Cada bloco aparece no mapa com quem o guarda: pelo apelido só se a pessoa escolheu aparecer; senão, «anonymous».","pre.mapa":"Abrir o mapa de torrents","pre.c.cero":"sem ninguém semeando","pre.c.uno":"com um só seeder","pre.c.riesgo":"com 2–3 seeders","pre.c.salvo":"com 4 ou mais","pre.l.cero":"ninguém","pre.l.uno":"1 seeder","pre.l.riesgo":"2–3","pre.l.pocos":"4–10","pre.l.bien":"mais de 10","pre.a.personas":"pessoas semeando com o app (24 h)","pre.a.bytes":"guardado por elas","pre.a.libros":"livros guardados","pre.a.raros":"torrents raros adotados","pre.sin":"O primeiro censo roda hoje à noite.","pre.l.perdido":"ninguém semeia","pre.l.enriesgo":"1–3 seeders","pre.l.asalvo":"4 ou mais","pre.uno_dia":"A linha cresce um ponto por dia.","nav.mapa":"Mapa","nav.estante":"A estante","nav.donar":"Doar",
+ "nav.pres":"Preservação","pre.ante":"Preservação","pre.titulo":"Quanto está a salvo hoje, e quanto está escapando.","pre.p":"Toda noite perguntamos ao tracker quantas pessoas semeiam cada um dos torrents públicos das bibliotecas. Um torrent que ninguém semeia não pode mais ser baixado de ninguém: seus livros estão a um disco rígido de se perder. Esta é a foto de hoje, e como muda dia a dia.","pre.linea":"Dia a dia","pre.ayuda.t":"O que a gente do The Last Shelf guarda","pre.como.t":"Como dividimos o trabalho","pre.como.p1":"Quase todos podem emprestar 1 GB, não 3 TB. Por isso os torrents raros são divididos em blocos de ~1 GB, e cada pessoa que doa espaço recebe um bloco diferente: o que menos gente guarda. Mil pessoas com 1 GB cobrem mil blocos diferentes.","pre.como.p2":"Cada bloco aparece no mapa com quem o guarda: pelo apelido só se a pessoa escolheu aparecer; senão, «anonymous».","pre.mapa":"Abrir o mapa de torrents","pre.c.cero":"sem ninguém semeando","pre.c.uno":"com um só seeder","pre.c.riesgo":"com 2–3 seeders","pre.c.salvo":"com 4 ou mais","pre.l.cero":"ninguém","pre.l.uno":"1 seeder","pre.l.riesgo":"2–3","pre.l.pocos":"4–10","pre.l.bien":"mais de 10","pre.a.personas":"pessoas semeando com o app (24 h)","pre.a.bytes":"guardado por elas","pre.a.libros":"livros guardados","pre.a.raros":"torrents raros adotados","pre.sin":"O primeiro censo roda hoje à noite.","pre.l.perdido":"ninguém semeia","pre.l.enriesgo":"1–3 seeders","pre.l.asalvo":"4 ou mais","pre.uno_dia":"A linha cresce um ponto por dia.","nav.mapa":"Mapa","nav.estante":"A estante","nav.donar":"Doar",
  "col.ante":"A estante","col.titulo":"Tudo o que o app alcança.",
  "col.p":"O The Last Shelf indexa todos os torrents públicos das bibliotecas-sombra: livros, artigos, quadrinhos e revistas. Você nunca precisa baixar um torrent inteiro: escolhe um só livro e o app traz só as peças dele.",
  "col.c1":"livros e artigos no catálogo","col.c2":"torrents públicos","col.c3":"de livros no total","col.c4":"torrents com menos de 4 seeders",
