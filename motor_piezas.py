@@ -64,7 +64,8 @@ class Motor:
 
     def _guardar(self):
         with self.lock:
-            datos = {h: {"ruta": t["ruta"], "magnet": t["magnet"], "libros": list(t["libros"].values())}
+            datos = {h: {"ruta": t["ruta"], "magnet": t["magnet"], "libros": list(t["libros"].values()),
+                         "rangos": t.get("rangos") or {}}
                      for h, t in self.trabajos.items()}
         tmp = self._ruta_estado() + ".tmp"
         with open(tmp, "w", encoding="utf-8") as fh:
@@ -78,7 +79,8 @@ class Motor:
         except (OSError, ValueError):
             datos = {}
         for h, t in datos.items():
-            self.trabajos[h] = {"ruta": t["ruta"], "magnet": t["magnet"], "libros": {x["md5"]: x for x in t["libros"]}}
+            self.trabajos[h] = {"ruta": t["ruta"], "magnet": t["magnet"], "libros": {x["md5"]: x for x in t["libros"]},
+                                "rangos": t.get("rangos") or {}}
             self._anadir_handle(h)
 
     # ------------------------------------------------------------------ torrents
@@ -119,6 +121,38 @@ class Motor:
             self.aplicado.discard(h)  # recalcular piezas
         self._guardar()
         return n
+
+    def donar_rango(self, ruta, btih, magnet, bloque, inicio, fin):
+        """Un bloque donado: baja y comparte los bytes [inicio, fin) del torrent (posición global), sea un
+        archivo gigante o muchos chicos. No se extrae nada: es para que el torrent no se pierda."""
+        h = btih.lower()
+        with self.lock:
+            nuevo = h not in self.trabajos
+            t = self.trabajos.setdefault(h, {"ruta": ruta, "magnet": magnet, "libros": {}})
+            t.setdefault("rangos", {})[str(bloque)] = [int(inicio), int(fin) if fin else None]
+            if nuevo:
+                self._anadir_handle(h)
+            self.aplicado.discard(h)
+        self._guardar()
+
+    def progreso_rangos(self, h):
+        """De 0 a 1: cuánto tengo de los bloques donados de este torrent (None si aún sin metadatos)."""
+        hd = self.handles.get(h)
+        with self.lock:
+            rangos = dict((self.trabajos.get(h) or {}).get("rangos") or {})
+        if not rangos or not hd or not hd.is_valid() or not hd.status().has_metadata:
+            return None
+        ti = hd.torrent_file()
+        piezas = set()
+        for s, e in rangos.values():
+            piezas.update(self._piezas_de(ti, s, e))
+        return round(sum(hd.have_piece(p) for p in piezas) / max(1, len(piezas)), 3)
+
+    @staticmethod
+    def _piezas_de(ti, s, e):
+        total, plen = ti.total_size(), ti.piece_length()
+        s, e = min(max(0, s), total - 1), min(e or total, total)
+        return range(s // plen, (max(e, s + 1) - 1) // plen + 1)
 
     def quitar(self, h):
         with self.lock:
@@ -181,6 +215,9 @@ class Motor:
                     prios[p] = PRIO
                 if lb["estado"] == "esperando":
                     lb["estado"] = "bajando"
+            for s_, e_ in (self.trabajos[h].get("rangos") or {}).values():
+                for p in self._piezas_de(ti, s_, e_):
+                    prios[p] = 1  # bloques donados: prioridad normal (tus libros van primero)
         hd.prioritize_pieces(prios)
         hd.unset_flags(lt.torrent_flags.upload_mode)
         hd.resume()
@@ -352,6 +389,7 @@ class Motor:
                     "btih": h, "ruta": t["ruta"],
                     "metadatos": bool(st and st.has_metadata),
                     "libros": len(libros), "listos": sum(lb["estado"] == "listo" for lb in libros),
+                    "bloques_donados": len(t.get("rangos") or {}),
                     "errores": sum(lb["estado"] == "error" for lb in libros),
                     "progreso": round(st.progress * 100, 1) if st else 0,
                     "bajada": st.download_rate if st else 0, "subida": st.upload_rate if st else 0,

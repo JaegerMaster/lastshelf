@@ -54,7 +54,8 @@ CONFIG_DEF = {
     # versión, con un id al azar de esta instalación: sin IP guardada, sin nombres de libros. false = no mandar.
     "estadisticas_anonimas": True,
 }
-VERSION = "1.2.3"
+VERSION = "1.3.0"
+DONADOS = "-donated"  # sufijo de la categoría de qBittorrent para lo que prestas
 
 
 # En disco todo va en inglés (nombres de archivo y claves); por dentro el código usa sus nombres de siempre.
@@ -447,14 +448,26 @@ def tarea_descargar(t, max_torrents):
     t.escribir("qBittorrent bajará solo lo elegido y después lo seguirá compartiendo mientras esté abierto.")
 
 
+def _guardados():
+    """Bloques que guardas: {"btih:bloque": {"de", "via": "qbit"|"motor", "bytes"}}."""
+    g = leer_json("bloques_donados.json", {})
+    for k, v in list(g.items()):
+        if isinstance(v, list):  # formato de antes: btih -> [bloque, de]
+            del g[k]
+            g[f"{k}:{v[0]}"] = {"de": v[1], "via": "qbit", "bytes": 0}
+    return g
+
+
 def tarea_donar(t, gb):
-    """Dona espacio: pide al servidor los torrents con menos seeders que quepan y los manda
-    COMPLETOS a qBittorrent (categoría aparte) para que los conserve y comparta."""
+    """Dona espacio: el servidor reparte entre todos los donantes los torrents más raros. Si un torrent
+    cabe entero, va COMPLETO a qBittorrent; si no, te toca un bloque de ~1 GB (otro donante tiene otro)."""
     c = config()
-    cat = (c["categoria"] or "lastshelf") + "-donado"
+    cat = (c["categoria"] or "lastshelf") + DONADOS
     qb = qbit()
     tengo = [x["hash"] for x in json.loads(qb.get("/api/v2/torrents/info"))]
+    guardados = _guardados()
     ya = sum(x["size"] for x in json.loads(qb.get(f"/api/v2/torrents/info?category={urllib.parse.quote(cat)}")))
+    ya += sum(v.get("bytes") or 0 for v in guardados.values() if v.get("via") == "motor")
     presupuesto = int(float(gb) * 1024 ** 3) - ya
     if presupuesto <= 0:
         t.escribir(f"Ya donas {fa.humano(ya)}: no cabe nada más en {gb} GB.")
@@ -463,28 +476,35 @@ def tarea_donar(t, gb):
     if not r["torrents"]:
         t.escribir("No encontré torrents que quepan en ese espacio.")
         return
-    t.escribir(f"Voy a añadir {len(r['torrents'])} torrent(s), {fa.humano(r['bytes'])} en total, "
-               f"empezando por los que tienen menos seeders:")
-    carpeta = os.path.join(c["carpeta"], "donado") if c["carpeta"] else ""
+    t.escribir(f"Te tocan {len(r['torrents'])} pedazo(s), {fa.humano(r['bytes'])} en total, "
+               f"de los torrents con menos seeders:")
+    carpeta = os.path.join(c["carpeta"], "donated") if c["carpeta"] else ""
+    import motor_piezas as mp
+    con_motor = bool(config().get("piezas", True)) and mp.disponible()
     for x in r["torrents"]:
         if t.parar.is_set():
             break
         nombre = x["ruta"].rsplit("/", 1)[-1]
-        if x.get("archivos"):  # un bloque del torrent: solo esos archivos (otros donantes tienen los demás)
-            qb.agregar(x["magnet"], carpeta, cat)  # se detiene solo al tener los metadatos
-            pend = leer_json("donaciones_pendientes.json", {})
-            pend[x["btih"]] = x["archivos"]
-            guardar_json("donaciones_pendientes.json", pend)
+        k = f"{x['btih'].lower()}:{x.get('bloque', 0)}"
+        if x.get("de", 1) > 1:  # un bloque: un tramo de bytes del torrent
+            if con_motor:  # el motor de piezas baja justo ese tramo, aunque sea parte de un archivo gigante
+                motor().donar_rango(x["ruta"], x["btih"], x["magnet"], x["bloque"], x["inicio"], x.get("fin"))
+                via = "motor"
+            else:  # sin motor: qBittorrent con los archivos de ese tramo (si no son gigantes)
+                qb.agregar(x["magnet"], carpeta, cat)
+                pend = leer_json("donaciones_pendientes.json", {})
+                pend[x["btih"].lower()] = [x["inicio"], x.get("fin"), x["bytes"]]
+                guardar_json("donaciones_pendientes.json", pend)
+                via = "qbit"
             t.escribir(f"  {nombre} · bloque {x['bloque'] + 1} de {x['de']} · {fa.humano(x['bytes'])} · {x['seeders']} seeders")
         else:
             datos = {"urls": x["magnet"], "category": cat}
             if carpeta:
                 datos["savepath"] = carpeta
             qb.post("/api/v2/torrents/add", datos)
-            t.escribir(f"  {nombre} · {fa.humano(x['bytes'])} · {x['seeders']} seeders")
-    guardados = leer_json("bloques_donados.json", {})
-    for x in r["torrents"]:
-        guardados[x["btih"].lower()] = [x.get("bloque", 0), x.get("de", 1)]
+            via = "qbit"
+            t.escribir(f"  {nombre} · completo · {fa.humano(x['bytes'])} · {x['seeders']} seeders")
+        guardados[k] = {"de": x.get("de", 1), "via": via, "bytes": x["bytes"]}
     guardar_json("bloques_donados.json", guardados)
     if leer_json("donaciones_pendientes.json", {}):
         t.escribir("Esperando los metadatos de los bloques para marcar solo sus archivos…")
@@ -493,7 +513,9 @@ def tarea_donar(t, gb):
                 break
             time.sleep(5)
     t.datos = r
-    t.escribir(f"Listo. qBittorrent los bajará completos (categoría «{cat}») y los compartirá. ¡Gracias!")
+    t.escribir(f"Listo. Los completos van a qBittorrent (categoría «{cat}»); los bloques los baja "
+               f"{'el motor de piezas de Last Shelf' if con_motor else 'qBittorrent'}. Todo se comparte "
+               f"mientras lo tengas abierto. Míralo en thelastshelf.org/map. ¡Gracias!")
 
 
 def sembrar_completo(magnet, btih):
@@ -510,14 +532,14 @@ def sembrar_completo(magnet, btih):
         if ids:
             qb.post("/api/v2/torrents/filePrio", {"hash": btih, "id": "|".join(ids), "priority": "1"})
         return {"ok": True, "ya": True, "marcados": len(ids)}
-    datos = {"urls": magnet, "category": (c["categoria"] or "lastshelf") + "-donado"}
+    datos = {"urls": magnet, "category": (c["categoria"] or "lastshelf") + DONADOS}
     if c["carpeta"]:
-        datos["savepath"] = os.path.join(c["carpeta"], "donado")
+        datos["savepath"] = os.path.join(c["carpeta"], "donated")
     qb.post("/api/v2/torrents/add", datos)
     m = re.search(r"btih:([0-9a-fA-F]{40})", magnet)
     if m:
-        guardados = leer_json("bloques_donados.json", {})
-        guardados[m.group(1).lower()] = [0, 1]
+        guardados = _guardados()
+        guardados[f"{m.group(1).lower()}:0"] = {"de": 1, "via": "qbit", "bytes": 0}
         guardar_json("bloques_donados.json", guardados)
     return {"ok": True, "ya": False}
 
@@ -525,26 +547,40 @@ def sembrar_completo(magnet, btih):
 def _avisar_bloques(inst):
     """Para el mapa de la web: qué bloques guardas y cuánto llevas. Anónimo (id de instalación);
     tu apodo solo sale si activaste «mostrarme en el tablero de guardianes»."""
-    guardados = leer_json("bloques_donados.json", {})
+    guardados = _guardados()
     if not guardados:
         return
-    qb = qbit()
-    hay = {x["hash"].lower(): x for x in json.loads(qb.get("/api/v2/torrents/info"))}
-    for h in [h for h in guardados if h not in hay]:
-        del guardados[h]  # lo quitaste de qBittorrent
+    hay = {x["hash"].lower(): x for x in json.loads(qbit().get("/api/v2/torrents/info"))}
+    m = _MOTOR.get("m")
+    bloques = []
+    for k, v in list(guardados.items()):
+        h, b = k.split(":")
+        if v.get("via") == "motor":
+            if not m:
+                continue  # el motor aún no arranca: no sé cuánto llevo
+            if h not in m.trabajos:
+                del guardados[k]  # lo quitaste
+                continue
+            prog = m.progreso_rangos(h) or 0
+        else:
+            if h not in hay:
+                del guardados[k]  # lo quitaste de qBittorrent
+                continue
+            prog = float(hay[h].get("progress") or 0)
+        bloques.append([h, int(b), v["de"], round(prog, 3)])
     guardar_json("bloques_donados.json", guardados)
-    bloques = [[h, b, de, round(float(hay[h].get("progress") or 0), 3)] for h, (b, de) in guardados.items()]
     comunidad("/api/c/blocks", {"instalacion": inst, "bloques": bloques})
 
 
 def _terminar_bloques(qb=None):
-    """Bloques donados que ya tienen metadatos: marca solo sus archivos y los arranca.
-    Devuelve cuántos siguen esperando."""
+    """Bloques donados por qBittorrent (sin motor de piezas) que ya tienen metadatos: marca los archivos
+    que caen en su tramo y los arranca. Si esos archivos son gigantes (más del doble del bloque), no lo
+    baja: sería mucho más de lo que prestaste. Devuelve cuántos siguen esperando."""
     pend = leer_json("donaciones_pendientes.json", {})
     if not pend:
         return 0
     qb = qb or qbit()
-    for h, ids in list(pend.items()):
+    for h, val in list(pend.items()):
         info = qb.info(h)
         if not info:  # lo quitaste de qBittorrent
             del pend[h]
@@ -552,11 +588,27 @@ def _terminar_bloques(qb=None):
         archivos = qb.archivos(h)
         if not archivos:
             continue  # todavía sin metadatos
-        quiero = set(ids)
-        todos = list(range(len(archivos)))
-        qb.prioridad(h, [i for i in todos if i not in quiero], 0)
-        qb.prioridad(h, [i for i in todos if i in quiero], 1)
-        qb.arrancar(h)
+        ini, fin, tam = val if isinstance(val, list) and len(val) == 3 else (0, None, 0)
+        quiero, pos = [], 0
+        for i, f in enumerate(archivos):
+            a, b = pos, pos + int(f.get("size") or 0)
+            pos = b
+            if b > ini and (fin is None or a < fin):
+                quiero.append((i, b - a))
+        if tam and sum(x[1] for x in quiero) > 2 * tam:
+            qb.post("/api/v2/torrents/delete", {"hashes": h, "deleteFiles": "true"})  # aún no bajó nada
+            guardados = _guardados()
+            for k in [k for k in guardados if k.startswith(h + ":")]:
+                del guardados[k]
+            guardar_json("bloques_donados.json", guardados)
+            _log_motor(f"Bloque de {info.get('name')}: sus archivos son gigantes y sin el motor de piezas "
+                      f"tendría que bajar mucho más de lo que prestaste. Lo salté.")
+        else:
+            ids = {i for i, _ in quiero}
+            todos = list(range(len(archivos)))
+            qb.prioridad(h, [i for i in todos if i not in ids], 0)
+            qb.prioridad(h, [i for i in todos if i in ids], 1)
+            qb.arrancar(h)
         del pend[h]
     guardar_json("donaciones_pendientes.json", pend)
     return len(pend)
@@ -868,7 +920,7 @@ def _de_qbittorrent(avisos):
         qb = qbit()
         cat = c["categoria"] or "lastshelf"
         ts = json.loads(qb.get(f"/api/v2/torrents/info?category={urllib.parse.quote(cat)}"))
-        for t in json.loads(qb.get(f"/api/v2/torrents/info?category={urllib.parse.quote(cat + '-donado')}")):
+        for t in [x for suf in (DONADOS, "-donado") for x in json.loads(qb.get(f"/api/v2/torrents/info?category={urllib.parse.quote(cat + suf)}"))]:
             t["_donado"] = True
             ts.append(t)
     except RuntimeError as e:
@@ -1654,7 +1706,8 @@ def _cuanto_comparto():
     c, qb = config(), qbit()
     cat = c["categoria"] or "lastshelf"
     ts = json.loads(qb.get(f"/api/v2/torrents/info?category={urllib.parse.quote(cat)}"))
-    ts += json.loads(qb.get(f"/api/v2/torrents/info?category={urllib.parse.quote(cat + '-donado')}"))
+    for suf in (DONADOS, "-donado"):  # "-donado": versiones anteriores a 1.2.3
+        ts += json.loads(qb.get(f"/api/v2/torrents/info?category={urllib.parse.quote(cat + suf)}"))
     libros = 0
     for t in ts:
         with contextlib.suppress(Exception):
@@ -1743,7 +1796,8 @@ def _latido_guardian():
     c, qb = config(), qbit()
     cat = c["categoria"] or "lastshelf"
     ts = json.loads(qb.get(f"/api/v2/torrents/info?category={urllib.parse.quote(cat)}"))
-    ts += json.loads(qb.get(f"/api/v2/torrents/info?category={urllib.parse.quote(cat + '-donado')}"))
+    for suf in (DONADOS, "-donado"):  # "-donado": versiones anteriores a 1.2.3
+        ts += json.loads(qb.get(f"/api/v2/torrents/info?category={urllib.parse.quote(cat + suf)}"))
     libros = len(_MIS.get("verificados") or ())
     comunidad("/api/c/guardian", {"torrents": [[t["hash"], int(t.get("completed") or 0)] for t in ts], "books": libros})
 

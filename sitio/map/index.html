@@ -28,7 +28,6 @@ a{color:var(--ambar2);text-decoration:none}a:hover{text-decoration:underline}
 .marca span{color:var(--tenue);font:400 15px var(--sans)}
 .barra nav{margin-left:auto;display:flex;gap:16px;font-size:15px}.barra nav a{color:var(--suave)}
 select,button{font:inherit;color:var(--tinta);background:var(--carta);border:1px solid var(--linea);border-radius:8px;padding:6px 10px;cursor:pointer}
-@media (max-width:760px){.barra nav{display:none}}
 h1{font:700 clamp(30px,4.4vw,46px)/1.1 var(--serif);margin:40px 0 10px}
 .sub{color:var(--suave);max-width:760px;margin:0 0 18px}
 .leyenda{display:flex;flex-wrap:wrap;gap:14px;font-size:14px;color:var(--suave);margin:10px 0}
@@ -38,11 +37,14 @@ h1{font:700 clamp(30px,4.4vw,46px)/1.1 var(--serif);margin:40px 0 10px}
 .lienzo{position:relative;background:var(--fondo2);border:1px solid var(--linea);border-radius:12px;padding:12px}
 canvas{display:block;width:100%;image-rendering:pixelated;cursor:crosshair}
 .globo{position:fixed;pointer-events:none;background:#0d0b08;border:1px solid var(--linea);border-radius:8px;padding:7px 10px;font-size:13px;z-index:30;max-width:340px;display:none}
-.panel{margin:18px 0 60px;background:var(--carta);border:1px solid var(--linea);border-radius:12px;padding:18px;display:none}
-.panel h2{font:700 21px var(--serif);margin:0 0 4px;word-break:break-all}
+.panel{position:fixed;top:74px;right:18px;width:min(440px,calc(100vw - 36px));max-height:calc(100vh - 92px);overflow:auto;z-index:20;
+  background:var(--carta);border:1px solid var(--linea);border-radius:14px;padding:18px;display:none;box-shadow:0 18px 50px rgba(0,0,0,.55);overflow-x:hidden;overflow-wrap:anywhere}
+.panel .cerrar{position:sticky;top:0;float:right;margin:-6px -6px 0 8px;background:var(--fondo2);border-radius:99px;width:32px;height:32px;padding:0;font-size:18px;line-height:1}
+@media (max-width:760px){.panel{top:auto;bottom:0;right:0;left:0;width:auto;max-height:62vh;border-radius:16px 16px 0 0}}
+.panel h2{font:700 17px/1.3 var(--serif);margin:0 0 4px;word-break:break-all}
 .panel .datos{color:var(--suave);font-size:14.5px;margin-bottom:12px}
-.bloques{display:grid;grid-template-columns:repeat(auto-fill,minmax(26px,1fr));gap:4px;margin:10px 0}
-.bloques b{height:26px;border-radius:5px;background:#2a241d;position:relative}
+.bloques{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--t,16px),1fr));gap:3px;margin:10px 0}
+.bloques b{height:var(--t,16px);border-radius:2px;background:#2a241d;position:relative}
 .bloques b.si{background:#10b981}.bloques b.medio{background:linear-gradient(90deg,#10b981 var(--p),#2a241d var(--p))}
 .bloques b:hover{outline:2px solid var(--ambar2)}
 .lista{font-size:14px;color:var(--suave)}.lista li{margin:2px 0}
@@ -51,12 +53,33 @@ canvas{display:block;width:100%;image-rendering:pixelated;cursor:crosshair}
 .cifra b{display:block;font:700 24px/1.1 var(--serif)}.cifra span{color:var(--suave);font-size:13.5px}
 @media (max-width:760px){.cifras{grid-template-columns:1fr 1fr}}
 .cargando{color:var(--tenue);padding:40px;text-align:center}
+
+/* menú común a todas las páginas */
+.barra nav.menu{display:flex;gap:18px;margin-left:auto;font-size:15px}
+.barra nav.menu a{color:var(--suave);white-space:nowrap}.barra nav.menu a:hover{color:var(--tinta);text-decoration:none}
+.barra nav.menu a.dl{color:var(--ambar2);font-weight:700}.barra nav.menu a.aqui{color:var(--tinta);box-shadow:inset 0 -2px 0 var(--ambar)}
+@media (max-width:1020px){.barra .ancho{flex-wrap:wrap;height:auto;padding-top:10px;padding-bottom:0;row-gap:6px}
+  .barra nav.menu{display:flex!important;order:3;width:100%;margin:0;overflow-x:auto;padding-bottom:10px;scrollbar-width:none}
+  .barra select{margin-left:auto}}
+
+.barra .marca{white-space:nowrap;flex-shrink:0}
+@media (min-width:1021px){.barra .marca span{display:none}}
 </style>
 </head>
 <body>
 <header class="barra"><div class="ancho">
   <a class="marca" href="../"><img src="../logo.svg" alt="">The Last Shelf <span data-t="mapa">Map</span></a>
-  <nav><a href="../" data-t="inicio">Home</a><a href="../community/" data-t="comunidad">Community</a><a href="../guardians/" data-t="guardianes">Guardians</a><a href="../#download" data-t="descargar">Download</a></nav>
+  <nav class="menu">
+    <a href="../#how" data-n="como">How it works</a>
+    <a href="../#shelf" data-n="estante">The shelf</a>
+    <a href="../#preservation" data-n="pres">Preservation</a>
+    <a href="../#support" data-n="donar">Donate</a>
+    <a href="../community/" data-n="comunidad">Community</a>
+    <a href="../map/" data-n="mapa">Map</a>
+    <a href="../guardians/" data-n="guardianes">Guardians</a>
+    <a href="https://git.thelastshelf.org/thelastshelf/lastshelf" data-n="codigo">Code</a>
+    <a href="../#download" data-n="descargar" class="dl">Download</a>
+  </nav>
   <select id="idioma" aria-label="Language"><option value="en">English</option><option value="es">Español</option><option value="pt">Português</option></select>
 </div></header>
 <main class="ancho">
@@ -83,7 +106,7 @@ const EN = {mapa:"Map", inicio:"Home", comunidad:"Community", guardianes:"Guardi
   l0:"nobody seeds it", l1:"1 seeder", l2:"2–3", l3:"4–10", l4:"more than 10", lg:"kept by The Last Shelf users", solo:"Only torrents with kept blocks",
   cargando:"Loading the map…", fecha:"Seeders checked {f}", c_t:"torrents", c_cero:"with nobody seeding", c_riesgo:"with 1–3 seeders", c_kept:"with blocks kept by us",
   seeders:"{n} seeders", bloque:"Block {i} of {n}", nadie:"nobody from The Last Shelf keeps it yet", guardan:"kept by: {q}", anon:"anonymous",
-  d_seed:"{s} seeders today · {b} · {n} blocks of ~1 GB", d_sin_meta:"We don't have this torrent's file list yet, so it counts as one block for now.",
+  d_seed:"{s} seeders today · {b} · {n} blocks of ~1 GB", d_sin_meta:"Blocks estimated by size: we are still fetching this torrent's file list, then they adjust to its real files.",
   d_ayuda:"Help keep it: in the app, Download → Donate space hands out the blocks nobody has yet.", lista:"Who keeps what", sin:"No blocks kept yet.",
   err:"The map isn't available right now."};
 const T = {
@@ -92,7 +115,7 @@ const T = {
   l0:"nadie lo comparte", l1:"1 seeder", l2:"2–3", l3:"4–10", l4:"más de 10", lg:"guardado por gente de The Last Shelf", solo:"Solo torrents con bloques guardados",
   cargando:"Cargando el mapa…", fecha:"Seeders revisados {f}", c_t:"torrents", c_cero:"sin nadie compartiendo", c_riesgo:"con 1–3 seeders", c_kept:"con bloques guardados por nosotros",
   seeders:"{n} seeders", bloque:"Bloque {i} de {n}", nadie:"nadie de The Last Shelf lo guarda todavía", guardan:"lo guardan: {q}", anon:"anonymous",
-  d_seed:"{s} seeders hoy · {b} · {n} bloques de ~1 GB", d_sin_meta:"Todavía no tenemos la lista de archivos de este torrent, así que por ahora cuenta como un solo bloque.",
+  d_seed:"{s} seeders hoy · {b} · {n} bloques de ~1 GB", d_sin_meta:"Bloques calculados por tamaño: aún estamos bajando la lista de archivos de este torrent; al tenerla se ajustan a sus archivos reales.",
   d_ayuda:"Ayuda a guardarlo: en el programa, Descargar → Donar espacio reparte los bloques que nadie tiene.", lista:"Quién guarda qué", sin:"Todavía nadie guarda bloques.",
   err:"El mapa no está disponible ahora."},
  pt: {mapa:"Mapa", inicio:"Início", comunidad:"Comunidade", guardianes:"Guardiões", descargar:"Baixar", titulo:"Todos os torrents, hoje.",
@@ -100,7 +123,7 @@ const T = {
   l0:"ninguém semeia", l1:"1 seeder", l2:"2–3", l3:"4–10", l4:"mais de 10", lg:"guardado por gente do The Last Shelf", solo:"Só torrents com blocos guardados",
   cargando:"Carregando o mapa…", fecha:"Seeders verificados {f}", c_t:"torrents", c_cero:"sem ninguém semeando", c_riesgo:"com 1–3 seeders", c_kept:"com blocos guardados por nós",
   seeders:"{n} seeders", bloque:"Bloco {i} de {n}", nadie:"ninguém do The Last Shelf guarda ainda", guardan:"guardam: {q}", anon:"anonymous",
-  d_seed:"{s} seeders hoje · {b} · {n} blocos de ~1 GB", d_sin_meta:"Ainda não temos a lista de arquivos deste torrent, então por enquanto conta como um bloco só.",
+  d_seed:"{s} seeders hoje · {b} · {n} blocos de ~1 GB", d_sin_meta:"Blocos calculados pelo tamanho: ainda estamos baixando a lista de arquivos deste torrent; depois se ajustam aos arquivos reais.",
   d_ayuda:"Ajude a guardá-lo: no app, Baixar → Doar espaço distribui os blocos que ninguém tem.", lista:"Quem guarda o quê", sin:"Ninguém guarda blocos ainda.",
   err:"O mapa não está disponível agora."}};
 let LANG = "en", D = null, SOLO = false, CAJAS = [], SEL = -1;
@@ -154,10 +177,25 @@ function celdaEn(ev) {
 $("#mapa").addEventListener("mousemove", ev => {
   const i = celdaEn(ev), gl = $("#globo");
   if (i < 0) { gl.style.display = "none"; return; }
-  const c = D.celdas[i];
-  gl.innerHTML = `${esc(t("seeders", {n: c[0]}))} · ${tam(c[1])}${c[2] ? ` · ${esc(t("guardan", {q: c[3] + " 👤"}))}` : ""}`;
+  const c = D.celdas[i]; gl.dataset.i = i;
+  gl.innerHTML = `${c[4] ? `<b style="display:block;overflow-wrap:anywhere">${esc(c[4])}</b>` : ""}${esc(t("seeders", {n: c[0]}))} · ${tam(c[1])}${c[2] ? ` · ${esc(t("guardan", {q: c[3] + " 👤"}))}` : ""}`;
   gl.style.display = "block"; gl.style.left = (ev.clientX + 14) + "px"; gl.style.top = (ev.clientY + 14) + "px";
+  if (!c[4]) pedirNombre(i, ev);
 });
+// nombre del torrent al pasar el cursor (si el mapa no lo trae, se pide una vez y se guarda)
+const NOMBRES = {}; let ESPERA = null;
+function corto(r) { return String(r || "").split("/").pop().replace(/\.torrent$/, "").replace(/annas_archive_(data|meta)__aacid__/, ""); }
+function pedirNombre(i, ev) {
+  if (NOMBRES[i]) return ponerNombre(i);
+  clearTimeout(ESPERA);
+  ESPERA = setTimeout(async () => {
+    try { NOMBRES[i] = corto((await (await fetch(API + "/api/c/map/" + i)).json()).ruta); ponerNombre(i); } catch (_) {}
+  }, 120);
+}
+function ponerNombre(i) {
+  const gl = $("#globo"); if (gl.style.display === "none" || gl.dataset.i != i) return;
+  if (!gl.querySelector("b.nom")) gl.insertAdjacentHTML("afterbegin", `<b class="nom" style="display:block;overflow-wrap:anywhere">${esc(NOMBRES[i])}</b>`);
+}
 $("#mapa").addEventListener("mouseleave", () => $("#globo").style.display = "none");
 $("#mapa").addEventListener("click", async ev => {
   const i = celdaEn(ev); if (i < 0) return;
@@ -172,14 +210,15 @@ $("#mapa").addEventListener("click", async ev => {
       cajas.push(`<b class="${mejor >= 1 ? "si" : mejor > 0 ? "medio" : ""}" style="--p:${Math.round(mejor * 100)}%" title="${esc(t("bloque", {i: b + 1, n: nb}))}${d.tam_bloques && d.tam_bloques[b] ? " · " + tam(d.tam_bloques[b] / 1e9) : ""} — ${esc(q.length ? t("guardan", {q: quien}) : t("nadie"))}"></b>`);
     }
     const lista = Object.entries(d.bloques).map(([b, q]) => `<li>${esc(t("bloque", {i: +b + 1, n: nb}))}: ${q.map(x => `${esc(x.apodo || t("anon"))} (${Math.round(x.progreso * 100)} %)`).join(", ")}</li>`).join("");
-    p.innerHTML = `<h2>${esc(d.ruta.split("/").pop())}</h2><div class="datos">${esc(d.ruta)}<br>${esc(t("d_seed", {s: d.seeders ?? "?", b: tam((d.bytes || 0) / 1e9), n: nb}))}</div>
+    p.innerHTML = `<button class="cerrar" aria-label="Close" onclick="cerrarPanel()">×</button><h2>${esc(d.ruta.split("/").pop())}</h2><div class="datos">${esc(d.ruta)}<br>${esc(t("d_seed", {s: d.seeders ?? "?", b: tam((d.bytes || 0) / 1e9), n: nb}))}</div>
       ${d.metadatos ? "" : `<p class="datos">${esc(t("d_sin_meta"))}</p>`}
-      <div class="bloques">${cajas.join("")}</div>
+      <div class="bloques" style="--t:${nb > 1200 ? 9 : nb > 500 ? 12 : nb > 150 ? 16 : nb > 40 ? 20 : 26}px">${cajas.join("")}</div>
       <h3 style="margin:14px 0 4px;font-size:15px">${esc(t("lista"))}</h3>${lista ? `<ul class="lista">${lista}</ul>` : `<p class="lista">${esc(t("sin"))}</p>`}
       <p class="datos">${esc(t("d_ayuda"))}</p>`;
-    p.scrollIntoView({behavior: "smooth", block: "nearest"});
   } catch (_) { p.innerHTML = `<p class="datos">${esc(t("err"))}</p>`; }
 });
+function cerrarPanel() { $("#panel").style.display = "none"; SEL = -1; dibujar(); }
+document.addEventListener("keydown", e => { if (e.key === "Escape") cerrarPanel(); });
 $("#solo").addEventListener("change", e => { SOLO = e.target.checked; dibujar(); });
 window.addEventListener("resize", () => dibujar());
 function idioma(l) {
@@ -193,6 +232,18 @@ let g0 = null; try { g0 = localStorage.getItem("idioma"); } catch (_) {}
 idioma(g0 || (navigator.language || "en").slice(0, 2));
 fetch(API + "/api/c/map").then(r => r.json()).then(d => { D = d; cifras(); dibujar(); })
   .catch(() => { $("#cargando").textContent = t("err"); });
+</script>
+<script>
+// menú común: traduce según el idioma de la página y marca dónde estás
+(function () {
+  const N = {en: {como: "How it works", estante: "The shelf", pres: "Preservation", donar: "Donate", comunidad: "Community", mapa: "Map", guardianes: "Guardians", codigo: "Code", descargar: "Download"},
+    es: {como: "Cómo funciona", estante: "El estante", pres: "Preservación", donar: "Donar", comunidad: "Comunidad", mapa: "Mapa", guardianes: "Guardianes", codigo: "Código", descargar: "Descargar"},
+    pt: {como: "Como funciona", estante: "A estante", pres: "Preservação", donar: "Doar", comunidad: "Comunidade", mapa: "Mapa", guardianes: "Guardiões", codigo: "Código", descargar: "Baixar"}};
+  const pinta = () => { const l = N[document.documentElement.lang] || N.en; document.querySelectorAll("nav.menu [data-n]").forEach(a => a.textContent = l[a.dataset.n]); };
+  const aqui = location.pathname.split("/").filter(Boolean)[0];
+  document.querySelectorAll("nav.menu a").forEach(a => { if (aqui && a.getAttribute("href") === "../" + aqui + "/") a.classList.add("aqui"); });
+  pinta(); new MutationObserver(pinta).observe(document.documentElement, {attributes: true, attributeFilter: ["lang"]});
+})();
 </script>
 </body>
 </html>
