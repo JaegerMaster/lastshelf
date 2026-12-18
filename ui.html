@@ -297,6 +297,7 @@ table.t-motor th:nth-child(6){width:11%}
     <a href="#rules" data-p="reglas" class="local" data-t="nav.reglas">Reglas</a>
     <a href="#download" data-p="descargar" class="local" data-t="nav.descargar">Descargar</a>
     <a href="#library" data-p="mis" class="local" data-t="nav.mis">Mis libros</a>
+    <a href="#keeping" data-p="guardo" class="local" data-t="nav.guardo">Lo que guardo</a>
     <a href="#settings" data-p="ajustes" class="local" data-t="nav.ajustes">Ajustes</a>
   </nav>
   <div class="derecha">
@@ -453,6 +454,13 @@ table.t-motor th:nth-child(6){width:11%}
 </div>
 
 <!-- AJUSTES -->
+<section id="p-guardo" class="oculto">
+  <h1 data-t="nav.guardo">Lo que guardo</h1>
+  <p class="gris intro" data-t="gu.intro"></p>
+  <div id="gu-resumen" class="caja" style="max-width:900px"></div>
+  <div id="gu-lista"></div>
+</section>
+
 <section id="p-ajustes" class="oculto">
   <h1 data-t="nav.ajustes">Ajustes</h1>
   <p class="gris intro"><span data-t="aj.intro"></span> <button class="enlace local" id="aj-guia" type="button" data-t="aj.guia">Ver la guía rápida</button></p>
@@ -518,7 +526,7 @@ table.t-motor th:nth-child(6){width:11%}
 /* ================================================================ idiomas */
 const TXT = {
 es: {
-  "nav.buscar":"Buscar","nav.listas":"Mis listas","nav.reglas":"Reglas","nav.descargar":"Descargar","nav.mis":"Mis libros","nav.inventario":"Lo que tengo","nav.ajustes":"Ajustes",
+  "nav.guardo":"Lo que guardo","gu.intro":"Cada libro que bajas trae piezas de un torrent de la biblioteca, y mientras The Last Shelf está abierto las compartes: eso ayuda a que no se pierdan. Aquí ves qué piezas guardas y dónde están en el mapa.","gu.cargando":"Revisando tus piezas…","gu.resumen":"Guardas piezas de {n} torrent(s): {b} para la biblioteca.","gu.como":"Por defecto sales como «anonymous» en el mapa. Para que aparezca tu apodo, actívalo en Ajustes → Comunidad.","gu.mapa_todo":"Abrir el mapa de todos los torrents","gu.nada":"Todavía no guardas piezas. Baja un libro o dona espacio y aparecerán aquí.","gu.th1":"Torrent","gu.th2":"Con","gu.th3":"Piezas","gu.th4":"Tamaño","gu.motor":"Motor de piezas","gu.ver":"Ver en el mapa","gu.apodo":"Mostrar mi apodo en el mapa de torrents (si no, «anonymous»)","gu.apodo_on":"Tu apodo saldrá en el mapa en el próximo aviso (máx. 30 min).","gu.apodo_off":"En el mapa saldrás como «anonymous».","nav.buscar":"Buscar","nav.listas":"Mis listas","nav.reglas":"Reglas","nav.descargar":"Descargar","nav.mis":"Mis libros","nav.inventario":"Lo que tengo","nav.ajustes":"Ajustes",
   "estado.archivos":"{n} archivos en el catálogo","estado.sin":"sin conexión con el servidor","estado.conectando":"conectando…",
   "buscar.ph":"Título, autor, ISBN, DOI, editorial, saga…","buscar.boton":"Buscar","buscar.avanzada":"Búsqueda avanzada","buscar.orden":"Ordenar","buscar.vista":"Mostrar",
   "campo.autor":"Autor","campo.titulo":"Título","campo.serie":"Saga / edición","campo.editorial":"Editorial","campo.isbn":"ISBN o md5",
@@ -591,7 +599,7 @@ es: {
   "t.standards_document":"📝 Norma técnica","t.musical_score":"🎶 Partitura","t.journal_article":"🔬 Artículo científico","t.audiobook":"🎧 Audiolibro","t.other":"🤨 Otro","t.":"❓ Sin clasificar",
 },
 en: {
-  "nav.buscar":"Search","nav.listas":"My lists","nav.reglas":"Rules","nav.descargar":"Download","nav.mis":"My books","nav.inventario":"What I have","nav.ajustes":"Settings",
+  "nav.guardo":"What I keep","gu.intro":"Every book you download brings pieces of a library torrent, and while The Last Shelf is open you share them: that helps keep them from being lost. Here you see which pieces you keep and where they are on the map.","gu.cargando":"Checking your pieces…","gu.resumen":"You keep pieces of {n} torrent(s): {b} for the library.","gu.como":"By default you show up as “anonymous” on the map. To show your nickname, turn it on in Settings → Community.","gu.mapa_todo":"Open the map of every torrent","gu.nada":"You don't keep any pieces yet. Download a book or donate space and they will show up here.","gu.th1":"Torrent","gu.th2":"Via","gu.th3":"Pieces","gu.th4":"Size","gu.motor":"Piece engine","gu.ver":"See on the map","gu.apodo":"Show my nickname on the torrent map (otherwise “anonymous”)","gu.apodo_on":"Your nickname will show on the map at the next check-in (30 min at most).","gu.apodo_off":"You will show up as “anonymous” on the map.","nav.buscar":"Search","nav.listas":"My lists","nav.reglas":"Rules","nav.descargar":"Download","nav.mis":"My books","nav.inventario":"What I have","nav.ajustes":"Settings",
   "estado.archivos":"{n} files in the catalog","estado.sin":"no connection to the server","estado.conectando":"connecting…",
   "buscar.ph":"Title, author, ISBN, DOI, publisher, series…","buscar.boton":"Search","buscar.avanzada":"Advanced search","buscar.orden":"Sort","buscar.vista":"Display",
   "campo.autor":"Author","campo.titulo":"Title","campo.serie":"Series / edition","campo.editorial":"Publisher","campo.isbn":"ISBN or md5",
@@ -664,7 +672,7 @@ en: {
   "t.standards_document":"📝 Standards document","t.musical_score":"🎶 Musical score","t.journal_article":"🔬 Journal article","t.audiobook":"🎧 Audiobook","t.other":"🤨 Other","t.":"❓ Unclassified",
 },
 pt: {
-  "nav.buscar":"Buscar","nav.listas":"Minhas listas","nav.reglas":"Regras","nav.descargar":"Baixar","nav.mis":"Meus livros","nav.inventario":"O que eu tenho","nav.ajustes":"Ajustes",
+  "nav.guardo":"O que eu guardo","gu.intro":"Cada livro que você baixa traz peças de um torrent da biblioteca, e enquanto o The Last Shelf está aberto você as compartilha: isso ajuda a não se perderem. Aqui você vê quais peças guarda e onde ficam no mapa.","gu.cargando":"Verificando suas peças…","gu.resumen":"Você guarda peças de {n} torrent(s): {b} para a biblioteca.","gu.como":"Por padrão você aparece como «anonymous» no mapa. Para mostrar seu apelido, ative em Ajustes → Comunidade.","gu.mapa_todo":"Abrir o mapa de todos os torrents","gu.nada":"Você ainda não guarda peças. Baixe um livro ou doe espaço e elas aparecerão aqui.","gu.th1":"Torrent","gu.th2":"Via","gu.th3":"Peças","gu.th4":"Tamanho","gu.motor":"Motor de peças","gu.ver":"Ver no mapa","gu.apodo":"Mostrar meu apelido no mapa de torrents (senão, «anonymous»)","gu.apodo_on":"Seu apelido aparecerá no mapa no próximo aviso (no máximo 30 min).","gu.apodo_off":"Você aparecerá como «anonymous» no mapa.","nav.buscar":"Buscar","nav.listas":"Minhas listas","nav.reglas":"Regras","nav.descargar":"Baixar","nav.mis":"Meus livros","nav.inventario":"O que eu tenho","nav.ajustes":"Ajustes",
   "estado.archivos":"{n} arquivos no catálogo","estado.sin":"sem conexão com o servidor","estado.conectando":"conectando…",
   "buscar.ph":"Título, autor, ISBN, DOI, editora, série…","buscar.boton":"Buscar","buscar.avanzada":"Busca avançada","buscar.orden":"Ordenar","buscar.vista":"Mostrar",
   "campo.autor":"Autor","campo.titulo":"Título","campo.serie":"Série / edição","campo.editorial":"Editora","campo.isbn":"ISBN ou md5",
@@ -971,7 +979,7 @@ function aviso(s) { const e = $("#toast"); e.textContent = s; e.classList.add("v
 
 /* ================================================================ navegación */
 // Direcciones en inglés (son las mismas para todo el mundo); por dentro las páginas conservan su nombre.
-const RUTAS = {search: "buscar", lists: "listas", rules: "reglas", download: "descargar", library: "mis", settings: "ajustes", book: "libro"};
+const RUTAS = {search: "buscar", lists: "listas", rules: "reglas", download: "descargar", library: "mis", keeping: "guardo", settings: "ajustes", book: "libro"};
 const VIEJAS = Object.fromEntries(Object.entries(RUTAS).map(([a, b]) => [b, a]));
 function ir() {
   const h = location.hash.slice(1) || "search";
@@ -990,6 +998,7 @@ function ir() {
   if (p === "descargar") abrirDescargar();
   if (p === "ajustes") { cargarAjustes(); pintarCuentaAjustes(); }
   if (p === "mis") cargarMis();
+  if (p === "guardo") pintarGuardo();
   window.scrollTo(0, 0);
 }
 window.addEventListener("hashchange", ir);
@@ -1304,9 +1313,38 @@ document.addEventListener("click", async ev => {
 });
 
 /* La cuenta de la comunidad también en Ajustes: crear apodo, usar un token, verlo, ranking y salir */
+/* ================================================================ lo que guardo (piezas para la biblioteca) */
+const MAPA_WEB = "https://thelastshelf.org/map/";
+function enlaceMapa(x) {
+  const mias = x.rangos.slice(0, 1500).map(([a, b]) => a === b ? a : a + "-" + b).join(".");
+  return `${MAPA_WEB}#t=${x.btih}&mine=${mias}`;
+}
+async function pintarGuardo() {
+  const lista = $("#gu-lista"), res = $("#gu-resumen");
+  lista.innerHTML = `<p class="gris">${esc(t("gu.cargando"))}</p>`;
+  let d;
+  try { d = await api("/api/my-pieces"); } catch (e) { lista.innerHTML = `<p class="gris">${esc(e.message)}</p>`; return; }
+  const xs = d.torrents || [];
+  const total = xs.reduce((a, x) => a + (x.bytes || 0), 0);
+  res.innerHTML = `<b>${esc(t("gu.resumen", {n: xs.length, b: humano(total)}))}</b>
+    <p class="gris peq" style="margin:6px 0 0">${esc(t("gu.como"))}</p>
+    <p class="peq" style="margin:6px 0 0"><a href="${MAPA_WEB}" target="_blank" rel="noopener">${esc(t("gu.mapa_todo"))}</a></p>`;
+  if (!xs.length) { lista.innerHTML = `<p class="gris">${esc(t("gu.nada"))}</p>`; return; }
+  lista.innerHTML = `<table class="rayas"><thead><tr><th>${esc(t("gu.th1"))}</th><th>${esc(t("gu.th2"))}</th><th class="n">${esc(t("gu.th3"))}</th><th class="n">${esc(t("gu.th4"))}</th><th></th></tr></thead><tbody>${
+    xs.map(x => `<tr><td style="word-break:break-all">${esc(x.nombre)}</td><td class="gris">${esc(x.via === "motor" ? t("gu.motor") : "qBittorrent")}</td>
+      <td class="n">${miles(x.tiene)} / ${miles(x.total)} <span class="gris">(${Math.round(100 * x.tiene / x.total)} %)</span></td><td class="n">${humano(x.bytes)}</td>
+      <td><a class="btn" href="${esc(enlaceMapa(x))}" target="_blank" rel="noopener">${esc(t("gu.ver"))}</a></td></tr>`).join("")}</tbody></table>`;
+}
+document.addEventListener("change", async ev => {
+  if (ev.target.id !== "aj-com-mapa") return;
+  try { await api("/api/config", {apodo_en_mapa: ev.target.checked}); aviso(t(ev.target.checked ? "gu.apodo_on" : "gu.apodo_off")); } catch (e) { aviso(e.message); }
+});
+
+let APODO_MAPA = false;
 async function pintarCuentaAjustes() {
   const caja = $("#aj-com"); if (!caja || !INFO.local) return;
   let yo;
+  try { APODO_MAPA = !!(await api("/api/config")).apodo_en_mapa; } catch (_) {}
   try { yo = await api("/api/community/me"); } catch (e) { caja.innerHTML = `<h3 style="margin-top:0">${esc(t("com.titulo"))}</h3><p class="gris">${esc(t("com.no_disp"))}</p>`; return; }
   YO = yo;
   const enlaces = `<a href="https://thelastshelf.org/community/" target="_blank" rel="noopener">${esc(t("com.foro"))}</a> · <a href="https://thelastshelf.org/guardians/" target="_blank" rel="noopener">${esc(t("com.guardianes"))}</a>`;
@@ -1317,6 +1355,7 @@ async function pintarCuentaAjustes() {
     <p class="peq gris">${enlaces}</p>` : `
     <p style="margin-top:0">${esc(t("com.como", {apodo: yo.apodo}))}</p>
     <label class="gris" style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="aj-com-ranking" ${yo.ranking ? "checked" : ""}>${esc(t("com.ranking"))}</label>
+    <label class="gris" style="display:flex;gap:8px;align-items:center;font-size:14px;margin-top:6px"><input type="checkbox" id="aj-com-mapa" ${APODO_MAPA ? "checked" : ""}>${esc(t("gu.apodo"))}</label>
     <p class="gris peq">${esc(t("com.token_p"))}</p>
     <div class="fila"><code class="mono peq oculto" id="aj-com-tk" style="word-break:break-all;flex:1">${esc(yo.token || "")}</code>
       <button class="btn" id="aj-com-ver">${esc(t("com.ver_token"))}</button><button class="btn" id="aj-com-copiar">${esc(t("com.copiar"))}</button>

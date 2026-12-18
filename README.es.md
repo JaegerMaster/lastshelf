@@ -57,7 +57,8 @@ imágenes. Reconoce hasta archivos sin extensión.
 ### 🌱 Mantén vivos los libros
 **Adoptar** sugiere libros de torrents casi muertos; **Donar espacio** le da a cada persona un bloque
 distinto de ~1 GB de los torrents más raros (o torrents enteros si caben), así muchos discos chicos
-cubren todo. Míralo en el [mapa de torrents](https://thelastshelf.org/map/).
+cubren todo. **Lo que guardo** lista cada pieza que guardas para la biblioteca, con un enlace que abre el
+[mapa de torrents](https://thelastshelf.org/map/) justo ahí (sales como «anonymous» salvo que elijas lo contrario).
 
 </td>
 </tr>

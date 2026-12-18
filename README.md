@@ -56,7 +56,8 @@ It even recognises files without extensions.
 ### 🌱 Keep books alive
 **Adopt** suggests books from nearly dead torrents; **Donate space** hands each person a different
 ~1 GB block of the rarest torrents (or whole torrents when they fit), so many small disks cover
-everything. Watch it on the [torrent map](https://thelastshelf.org/map/).
+everything. **What I keep** lists every piece you hold for the library, with a link that opens the
+[torrent map](https://thelastshelf.org/map/) right on it (you show up as “anonymous” unless you choose otherwise).
 
 </td>
 </tr>

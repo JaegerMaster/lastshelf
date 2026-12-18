@@ -45,7 +45,7 @@ canvas{display:block;width:100%;image-rendering:pixelated;cursor:crosshair}
 .panel .datos{color:var(--suave);font-size:14.5px;margin-bottom:12px}
 .bloques{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--t,16px),1fr));gap:3px;margin:10px 0}
 .bloques b{height:var(--t,16px);border-radius:2px;background:#2a241d;position:relative}
-.bloques b.si{background:#10b981}.bloques b.medio{background:linear-gradient(90deg,#10b981 var(--p),#2a241d var(--p))}
+.bloques b.si{background:#10b981}.bloques b.mia{background:#f59e0b;box-shadow:0 0 0 1px #fde68a inset}.bloques b.medio{background:linear-gradient(90deg,#10b981 var(--p),#2a241d var(--p))}
 .bloques b:hover{outline:2px solid var(--ambar2)}
 .lista{font-size:14px;color:var(--suave)}.lista li{margin:2px 0}
 .cifras{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0}
@@ -101,27 +101,27 @@ canvas{display:block;width:100%;image-rendering:pixelated;cursor:crosshair}
 <div class="globo" id="globo"></div>
 <script>
 const API = "https://catalog.thelastshelf.org";
-const EN = {pieza_i:"Piece {i} of {n}", piezas_r:"Pieces {a}–{b} of {n}", d_grupo:"Too many pieces to draw one by one: each square is {g} pieces.", d_sin_pieza:"We don't have this torrent's piece size yet, so it is drawn by blocks for now.", d_pieza:"Each square is one piece ({p}). Whoever donates space keeps a block of ~1 GB = {n} pieces in a row.", mapa:"Map", inicio:"Home", comunidad:"Community", guardianes:"Guardians", descargar:"Download", titulo:"Every torrent, today.",
+const EN = {tuya:"yours", tu:"you", d_tuyas:"Your pieces are the amber ones.", cubre:"{p}% kept by {n} on The Last Shelf", tiene_p:"{n} pieces ({p}%)", pieza_i:"Piece {i} of {n}", piezas_r:"Pieces {a}–{b} of {n}", d_grupo:"Too many pieces to draw one by one: each square is {g} pieces.", d_sin_pieza:"We don't have this torrent's piece size yet, so it is drawn by blocks for now.", d_pieza:"Each square is one piece ({p}). Whoever donates space keeps a block of ~1 GB = {n} pieces in a row.", mapa:"Map", inicio:"Home", comunidad:"Community", guardianes:"Guardians", descargar:"Download", titulo:"Every torrent, today.",
   intro:"Each square is one public library torrent, coloured by how many people seed it today (checked every day with the tracker). A white ring means people using The Last Shelf keep blocks of it. Click any square to see its blocks and who keeps them.",
-  l0:"nobody seeds it", l1:"1 seeder", l2:"2–3", l3:"4–10", l4:"more than 10", lg:"kept by The Last Shelf users", solo:"Only torrents with kept blocks",
-  cargando:"Loading the map…", fecha:"Seeders checked {f}", c_t:"torrents", c_cero:"with nobody seeding", c_riesgo:"with 1–3 seeders", c_kept:"with blocks kept by us",
+  l0:"nobody seeds it", l1:"1 seeder", l2:"2–3", l3:"4–10", l4:"more than 10", lg:"kept by The Last Shelf users", solo:"Only torrents we keep pieces of",
+  cargando:"Loading the map…", fecha:"Seeders checked {f}", c_t:"torrents", c_cero:"with nobody seeding", c_riesgo:"with 1–3 seeders", c_kept:"with pieces kept by us",
   seeders:"{n} seeders", bloque:"Block {i} of {n}", nadie:"nobody from The Last Shelf keeps it yet", guardan:"kept by: {q}", anon:"anonymous",
   d_seed:"{s} seeders today · {b} · {n} blocks of ~1 GB", d_sin_meta:"Blocks estimated by size: we are still fetching this torrent's file list, then they adjust to its real files.",
   d_ayuda:"Help keep it: in the app, Download → Donate space hands out the blocks nobody has yet.", lista:"Who keeps what", sin:"No blocks kept yet.",
   err:"The map isn't available right now."};
 const T = {
- es: {pieza_i:"Pieza {i} de {n}", piezas_r:"Piezas {a}–{b} de {n}", d_grupo:"Son demasiadas piezas para dibujarlas una por una: cada cuadrito son {g} piezas.", d_sin_pieza:"Aún no tenemos el tamaño de pieza de este torrent; por ahora se dibuja por bloques.", d_pieza:"Cada cuadrito es una pieza ({p}). Quien dona espacio guarda un bloque de ~1 GB = {n} piezas seguidas.", mapa:"Mapa", inicio:"Inicio", comunidad:"Comunidad", guardianes:"Guardianes", descargar:"Descargar", titulo:"Todos los torrents, hoy.",
+ es: {tuya:"tuya", tu:"tú", d_tuyas:"Tus piezas son las de color ámbar.", cubre:"{p}% lo guardan {n} de The Last Shelf", tiene_p:"{n} piezas ({p} %)", pieza_i:"Pieza {i} de {n}", piezas_r:"Piezas {a}–{b} de {n}", d_grupo:"Son demasiadas piezas para dibujarlas una por una: cada cuadrito son {g} piezas.", d_sin_pieza:"Aún no tenemos el tamaño de pieza de este torrent; por ahora se dibuja por bloques.", d_pieza:"Cada cuadrito es una pieza ({p}). Quien dona espacio guarda un bloque de ~1 GB = {n} piezas seguidas.", mapa:"Mapa", inicio:"Inicio", comunidad:"Comunidad", guardianes:"Guardianes", descargar:"Descargar", titulo:"Todos los torrents, hoy.",
   intro:"Cada cuadrito es un torrent público de las bibliotecas, de color según cuánta gente lo comparte hoy (lo revisamos cada día con el tracker). Un anillo blanco quiere decir que gente de The Last Shelf guarda bloques de él. Da clic en cualquiera para ver sus bloques y quién los guarda.",
-  l0:"nadie lo comparte", l1:"1 seeder", l2:"2–3", l3:"4–10", l4:"más de 10", lg:"guardado por gente de The Last Shelf", solo:"Solo torrents con bloques guardados",
-  cargando:"Cargando el mapa…", fecha:"Seeders revisados {f}", c_t:"torrents", c_cero:"sin nadie compartiendo", c_riesgo:"con 1–3 seeders", c_kept:"con bloques guardados por nosotros",
+  l0:"nadie lo comparte", l1:"1 seeder", l2:"2–3", l3:"4–10", l4:"más de 10", lg:"guardado por gente de The Last Shelf", solo:"Solo torrents de los que guardamos piezas",
+  cargando:"Cargando el mapa…", fecha:"Seeders revisados {f}", c_t:"torrents", c_cero:"sin nadie compartiendo", c_riesgo:"con 1–3 seeders", c_kept:"con piezas guardadas por nosotros",
   seeders:"{n} seeders", bloque:"Bloque {i} de {n}", nadie:"nadie de The Last Shelf lo guarda todavía", guardan:"lo guardan: {q}", anon:"anonymous",
   d_seed:"{s} seeders hoy · {b} · {n} bloques de ~1 GB", d_sin_meta:"Bloques calculados por tamaño: aún estamos bajando la lista de archivos de este torrent; al tenerla se ajustan a sus archivos reales.",
   d_ayuda:"Ayuda a guardarlo: en el programa, Descargar → Donar espacio reparte los bloques que nadie tiene.", lista:"Quién guarda qué", sin:"Todavía nadie guarda bloques.",
   err:"El mapa no está disponible ahora."},
- pt: {pieza_i:"Peça {i} de {n}", piezas_r:"Peças {a}–{b} de {n}", d_grupo:"São peças demais para desenhar uma a uma: cada quadradinho são {g} peças.", d_sin_pieza:"Ainda não temos o tamanho de peça deste torrent; por enquanto é desenhado por blocos.", d_pieza:"Cada quadradinho é uma peça ({p}). Quem doa espaço guarda um bloco de ~1 GB = {n} peças seguidas.", mapa:"Mapa", inicio:"Início", comunidad:"Comunidade", guardianes:"Guardiões", descargar:"Baixar", titulo:"Todos os torrents, hoje.",
+ pt: {tuya:"sua", tu:"você", d_tuyas:"Suas peças são as cor de âmbar.", cubre:"{p}% guardado por {n} do The Last Shelf", tiene_p:"{n} peças ({p} %)", pieza_i:"Peça {i} de {n}", piezas_r:"Peças {a}–{b} de {n}", d_grupo:"São peças demais para desenhar uma a uma: cada quadradinho são {g} peças.", d_sin_pieza:"Ainda não temos o tamanho de peça deste torrent; por enquanto é desenhado por blocos.", d_pieza:"Cada quadradinho é uma peça ({p}). Quem doa espaço guarda um bloco de ~1 GB = {n} peças seguidas.", mapa:"Mapa", inicio:"Início", comunidad:"Comunidade", guardianes:"Guardiões", descargar:"Baixar", titulo:"Todos os torrents, hoje.",
   intro:"Cada quadradinho é um torrent público das bibliotecas, colorido por quantas pessoas o semeiam hoje (verificado todo dia com o tracker). Um anel branco quer dizer que gente do The Last Shelf guarda blocos dele. Clique em qualquer um para ver seus blocos e quem os guarda.",
-  l0:"ninguém semeia", l1:"1 seeder", l2:"2–3", l3:"4–10", l4:"mais de 10", lg:"guardado por gente do The Last Shelf", solo:"Só torrents com blocos guardados",
-  cargando:"Carregando o mapa…", fecha:"Seeders verificados {f}", c_t:"torrents", c_cero:"sem ninguém semeando", c_riesgo:"com 1–3 seeders", c_kept:"com blocos guardados por nós",
+  l0:"ninguém semeia", l1:"1 seeder", l2:"2–3", l3:"4–10", l4:"mais de 10", lg:"guardado por gente do The Last Shelf", solo:"Só torrents dos quais guardamos peças",
+  cargando:"Carregando o mapa…", fecha:"Seeders verificados {f}", c_t:"torrents", c_cero:"sem ninguém semeando", c_riesgo:"com 1–3 seeders", c_kept:"com peças guardadas por nós",
   seeders:"{n} seeders", bloque:"Bloco {i} de {n}", nadie:"ninguém do The Last Shelf guarda ainda", guardan:"guardam: {q}", anon:"anonymous",
   d_seed:"{s} seeders hoje · {b} · {n} blocos de ~1 GB", d_sin_meta:"Blocos calculados pelo tamanho: ainda estamos baixando a lista de arquivos deste torrent; depois se ajustam aos arquivos reais.",
   d_ayuda:"Ajude a guardá-lo: no app, Baixar → Doar espaço distribui os blocos que ninguém tem.", lista:"Quem guarda o quê", sin:"Ninguém guarda blocos ainda.",
@@ -178,7 +178,7 @@ $("#mapa").addEventListener("mousemove", ev => {
   const i = celdaEn(ev), gl = $("#globo");
   if (i < 0) { gl.style.display = "none"; return; }
   const c = D.celdas[i]; gl.dataset.i = i;
-  gl.innerHTML = `${c[4] ? `<b style="display:block;overflow-wrap:anywhere">${esc(c[4])}</b>` : ""}${esc(t("seeders", {n: c[0]}))} · ${tam(c[1])}${c[2] ? ` · ${esc(t("guardan", {q: c[3] + " 👤"}))}` : ""}`;
+  gl.innerHTML = `${c[4] ? `<b style="display:block;overflow-wrap:anywhere">${esc(c[4])}</b>` : ""}${esc(t("seeders", {n: c[0]}))} · ${tam(c[1])}${c[2] ? ` · ${esc(t("cubre", {p: c[2], n: c[3]}))}` : ""}`;
   gl.style.display = "block"; gl.style.left = (ev.clientX + 14) + "px"; gl.style.top = (ev.clientY + 14) + "px";
   if (!c[4]) pedirNombre(i, ev);
 });
@@ -197,17 +197,40 @@ function ponerNombre(i) {
   if (!gl.querySelector("b.nom")) gl.insertAdjacentHTML("afterbegin", `<b class="nom" style="display:block;overflow-wrap:anywhere">${esc(NOMBRES[i])}</b>`);
 }
 $("#mapa").addEventListener("mouseleave", () => $("#globo").style.display = "none");
-$("#mapa").addEventListener("click", async ev => {
-  const i = celdaEn(ev); if (i < 0) return;
+$("#mapa").addEventListener("click", ev => { const i = celdaEn(ev); if (i >= 0) abrir(i); });
+// piezas tuyas (vienen en el # del enlace del programa; nunca se mandan al servidor)
+const MIAS = (() => {
+  const q = new URLSearchParams(location.hash.slice(1)), out = [];
+  for (const r of (q.get("mine") || "").split(".")) { if (!r) continue; const [a, b] = r.split("-").map(Number); if (!isNaN(a)) out.push([a, isNaN(b) ? a : b]); }
+  return {btih: (q.get("t") || "").toLowerCase(), rangos: out};
+})();
+async function abrir(i, pre) {
   SEL = i; dibujar();
   const p = $("#panel"); p.style.display = "block"; p.innerHTML = `<div class="cargando">${esc(t("cargando"))}</div>`;
   try {
-    const d = await (await fetch(API + "/api/c/map/" + i)).json();
+    const d = pre || await (await fetch(API + "/api/c/map/" + i)).json();
+    const yo = MIAS.btih && MIAS.btih === d.btih ? MIAS.rangos : null;
+    const esMia = (p0, p1) => yo && yo.some(([a, b]) => a <= p1 && b >= p0);
     const nb = d.de || 1, cajas = [];
     const estado = b => { const q = d.bloques[b] || []; return [Math.max(0, ...q.map(x => x.progreso)), q.map(x => x.apodo || t("anon")).join(", "), q.length]; };
-    const caja = (mejor, titulo) => `<b class="${mejor >= 1 ? "si" : mejor > 0 ? "medio" : ""}" style="--p:${Math.round(mejor * 100)}%" title="${esc(titulo)}"></b>`;
+    const caja = (mejor, titulo) => `<b class="${titulo.startsWith("★") ? "mia" : mejor >= 1 ? "si" : mejor > 0 ? "medio" : ""}" style="--p:${Math.round(mejor * 100)}%" title="${esc(titulo)}"></b>`;
     let n = nb, nota = "";
-    if (d.pieza && d.bytes) {
+    const PZ = d.piezas && d.piezas.total ? d.piezas : {total: 0, quien: []};
+    if (yo && !PZ.total && d.pieza && d.bytes) { PZ.total = Math.ceil(d.bytes / d.pieza); PZ.quien = [{apodo: t("tu"), rangos: yo}]; }
+    if (PZ.total && PZ.quien.length) {
+      // piezas reales que reportan los programas: cada casilla es una pieza (o un grupo si son muchas)
+      const np = PZ.total, g = Math.ceil(np / 2500);
+      n = Math.ceil(np / g);
+      if (g > 1) nota = t("d_grupo", {g});
+      const cuenta = new Uint16Array(np);
+      for (const q of PZ.quien) for (const [a, b] of q.rangos) for (let i = a; i <= b && i < np; i++) cuenta[i]++;
+      for (let k = 0; k < n; k++) {
+        const p0 = k * g, p1 = Math.min(np, p0 + g) - 1;
+        let con = 0; for (let i = p0; i <= p1; i++) if (cuenta[i]) con++;
+        const quien = PZ.quien.filter(q => q.rangos.some(([a, b]) => a <= p1 && b >= p0)).map(q => q.apodo || t("anon"));
+        cajas.push(caja(con / (p1 - p0 + 1), (esMia(p0, p1) ? "★ " + t("tuya") + " · " : "") + `${g > 1 ? t("piezas_r", {a: p0 + 1, b: p1 + 1, n: np}) : t("pieza_i", {i: p0 + 1, n: np})} — ${quien.length ? t("guardan", {q: [...new Set(quien)].join(", ")}) : t("nadie")}`));
+      }
+    } else if (d.pieza && d.bytes) {
       // una casilla por pieza (o por grupo de piezas si son demasiadas); su color es el de su bloque
       const np = Math.ceil(d.bytes / d.pieza), g = Math.ceil(np / 2500), G = 2 ** 30;
       n = Math.ceil(np / g);
@@ -224,15 +247,16 @@ $("#mapa").addEventListener("click", async ev => {
       }
       nota = t("d_sin_pieza");
     }
-    const lista = Object.entries(d.bloques).map(([b, q]) => `<li>${esc(t("bloque", {i: +b + 1, n: nb}))}: ${q.map(x => `${esc(x.apodo || t("anon"))} (${Math.round(x.progreso * 100)} %)`).join(", ")}</li>`).join("");
+    const listaP = PZ.quien.map(q => { const tot = q.rangos.reduce((s2, [a, b]) => s2 + b - a + 1, 0); return `<li>${esc(q.apodo || t("anon"))}: ${esc(t("tiene_p", {n: tot, p: Math.round(100 * tot / (PZ.total || 1))}))}</li>`; }).join("");
+    const lista = listaP || Object.entries(d.bloques).map(([b, q]) => `<li>${esc(t("bloque", {i: +b + 1, n: nb}))}: ${q.map(x => `${esc(x.apodo || t("anon"))} (${Math.round(x.progreso * 100)} %)`).join(", ")}</li>`).join("");
     p.innerHTML = `<button class="cerrar" aria-label="Close" onclick="cerrarPanel()">×</button><h2>${esc(d.ruta.split("/").pop())}</h2><div class="datos">${esc(d.ruta)}<br>${esc(t("d_seed", {s: d.seeders ?? "?", b: tam((d.bytes || 0) / 1e9), n: nb}))}</div>
       ${d.pieza ? `<p class="datos">${esc(t("d_pieza", {p: d.pieza >= 2**20 ? d.pieza / 2**20 + " MB" : d.pieza / 1024 + " KB", n: Math.max(1, Math.round(2**30 / d.pieza))}))}</p>` : ""}
-      ${nota ? `<p class="datos">${esc(nota)}</p>` : ""}
+      ${nota ? `<p class="datos">${esc(nota)}</p>` : ""}${yo ? `<p class="datos" style="color:var(--ambar2)">${esc(t("d_tuyas"))}</p>` : ""}
       <div class="bloques" style="--t:${n > 1500 ? 8 : n > 700 ? 10 : n > 300 ? 12 : n > 120 ? 16 : n > 40 ? 20 : 26}px">${cajas.join("")}</div>
       <h3 style="margin:14px 0 4px;font-size:15px">${esc(t("lista"))}</h3>${lista ? `<ul class="lista">${lista}</ul>` : `<p class="lista">${esc(t("sin"))}</p>`}
       <p class="datos">${esc(t("d_ayuda"))}</p>`;
   } catch (_) { p.innerHTML = `<p class="datos">${esc(t("err"))}</p>`; }
-});
+}
 function cerrarPanel() { $("#panel").style.display = "none"; SEL = -1; dibujar(); }
 document.addEventListener("keydown", e => { if (e.key === "Escape") cerrarPanel(); });
 $("#solo").addEventListener("change", e => { SOLO = e.target.checked; dibujar(); });
@@ -246,7 +270,19 @@ function idioma(l) {
 $("#idioma").addEventListener("change", () => idioma($("#idioma").value));
 let g0 = null; try { g0 = localStorage.getItem("idioma"); } catch (_) {}
 idioma(g0 || (navigator.language || "en").slice(0, 2));
-fetch(API + "/api/c/map").then(r => r.json()).then(d => { D = d; cifras(); dibujar(); })
+fetch(API + "/api/c/map").then(r => r.json()).then(async d => {
+  D = d; cifras(); dibujar();
+  if (/^[0-9a-f]{40}$/.test(MIAS.btih)) {
+    try {
+      const x = await (await fetch(API + "/api/c/map/b/" + MIAS.btih)).json();
+      if (x.indice >= 0) {
+        await abrir(x.indice, x);
+        const caja = CAJAS.find(c => c[0] === x.indice), r = $("#mapa").getBoundingClientRect();
+        if (caja) window.scrollTo({top: window.scrollY + r.top + caja[2] - 200, behavior: "smooth"});
+      }
+    } catch (_) {}
+  }
+})
   .catch(() => { $("#cargando").textContent = t("err"); });
 </script>
 <script>

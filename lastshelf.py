@@ -53,8 +53,10 @@ CONFIG_DEF = {
     # cada 30 min manda al catálogo solo 3 números anónimos (libros, bytes y torrents que compartes) y la
     # versión, con un id al azar de esta instalación: sin IP guardada, sin nombres de libros. false = no mandar.
     "estadisticas_anonimas": True,
+    # en el mapa de torrents de la web: mostrar tu apodo junto a las piezas que guardas (si no, «anonymous»)
+    "apodo_en_mapa": False,
 }
-VERSION = "1.3.0"
+VERSION = "1.3.1"
 DONADOS = "-donated"  # sufijo de la categoría de qBittorrent para lo que prestas
 
 
@@ -68,7 +70,7 @@ ARCHIVOS = {"listas.json": "lists.json", "reglas.json": "rules.json", "fichas.js
 CLAVES = {
     "config.json": {"servidor": "server", "servidor_clave": "server_key", "qbit_usuario": "qbit_user", "qbit_clave": "qbit_password",
                     "carpeta": "folder", "categoria": "category", "nombres_legibles": "readable_names", "piezas": "pieces",
-                    "puerto_piezas": "pieces_port", "carpeta_piezas": "pieces_folder", "estadisticas_anonimas": "anonymous_stats"},
+                    "puerto_piezas": "pieces_port", "carpeta_piezas": "pieces_folder", "estadisticas_anonimas": "anonymous_stats", "apodo_en_mapa": "nickname_on_map"},
     "listas.json": {"quiero": "want", "no_quiero": "dont_want"},
     "reglas.json": {"incluir": "include", "excluir": "exclude", "siempre": "always"},
 }
@@ -156,6 +158,7 @@ RUTAS_EN = [
     ("/api/c/notices", "/api/c/avisos"),
     ("/api/download", "/api/descargar"),
     ("/api/my-cover", "/api/tapa_md5"),
+    ("/api/my-pieces", "/api/mis_piezas"),
     ("/api/c/delete", "/api/c/borrar"),
     ("/api/c/thread", "/api/c/hilo"),
     ("/api/c/report", "/api/c/reportar"),
@@ -570,6 +573,72 @@ def _avisar_bloques(inst):
         bloques.append([h, int(b), v["de"], round(prog, 3)])
     guardar_json("bloques_donados.json", guardados)
     comunidad("/api/c/blocks", {"instalacion": inst, "bloques": bloques})
+
+
+def _a_rangos(tengo):
+    """[True, False, True, True] -> [[0, 0], [2, 3]]"""
+    out, ini = [], None
+    for i, x in enumerate(list(tengo) + [False]):
+        if x and ini is None:
+            ini = i
+        elif not x and ini is not None:
+            out.append([ini, i - 1])
+            ini = None
+    return out
+
+
+_MIS_PIEZAS = {"t": 0, "datos": []}
+
+
+def mis_piezas():
+    """Las piezas que guardas de cada torrent de la biblioteca: las del motor de piezas (libros sueltos y
+    bloques donados) y las de qBittorrent (tus categorías). Para «Lo que guardo» y el mapa de la web."""
+    if time.time() - _MIS_PIEZAS["t"] < 60:
+        return _MIS_PIEZAS["datos"]
+    out = {}
+    m = _MOTOR.get("m")
+    if m:
+        for h, hd in list(m.handles.items()):
+            try:
+                if not hd.is_valid() or not hd.status().has_metadata:
+                    continue
+                ti = hd.torrent_file()
+                tengo = [hd.have_piece(i) for i in range(ti.num_pieces())]
+                if any(tengo):
+                    out[h] = {"btih": h, "nombre": m.trabajos.get(h, {}).get("ruta", h).rsplit("/", 1)[-1],
+                              "total": ti.num_pieces(), "pieza": ti.piece_length(), "rangos": _a_rangos(tengo),
+                              "via": "motor"}
+            except Exception:  # noqa: BLE001 - un torrent raro no tumba la lista
+                continue
+    try:
+        qb = qbit()
+        cat = config()["categoria"] or "lastshelf"
+        for suf in ("", DONADOS, "-donado"):
+            for t in json.loads(qb.get(f"/api/v2/torrents/info?category={urllib.parse.quote(cat + suf)}")):
+                h = t["hash"].lower()
+                if h in out or not t.get("total_size"):
+                    continue
+                estados = json.loads(qb.get(f"/api/v2/torrents/pieceStates?hash={h}"))
+                tengo = [x == 2 for x in estados]
+                if any(tengo):
+                    props = json.loads(qb.get(f"/api/v2/torrents/properties?hash={h}"))
+                    out[h] = {"btih": h, "nombre": t.get("name") or h, "total": len(estados),
+                              "pieza": props.get("piece_size") or 0, "rangos": _a_rangos(tengo), "via": "qbittorrent"}
+    except Exception:  # noqa: BLE001 - qBittorrent apagado: solo lo del motor
+        pass
+    for x in out.values():
+        x["tiene"] = sum(b - a + 1 for a, b in x["rangos"])
+        x["bytes"] = x["tiene"] * (x["pieza"] or 0)
+    datos = sorted(out.values(), key=lambda x: -x["bytes"])
+    _MIS_PIEZAS.update(t=time.time(), datos=datos)
+    return datos
+
+
+def _avisar_piezas(inst):
+    """Manda al mapa de la web qué piezas guardas (anónimo; con tu apodo solo si lo activaste)."""
+    datos = mis_piezas()
+    comunidad("/api/c/pieces", {"instalacion": inst, "mostrar_apodo": bool(config().get("apodo_en_mapa")),
+                                "torrents": [[x["btih"], x["total"], x["rangos"]] for x in datos]})
 
 
 def _terminar_bloques(qb=None):
@@ -1543,6 +1612,8 @@ class Local(BaseHTTPRequestHandler):
                 self.send_header("Cache-Control", "no-store")
                 self.end_headers()
                 return self.wfile.write(datos)
+            if u.path == "/api/mis_piezas":
+                return self.responder({"torrents": mis_piezas()})
             if u.path == "/api/qbit/estado":
                 c = config()
                 qb = qbit()
@@ -1817,6 +1888,7 @@ def _latidos():
                 _mandar_verificados(inst["id"])
                 _mandar_portadas()
                 _sin_error(_avisar_bloques, inst["id"])
+                _sin_error(_avisar_piezas, inst["id"])
             _sin_error(_terminar_bloques)
         except Exception:  # noqa: BLE001  sin qBittorrent o sin red: se intenta en el próximo
             pass
