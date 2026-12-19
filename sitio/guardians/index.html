@@ -116,7 +116,7 @@ td.quien b{font-size:16.5px}
   </div>
   <div id="tabla"></div>
   <div class="como">
-    <div><h3 data-t="k1.t">Points</h3><p data-t="k1.p">Every day you seed, each GB counts ×10 if the torrent has a single seeder, ×4 with 2–3, ×1 with 4–10 and ×0.25 above that.</p></div>
+    <div><h3 data-t="k1.t">Points</h3><p data-t="k1.p">Every day you seed, each GB counts ×10 if the torrent has a single seeder, ×4 with 2–3, ×1 with 4–10 and ×0.25 above that. The app reports every 30 minutes.</p></div>
     <div><h3 data-t="k2.t">Join</h3><p data-t="k2.p">In the app, open any book → Community → create a nickname and tick “Show me on the guardians board”. Off by default.</p></div>
     <div><h3 data-t="k3.t">Private</h3><p data-t="k3.p">The board only learns which library torrents you seed and how much, never which books, and only if you opt in. Untick it to vanish.</p></div>
   </div>
@@ -126,7 +126,7 @@ const API = "https://catalog.thelastshelf.org";
 const EN = {guardianes:"Guardians", inicio:"Home", comunidad:"Community", descargar:"Download", titulo:"The guardians.",
   intro:"The people keeping the most books alive. Holding a torrent nobody else seeds is worth far more than holding a popular one: that's where a book is closest to disappearing.",
   c1:"guardians on the board", c2:"being kept by them", c3:"rare torrents adopted", "o.mes":"This month", "o.total":"All time", "o.rescates":"Rescues", "o.racha":"Streak", "o.gb":"Most stored",
-  "k1.t":"Points", "k1.p":"Every day you seed, each GB counts ×10 if the torrent has a single seeder, ×4 with 2–3, ×1 with 4–10 and ×0.25 above that.",
+  "k1.t":"Points", "k1.p":"Every day you seed, each GB counts ×10 if the torrent has a single seeder, ×4 with 2–3, ×1 with 4–10 and ×0.25 above that. The app reports every 30 minutes.",
   "k2.t":"Join", "k2.p":"In the app, open any book → Community → create a nickname and tick “Show me on the guardians board”. Off by default.",
   "k3.t":"Private", "k3.p":"The board only learns which library torrents you seed and how much, never which books, and only if you opt in. Untick it to vanish.",
   th1:"Guardian", th2:"Points", th3:"Stored", th4:"Rescues", th5:"Streak", dias:"{n} d", vacio:"Nobody on the board yet. Be the first guardian!",
@@ -136,7 +136,7 @@ const T = {
  es: {guardianes:"Guardianes", inicio:"Inicio", comunidad:"Comunidad", descargar:"Descargar", titulo:"Los guardianes.",
   intro:"Quienes mantienen vivos más libros. Guardar un torrent que nadie más comparte vale mucho más que uno popular: ahí es donde un libro está más cerca de desaparecer.",
   c1:"guardianes en el tablero", c2:"guardados por ellos", c3:"torrents raros adoptados", "o.mes":"Este mes", "o.total":"Siempre", "o.rescates":"Rescates", "o.racha":"Racha", "o.gb":"Más guardado",
-  "k1.t":"Puntos", "k1.p":"Cada día que compartes, cada GB cuenta ×10 si el torrent tiene un solo seeder, ×4 con 2–3, ×1 con 4–10 y ×0.25 con más.",
+  "k1.t":"Puntos", "k1.p":"Cada día que compartes, cada GB cuenta ×10 si el torrent tiene un solo seeder, ×4 con 2–3, ×1 con 4–10 y ×0.25 con más. El programa avisa cada 30 minutos.",
   "k2.t":"Entra", "k2.p":"En el programa abre cualquier libro → Comunidad → crea un apodo y marca «Mostrarme en el tablero de guardianes». Viene apagado.",
   "k3.t":"Privado", "k3.p":"El tablero solo sabe qué torrents de la biblioteca compartes y cuánto, nunca qué libros, y solo si tú lo activas. Desmárcalo y desapareces.",
   th1:"Guardián", th2:"Puntos", th3:"Guardado", th4:"Rescates", th5:"Racha", dias:"{n} d", vacio:"Todavía no hay nadie en el tablero. ¡Sé el primer guardián!",
@@ -145,7 +145,7 @@ const T = {
  pt: {guardianes:"Guardiões", inicio:"Início", comunidad:"Comunidade", descargar:"Baixar", titulo:"Os guardiões.",
   intro:"Quem mantém mais livros vivos. Guardar um torrent que ninguém mais compartilha vale muito mais do que um popular: é ali que um livro está mais perto de sumir.",
   c1:"guardiões no quadro", c2:"guardados por eles", c3:"torrents raros adotados", "o.mes":"Este mês", "o.total":"Sempre", "o.rescates":"Resgates", "o.racha":"Sequência", "o.gb":"Mais guardado",
-  "k1.t":"Pontos", "k1.p":"Cada dia que você compartilha, cada GB conta ×10 se o torrent tem um só seeder, ×4 com 2–3, ×1 com 4–10 e ×0,25 acima disso.",
+  "k1.t":"Pontos", "k1.p":"Cada dia que você compartilha, cada GB conta ×10 se o torrent tem um só seeder, ×4 com 2–3, ×1 com 4–10 e ×0,25 acima disso. O app avisa a cada 30 minutos.",
   "k2.t":"Entre", "k2.p":"No app, abra qualquer livro → Comunidade → crie um apelido e marque «Mostrar-me no quadro de guardiões». Vem desligado.",
   "k3.t":"Privado", "k3.p":"O quadro só sabe quais torrents da biblioteca você compartilha e quanto, nunca quais livros, e só se você ativar. Desmarque e você some.",
   th1:"Guardião", th2:"Pontos", th3:"Guardado", th4:"Resgates", th5:"Sequência", dias:"{n} d", vacio:"Ainda não há ninguém no quadro. Seja o primeiro guardião!",
@@ -156,10 +156,10 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const t = (k, v) => { let s = (T[LANG] || {})[k] ?? EN[k] ?? k; for (const [a, b] of Object.entries(v || {})) s = s.split("{" + a + "}").join(b); return s; };
 const n = x => Number(x || 0).toLocaleString(LANG);
-const gb = x => x >= 1000 ? (x / 1000).toFixed(1) + " TB" : Math.round(x) + " GB";
+const gb = x => x >= 1000 ? (x / 1000).toFixed(1) + " TB" : x >= 10 ? Math.round(x) + " GB" : x >= 1 ? x.toFixed(1) + " GB" : Math.round(x * 1000) + " MB";
 function pintar() {
   if (!DATOS) return;
-  $("#c-personas").textContent = n(DATOS.personas); $("#c-gb").textContent = gb(DATOS.gb_total); $("#c-resc").textContent = n(DATOS.rescatados_total);
+  $("#c-personas").textContent = n(DATOS.personas); $("#c-gb").textContent = gb(Math.max(DATOS.gb_total, DATOS.guardianes.reduce((a, g) => a + g.gb, 0))); $("#c-resc").textContent = n(DATOS.rescatados_total);
   const filas = DATOS.guardianes;
   $("#tabla").innerHTML = filas.length ? `<table><thead><tr><th></th><th>${esc(t("th1"))}</th><th>${esc(t("th2"))}</th><th class="opc">${esc(t("th3"))}</th><th class="opc">${esc(t("th4"))}</th><th>${esc(t("th5"))}</th></tr></thead><tbody>` +
     filas.map((g, i) => `<tr><td class="pos">${i + 1}</td><td class="quien"><b>${esc(g.apodo)}</b><br>${(g.insignias || []).map(k => `<span class="ins ${k.startsWith("rescued") ? "v" : ""}">${esc(t("i." + k))}</span>`).join("")}</td>

@@ -1317,20 +1317,27 @@ def _de_carpetas(ya, avisos, maximo=200_000):
         if not os.path.isdir(carpeta):
             avisos.append(f"No encuentro la carpeta {carpeta}")
             continue
-        for raiz, _, nombres in os.walk(carpeta):
-            for n in nombres:
-                if n.rsplit(".", 1)[-1].lower() not in LEIBLES or n.startswith("."):
-                    continue
-                ruta = os.path.normpath(os.path.join(raiz, n))
-                if ruta in ya:
-                    continue
+        pendientes = [os.path.normpath(carpeta)]
+        while pendientes:
+            try:
+                entradas = list(os.scandir(pendientes.pop()))
+            except OSError:
+                continue
+            for e in entradas:
+                n = e.name
                 try:
-                    tam = os.path.getsize(ruta)
+                    if e.is_dir(follow_symlinks=False):
+                        pendientes.append(e.path)
+                        continue
+                    if n.rsplit(".", 1)[-1].lower() not in LEIBLES or n.startswith(".") or e.path in ya:
+                        continue
+                    st = e.stat()  # en Windows ya viene con la lista: no cuesta otra lectura
                 except OSError:
                     continue
-                ya.add(ruta)
-                libros.append({"clave": fa.clave_de(n), "archivo": n, "ruta": ruta, "origen": "carpeta",
-                               "carpeta": carpeta, "tamano": tam, "progreso": 1, "existe": True})
+                ya.add(e.path)
+                libros.append({"clave": fa.clave_de(n), "archivo": n, "ruta": e.path, "origen": "carpeta",
+                               "carpeta": carpeta, "tamano": st.st_size, "progreso": 1, "existe": True,
+                               "_st": (st.st_size, st.st_mtime)})
                 if len(libros) >= maximo:
                     avisos.append(f"Hay más de {maximo:,} archivos en tus carpetas; muestro los primeros.")
                     return libros
@@ -1359,7 +1366,7 @@ def _de_motor():
 
 # ----------------------------------------------------------------------------- metadatos del propio archivo
 
-_META_ARCHIVO = {}
+_META_ARCHIVO = {"datos": None, "cambios": 0, "t": 0}
 
 
 def _limpio_meta(t):
@@ -1367,16 +1374,30 @@ def _limpio_meta(t):
     return t[:300]
 
 
-def meta_archivo(ruta):
+def _clave_archivo(ruta, st=None):
+    """ruta|tamaño|fecha: si el archivo cambia, cambia la clave. None si no está."""
+    if st is None:
+        try:
+            x = os.stat(ruta)
+        except OSError:
+            return None
+        st = (x.st_size, x.st_mtime)
+    return f"{ruta}|{st[0]}|{int(st[1])}"
+
+
+def meta_archivo(ruta, st=None, solo_cache=False):
     """Título y autor leídos DEL ARCHIVO (EPUB, MOBI/AZW/PRC, FB2, PDF), para libros que el catálogo no
-    conoce. Solo lee cabeceras: rápido y sin ejecutar nada. Devuelve {} si no se puede."""
-    try:
-        st = os.stat(ruta)
-    except OSError:
+    conoce. Solo lee cabeceras: rápido y sin ejecutar nada. Devuelve {} si no se puede.
+    Con solo_cache=True no abre nada: None si todavía no se ha leído."""
+    if _META_ARCHIVO["datos"] is None:
+        _META_ARCHIVO["datos"] = leer_json("metas_archivo.json", {})
+    clave = _clave_archivo(ruta, st)
+    if clave is None:
         return {}
-    clave = (ruta, st.st_size, st.st_mtime)
-    if clave in _META_ARCHIVO:
-        return _META_ARCHIVO[clave]
+    if clave in _META_ARCHIVO["datos"]:
+        return _META_ARCHIVO["datos"][clave]
+    if solo_cache:
+        return None
     titulo = autor = ""
     try:
         with open(ruta, "rb") as fh:
@@ -1427,7 +1448,7 @@ def meta_archivo(ruta):
             with open(ruta, "rb") as fh:
                 x = fh.read(1_000_000)
                 if len(x) == 1_000_000:
-                    fh.seek(max(0, st.st_size - 1_000_000))
+                    fh.seek(max(0, os.path.getsize(ruta) - 1_000_000))
                     x += fh.read()
             def pdfstr(k):
                 m = re.search(rb"/" + k + rb"\s*\((.*?)(?<!\\)\)", x, re.S)
@@ -1444,27 +1465,37 @@ def meta_archivo(ruta):
     if re.fullmatch(r"(?i)(untitled|unknown|sin t[ií]tulo|microsoft word.*|[0-9a-f]{32})?", titulo):
         titulo = ""
     r = {"titulo": titulo, "autor": autor, "del_archivo": True} if titulo else {}
-    _META_ARCHIVO[clave] = r
+    _META_ARCHIVO["datos"][clave] = r
+    _META_ARCHIVO["cambios"] += 1
+    _guardar_cada(_META_ARCHIVO, "metas_archivo.json")
     return r
 
 
-_MD5S = {"datos": None, "cambios": 0}
+def _guardar_cada(cache, archivo, segundos=30):
+    """Guarda una caché que va creciendo, pero no en cada cambio (con miles de libros sería lentísimo)."""
+    if cache["cambios"] and time.time() - cache["t"] > segundos:
+        guardar_json(archivo, cache["datos"])
+        cache["cambios"], cache["t"] = 0, time.time()
 
 
-def md5_de_archivo(ruta):
-    """md5 del contenido (con caché en data/md5s.json por ruta+tamaño+fecha)."""
+_MD5S = {"datos": None, "cambios": 0, "t": 0}
+
+
+def md5_de_archivo(ruta, st=None, solo_cache=False):
+    """md5 del contenido (con caché en data/md5s.json por ruta+tamaño+fecha).
+    Con solo_cache=True no lee el archivo: "" si falta calcularlo."""
     import hashlib
     if _MD5S["datos"] is None:
         _MD5S["datos"] = leer_json("md5s.json", {})
-    try:
-        st = os.stat(ruta)
-    except OSError:
+    clave = _clave_archivo(ruta, st)
+    if clave is None:
         return None
-    clave = f"{ruta}|{st.st_size}|{int(st.st_mtime)}"
     if clave in _MD5S["datos"]:
         return _MD5S["datos"][clave]
-    if st.st_size > 2 * 1024 ** 3:
+    if int(clave.rsplit("|", 2)[1]) > 2 * 1024 ** 3:
         return None
+    if solo_cache:
+        return ""
     h = hashlib.md5()
     try:
         with open(ruta, "rb") as fh:
@@ -1474,26 +1505,42 @@ def md5_de_archivo(ruta):
         return None
     _MD5S["datos"][clave] = h.hexdigest()
     _MD5S["cambios"] += 1
-    if _MD5S["cambios"] % 200 == 0:
-        guardar_json("md5s.json", _MD5S["datos"])
+    _guardar_cada(_MD5S, "md5s.json")
     return h.hexdigest()
+
+
+_TODO = threading.Lock()  # la revisión completa, de una en una
 
 
 def mis_libros():
     """Todo lo que tienes: lo de qBittorrent, lo del motor de piezas y lo de tus carpetas."""
-    avisos = []
+    with _TODO:
+        return _mis_libros()[:2]
+
+
+def _mis_libros(rapido=False):
+    """(libros, avisos, pendientes). Con rapido=True no lee archivos ni pregunta al catálogo: usa lo que ya
+    sabe y cuenta lo que falta por revisar, para enseñar la lista enseguida aunque sean miles."""
+    avisos, pend = [], 0
     libros = _de_qbittorrent(avisos)
     libros += _de_motor()
     libros += _de_carpetas({x["ruta"] for x in libros}, avisos)
     # Archivos que no traen el md5 en el nombre (aacid de los paquetes, nombres legibles, tus carpetas):
     # se calcula del contenido, que es justo el md5 del catálogo. Se guarda para no repetirlo.
-    for x in libros:
+    if not rapido:
+        _LISTA.update(hechos=0, total=len(libros))
+    for i, x in enumerate(libros):
+        if not rapido:
+            _LISTA["hechos"] = i
         if not re.fullmatch(r"[0-9a-f]{32}", x["clave"] or "") and x.get("existe", True) and x.get("progreso", 1) >= 1:
-            x["md5_calc"] = md5_de_archivo(x["ruta"])
+            x["md5_calc"] = md5_de_archivo(x["ruta"], x.get("_st"), rapido)
+            pend += x["md5_calc"] == ""
     _cargar_fichas()
     ahora = time.time()
     faltan = list({k for x in libros for k in (x["clave"], x.get("md5_calc"))
                    if k and k not in _MIS["meta"] and ahora - _MIS["sin_ficha"].get(k, 0) > 7 * 86400})
+    if rapido:
+        pend, faltan = pend + len(faltan), []
     for i in range(0, len(faltan), 2000):
         trozo = faltan[i:i + 2000]
         try:
@@ -1510,7 +1557,8 @@ def mis_libros():
     for x in libros:
         x["libro"] = _MIS["meta"].get(x["clave"]) or _MIS["meta"].get(x.get("md5_calc") or "")
         if not (x["libro"] or {}).get("titulo") and x.get("existe", True) and x.get("progreso", 1) >= 1:
-            m = meta_archivo(x["ruta"])  # el catálogo no lo conoce: lo que diga el propio archivo
+            m = meta_archivo(x["ruta"], x.get("_st"), rapido)  # el catálogo no lo conoce: lo que diga el archivo
+            pend += m is None
             if m:
                 x["libro"] = dict(x["libro"] or {}, **m)
                 md5 = x["clave"] if re.fullmatch(r"[0-9a-fA-F]{32}", x["clave"] or "") else x.get("md5_calc")
@@ -1525,23 +1573,74 @@ def mis_libros():
         x["formato"] = (x["archivo"].rsplit(".", 1)[-1].lower() if "." in x["archivo"] else
                         ((x["libro"] or {}).get("extension") or "").lower())
         if not x["formato"] and x.get("existe", True) and x.get("progreso", 1) >= 1:
-            x["formato"] = _formato_por_contenido(x["ruta"])  # archivos sin extensión (aacid, md5...)
-    # Verificados: archivos completos cuyo contenido coincide con un registro del catálogo
-    # (su md5 calculado está en el catálogo, o qBittorrent / el motor ya comprobaron sus piezas).
-    _MIS["verificados"] = {m for x in libros if x.get("existe", True) and x.get("progreso", 1) >= 1 and x["origen"] != "carpeta"
-                           for m in [(x.get("md5_calc") or x["clave"] or "").lower()] if m in _MIS["meta"]} | \
-                          {x["md5_calc"].lower() for x in libros if x.get("md5_calc") and x["md5_calc"] in _MIS["meta"]}
-    # libros verificados que traen su propia portada dentro: se puede compartir con el catálogo
-    _MIS["con_tapa"] = {m: x["ruta"] for x in libros if x.get("existe", True) and x.get("progreso", 1) >= 1
-                        and x["formato"] in ("epub", "cbz", "fb2", "mobi", "azw", "azw3", "prc")
-                        for m in [((x["libro"] or {}).get("md5") or x.get("md5_calc") or x["clave"] or "").lower()]
-                        if m in _MIS["verificados"]}
-    if _MD5S["cambios"]:
-        guardar_json("md5s.json", _MD5S["datos"]); _MD5S["cambios"] = 0
+            if rapido and x["ruta"] not in _FORMATOS:
+                pend += 1
+            else:
+                x["formato"] = _formato_por_contenido(x["ruta"])  # archivos sin extensión (aacid, md5...)
+        x.pop("_st", None)
+    if not rapido or not pend:
+        # Verificados: archivos completos cuyo contenido coincide con un registro del catálogo
+        # (su md5 calculado está en el catálogo, o qBittorrent / el motor ya comprobaron sus piezas).
+        _MIS["verificados"] = {m for x in libros if x.get("existe", True) and x.get("progreso", 1) >= 1 and x["origen"] != "carpeta"
+                               for m in [(x.get("md5_calc") or x["clave"] or "").lower()] if m in _MIS["meta"]} | \
+                              {x["md5_calc"].lower() for x in libros if x.get("md5_calc") and x["md5_calc"] in _MIS["meta"]}
+        # libros verificados que traen su propia portada dentro: se puede compartir con el catálogo
+        _MIS["con_tapa"] = {m: x["ruta"] for x in libros if x.get("existe", True) and x.get("progreso", 1) >= 1
+                            and x["formato"] in ("epub", "cbz", "fb2", "mobi", "azw", "azw3", "prc")
+                            for m in [((x["libro"] or {}).get("md5") or x.get("md5_calc") or x["clave"] or "").lower()]
+                            if m in _MIS["verificados"]}
+    if not rapido:
+        _guardar_cada(_MD5S, "md5s.json", 0)
+        _guardar_cada(_META_ARCHIVO, "metas_archivo.json", 0)
     _MIS["rutas"] = {x["ruta"] for x in libros}
     _MIS["por_id"] = {x["id"]: x["ruta"] for x in libros}
     libros.sort(key=lambda x: ((x["libro"] or {}).get("titulo") or x["archivo"]).lower())
-    return libros, avisos
+    return libros, avisos, pend
+
+
+# La lista ya armada: «Mis libros» abre al momento con esto y se pone al día por detrás.
+_LISTA = {"json": None, "firma": None, "v": 0, "t": 0, "hilo": None, "hechos": 0, "total": 0}
+_LISTA_LOCK = threading.Lock()
+
+
+def _publicar_lista(libros, avisos):
+    firma = hash(tuple([(x["id"], round(x["progreso"], 2), x["existe"], x["motivo"], (x["libro"] or {}).get("titulo"))
+                        for x in libros] + avisos))
+    with _LISTA_LOCK:
+        _LISTA["json"] = json.dumps({"libros": libros, "avisos": avisos}, ensure_ascii=False)[1:-1]
+        if firma != _LISTA["firma"]:
+            _LISTA["firma"], _LISTA["v"] = firma, _LISTA["v"] + 1
+
+
+def _refrescar_lista():
+    try:
+        _publicar_lista(*mis_libros())
+    finally:
+        _LISTA["t"] = time.time()
+
+
+def estado_lista():
+    h = _LISTA["hilo"]
+    return {"revisando": bool(h and h.is_alive()), "hechos": _LISTA["hechos"], "total": _LISTA["total"], "v": _LISTA["v"]}
+
+
+def lista_libros(fresca=False):
+    """El JSON de «Mis libros». Contesta con la última lista y la revisa por detrás; la primera vez (o con
+    fresca=True) arma una rápida sin abrir archivos."""
+    pend = 1
+    if fresca or _LISTA["json"] is None:
+        libros, avisos, pend = _mis_libros(rapido=True)
+        _publicar_lista(libros, avisos)
+        if not pend:
+            _LISTA["t"] = time.time()
+    with _LISTA_LOCK:
+        h = _LISTA["hilo"]
+        if not (h and h.is_alive()) and pend and (fresca or time.time() - _LISTA["t"] > 5):
+            _LISTA["hilo"] = threading.Thread(target=_refrescar_lista, daemon=True)
+            _LISTA["hilo"].start()
+        cuerpo = _LISTA["json"]
+    return ("{" + cuerpo + ", " + json.dumps(dict(estado_lista(), carpetas=leer_json("carpetas.json", [])),
+                                             ensure_ascii=False)[1:]).encode("utf-8")
 
 
 # ----------------------------------------------------------------------------- lector
@@ -1557,7 +1656,7 @@ CSP_LIBRO = "default-src 'self' data:; script-src 'none'; object-src 'none'; sty
 
 def ruta_de_id(i):
     if i not in _MIS.get("por_id", {}):
-        mis_libros()
+        _mis_libros(rapido=True)
     ruta = _MIS.get("por_id", {}).get(i)
     if not ruta or not os.path.exists(ruta):
         raise RuntimeError("Ese libro no está (¿sigue bajando o lo moviste?).")
@@ -1716,7 +1815,7 @@ def abrir_archivo(ruta, carpeta):
     """Abre un libro descargado (o su carpeta). Solo rutas que salieron de mis_libros(), y solo formatos de lectura."""
     ruta = os.path.normpath(ruta)
     if ruta not in _MIS["rutas"]:
-        mis_libros()
+        _mis_libros(rapido=True)
         if ruta not in _MIS["rutas"]:
             raise RuntimeError("Ese archivo no es de tus libros.")
     if not os.path.exists(ruta):
@@ -1848,8 +1947,10 @@ class Local(BaseHTTPRequestHandler):
             if u.path == "/api/adoptar":
                 return self.responder(remoto(u.path + ("?" + u.query if u.query else ""), timeout=30))
             if u.path == "/api/mis_libros":
-                libros, avisos = mis_libros()
-                return self.responder({"libros": libros, "avisos": avisos, "carpetas": leer_json("carpetas.json", [])})
+                q = urllib.parse.parse_qs(u.query)
+                if q.get("status"):
+                    return self.responder(estado_lista())
+                return self.responder(lista_libros(bool(q.get("fresh"))), tipo="application/json; charset=utf-8")
             if u.path.startswith("/api/tapa_md5/"):  # la portada que trae tu copia de ese libro, si la tienes
                 ruta_t = (_MIS.get("con_tapa") or {}).get(u.path.split("/")[3].lower())
                 r = tapa_de_archivo(ruta_t) if ruta_t else None
@@ -1917,11 +2018,14 @@ class Local(BaseHTTPRequestHandler):
             if u.path == "/api/qbit/estado":
                 c = config()
                 qb = qbit()
-                ts = json.loads(qb.get(f"/api/v2/torrents/info?category={urllib.parse.quote(c['categoria'] or 'lastshelf')}"))
+                cat, ts = c["categoria"] or "lastshelf", []
+                for suf in ("", DONADOS, "-donado"):  # los que compartes completos van en su propia categoría
+                    for x in json.loads(qb.get(f"/api/v2/torrents/info?category={urllib.parse.quote(cat + suf)}")):
+                        ts.append(dict(x, donado=bool(suf)))
                 tr = json.loads(qb.get("/api/v2/transfer/info"))
                 return self.responder({"version": qb.version, "transfer": tr, "torrents": [
                     dict({k: x.get(k) for k in ("name", "hash", "progress", "dlspeed", "upspeed", "ratio", "state", "size",
-                                                "downloaded", "uploaded", "num_seeds", "num_leechs")},
+                                                "total_size", "donado", "downloaded", "uploaded", "num_seeds", "num_leechs")},
                          real=_bytes_reales(qb, x)) for x in ts]})
             self.responder({"error": "ruta desconocida"}, 404)
         except Exception as e:  # noqa: BLE001
@@ -2162,6 +2266,7 @@ def main():
         return abrir_en_fondo()
     migrar_datos()
     threading.Thread(target=_latidos, daemon=True).start()
+    threading.Timer(4, lambda: _sin_error(lista_libros)).start()  # «Mis libros» lista antes de que entres
     iniciar(a.puerto, not (a.no_abrir or a.fondo), a.host, a.detached)
 
 
