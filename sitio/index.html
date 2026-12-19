@@ -753,9 +753,10 @@ function pintarCarteras(lista) {
 }
 fetch(CATALOGO + "/api/info").then(r => r.json()).then(i => {
   if (i.registros) document.querySelectorAll('[data-vivo="registros"]').forEach(e => e.textContent = corto(i.registros));
-  pintarCarteras(i.apoyo || i.support);
-  pintarCuentas(i.transparencia);
+  INFO = i; pintarInfo();
 }).catch(() => {});
+let INFO = null;
+function pintarInfo() { if (INFO) { pintarCarteras(INFO.apoyo || INFO.support); pintarCuentas(INFO.transparencia); } }
 // Cuentas públicas: lo que cuesta el mes, lo que entró y las metas (de transparencia.json en el servidor)
 const CU_EN = {"cu.t": "This month's accounts", "cu.total": "Total per month", "cu.cubierto": "This month is {p} % covered"};
 const txp = (k, v) => { let x = tx(k); if (x === k) x = CU_EN[k] || k; for (const [a, b] of Object.entries(v || {})) x = x.split("{" + a + "}").join(b); return x; };
@@ -814,6 +815,8 @@ function pintarPreservacion() {
     .map(([v, k]) => `<div><b>${v}</b><span>${escH(ptx("pre.a." + k))}</span></div>`).join("")}</div>`;
 }
 fetch(CATALOGO + "/api/preservation").then(r => r.ok ? r.json() : null).then(d => { PRE = d; pintarPreservacion(); }).catch(() => pintarPreservacion());
+// lo que se pinta con datos también cambia de idioma
+$sel.addEventListener("change", () => { pintarPreservacion(); pintarInfo(); });
 
 // rejilla de piezas: unas pocas iluminadas en medio de muchas
 const rej = document.getElementById("rejilla");
