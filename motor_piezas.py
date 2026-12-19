@@ -119,6 +119,12 @@ class Motor:
         except (OSError, ValueError):
             datos = {}
         for h, t in datos.items():
+            for x in t["libros"]:  # hasta la 1.4.0 a los de scihub les faltaba el último byte: se rehacen
+                if x.get("tipo") == "zip" and x.get("fin") and x["fin"] - x["inicio"] == (x.get("tam") or 0) - 1:
+                    x["fin"] += 1
+                    if x.get("estado") == "error":
+                        x["estado"], x["intentos"] = "esperando", 0
+                        x.pop("error", None)
             self.trabajos[h] = {"ruta": t["ruta"], "magnet": t["magnet"], "libros": {x["md5"]: x for x in t["libros"]},
                                 "rangos": t.get("rangos") or {}, **{k: t[k] for k in EXTRA_ESTADO if t.get(k)}}
             try:
@@ -213,7 +219,7 @@ class Motor:
             t = self.trabajos.setdefault(h, {"ruta": torrent["ruta"], "magnet": torrent["magnet"], "libros": {}})
             n = 0
             for lb in torrent["libros"]:
-                if lb["md5"] not in t["libros"]:
+                if t["libros"].get(lb["md5"], {"estado": "error"})["estado"] == "error":  # nuevo, o falló: otra vez
                     t["libros"][lb["md5"]] = dict(lb, estado="esperando")
                     n += 1
             if nuevo:
