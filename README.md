@@ -185,7 +185,7 @@ app open and seeding**. To help pay for servers and disks, the donation addresse
 
 ## 📬 Contact
 
-Questions, press or security reports: **thelastshelf@tutamail.com**
+Questions, press or security reports: **thelastshelf@qrypty.com**
 
 ## 📜 License
 

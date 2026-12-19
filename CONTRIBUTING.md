@@ -38,7 +38,7 @@ The website (`sitio/`) and the forum (`sitio/community/`) have their own small d
   tried it with a real qBittorrent.
 - No trackers, analytics or third-party services in the interface. Covers go through the local proxy.
 - Security: nothing inside a book may ever run code (the reader uses `sandbox` iframes and CSP). If you find a security
-  bug, report it privately to **thelastshelf@tutamail.com**, not in a public issue.
+  bug, report it privately to **thelastshelf@qrypty.com**, not in a public issue.
 
 ## House rules
 

@@ -186,7 +186,7 @@ para donar están en [thelastshelf.org](https://thelastshelf.org/#support) y en 
 
 ## 📬 Contacto
 
-Preguntas, prensa o reportes de seguridad: **thelastshelf@tutamail.com**
+Preguntas, prensa o reportes de seguridad: **thelastshelf@qrypty.com**
 
 ## 📜 Licencia
 
