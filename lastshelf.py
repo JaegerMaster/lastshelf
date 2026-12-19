@@ -1638,8 +1638,8 @@ def lista_libros(fresca=False):
         if not (h and h.is_alive()) and pend and (fresca or time.time() - _LISTA["t"] > 5):
             _LISTA["hilo"] = threading.Thread(target=_refrescar_lista, daemon=True)
             _LISTA["hilo"].start()
-        cuerpo = _LISTA["json"]
-    return ("{" + cuerpo + ", " + json.dumps(dict(estado_lista(), carpetas=leer_json("carpetas.json", [])),
+        cuerpo, estado = _LISTA["json"], estado_lista()  # juntos: la versión es la de ESTA lista
+    return ("{" + cuerpo + ", " + json.dumps(dict(estado, carpetas=leer_json("carpetas.json", [])),
                                              ensure_ascii=False)[1:]).encode("utf-8")
 
 
