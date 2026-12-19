@@ -32,7 +32,7 @@ survives: *the last shelf standing.*
 
 ### 🎯 Only what you choose
 Mark books with **Want**, take *everything by this author*, or write **rules** (language, format,
-series, publisher, year, size…). qBittorrent fetches just those files, never the whole torrent.
+series, publisher, year, size…). Only those files are fetched, never the whole torrent.
 
 </td>
 <td width="50%" valign="top">
@@ -88,14 +88,15 @@ English, Español and Português; light and dark.
 flowchart LR
     A["🔎 Search<br>157M records"] --> B["✅ Choose<br>books or rules"]
     B --> C["🧮 Plan<br>which torrents, which files"]
-    C --> D["⬇ qBittorrent<br>only those files"]
+    C --> D["⬇ Built-in engine or qBittorrent<br>only those files"]
     C --> E["🧩 Piece engine<br>books inside packages"]
     D --> F["📖 Read<br>& keep seeding"]
     E --> F
 ```
 
 The catalog lives on the project's servers (with mirrors), so nobody has to download it: the app
-asks it what each book is and which torrent holds it, then talks to your own qBittorrent.
+asks it what each book is and which torrent holds it, then downloads it with its built-in
+engine, or with your own qBittorrent if you prefer.
 
 ## 🖼️ A look inside
 
@@ -114,8 +115,9 @@ asks it what each book is and which torrent holds it, then talks to your own qBi
 
 ## 🚀 Getting started
 
-You need **[qBittorrent](https://www.qbittorrent.org/) 4.5+** with its Web UI on
-(Tools → Options → **Web UI**; you can tick "Bypass authentication for clients on localhost").
+Nothing else to install: the app downloads and shares by itself. Already use
+**[qBittorrent](https://www.qbittorrent.org/) 4.5+**? Turn on its Web UI (Tools → Options → **Web UI**) and the app
+will use it instead; you choose in **Settings**.
 
 | | How | |
 |---|---|---|
@@ -125,10 +127,12 @@ You need **[qBittorrent](https://www.qbittorrent.org/) 4.5+** with its Web UI on
 
 It opens in your browser at http://127.0.0.1:8765. Then:
 
-1. **Settings** → your qBittorrent address → **Test**.
-2. **Search** and mark books with **Want**, or set **Rules**.
-3. **Download** → *Calculate plan* → *Send to qBittorrent*.
-4. Read and manage everything in **My books**.
+1. **Search** and mark books with **Want**, or set **Rules**.
+2. **Download** → *Calculate plan* → download.
+3. Read and manage everything in **My books**.
+
+On Windows, **Settings → Background** keeps it sharing without the window, and can open it when the
+computer starts (off by default).
 
 ### 🐳 Docker
 
@@ -150,8 +154,8 @@ Each release lists the SHA-256 of its files and links to its build log. On Windo
 certutil -hashfile LastShelf.exe SHA256
 ```
 
-The app needs no admin rights, installs no services, only talks to the catalog and your
-qBittorrent, and you remove it by deleting its folder.
+The app needs no admin rights, installs no services, only talks to the catalog, the torrent
+network and your qBittorrent if you use it, and you remove it by deleting its folder.
 
 ## 🗂️ The catalog
 

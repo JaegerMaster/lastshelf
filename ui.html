@@ -25,14 +25,14 @@ code,.mono{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
 :where(a,button,select,input,summary,[tabindex]):focus-visible{outline:2px solid var(--azul);outline-offset:2px}
 /* cabecera */
 header{border-bottom:1px solid var(--linea);background:var(--papel);position:sticky;top:0;z-index:10;box-shadow:0 2px 10px rgba(16,24,40,.04)}
-.barra{max-width:1100px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.barra{max-width:1100px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;gap:14px;flex-wrap:nowrap}
 .logo span{white-space:nowrap}
 .logo small{font-size:11px;font-weight:700;color:var(--suave);background:var(--linea2);border-radius:999px;padding:2px 7px;margin-left:6px;vertical-align:middle;letter-spacing:0}
 .logo{display:flex;align-items:center;gap:9px;color:var(--tinta);font-weight:800;font-size:20px;letter-spacing:-.3px}
 .logo:hover{opacity:1}
 .logo i{display:inline-block;width:28px;height:28px;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%20role%3D%22img%22%20aria-label%3D%22The%20Last%20Shelf%22%3E%20%3Ctitle%3EThe%20Last%20Shelf%3C/title%3E%20%3Crect%20x%3D%2242%22%20y%3D%2241%22%20width%3D%2217%22%20height%3D%228%22%20rx%3D%221.5%22%20fill%3D%22%2310b981%22/%3E%20%3Crect%20x%3D%2244%22%20y%3D%2243.5%22%20width%3D%2213%22%20height%3D%221.4%22%20fill%3D%22%23065f46%22%20opacity%3D%22.5%22/%3E%20%3Cg%20transform%3D%22rotate%28-20%2019%2049%29%22%3E%3Crect%20x%3D%2212%22%20y%3D%2223%22%20width%3D%2210%22%20height%3D%2226%22%20rx%3D%221.5%22%20fill%3D%22%233b82f6%22/%3E%20%3Crect%20x%3D%2214%22%20y%3D%2227%22%20width%3D%226%22%20height%3D%221.4%22%20fill%3D%22%231e3a8a%22%20opacity%3D%22.5%22/%3E%3C/g%3E%20%3Crect%20x%3D%2226%22%20y%3D%229%22%20width%3D%2213%22%20height%3D%2240%22%20rx%3D%221.8%22%20fill%3D%22%23f59e0b%22/%3E%20%3Crect%20x%3D%2228.5%22%20y%3D%2214%22%20width%3D%228%22%20height%3D%222%22%20fill%3D%22%2378350f%22%20opacity%3D%22.55%22/%3E%20%3Crect%20x%3D%2228.5%22%20y%3D%2241%22%20width%3D%228%22%20height%3D%222%22%20fill%3D%22%2378350f%22%20opacity%3D%22.55%22/%3E%20%3Crect%20x%3D%224%22%20y%3D%2249%22%20width%3D%2256%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%23a16207%22/%3E%20%3Crect%20x%3D%228%22%20y%3D%2255%22%20width%3D%224%22%20height%3D%225%22%20rx%3D%221%22%20fill%3D%22%23854d0e%22/%3E%20%3Crect%20x%3D%2252%22%20y%3D%2255%22%20width%3D%224%22%20height%3D%225%22%20rx%3D%221%22%20fill%3D%22%23854d0e%22/%3E%20%3C/svg%3E") center/contain no-repeat}
-nav{display:flex;gap:4px;flex-wrap:wrap}
-nav a{padding:6px 10px;border-radius:999px;color:var(--suave);font-size:14.5px;font-weight:600;transition:background .15s,color .15s;white-space:nowrap}
+nav{display:flex;gap:1px}
+nav a{padding:6px 7px;border-radius:999px;color:var(--suave);font-size:14px;font-weight:600;transition:background .15s,color .15s;white-space:nowrap}
 nav a:hover{color:var(--tinta);background:var(--linea2);opacity:1}
 nav a.activo{color:var(--azul);background:var(--azul-claro)}
 .derecha{margin-left:auto;display:flex;align-items:center;gap:8px}
@@ -283,6 +283,8 @@ td.num,th.num{text-align:right;white-space:nowrap}
 :root[data-tema="oscuro"] .modal{background:rgba(0,0,0,.65)}
 :root[data-tema="oscuro"] .log{background:#0b0d11;border:1px solid var(--linea)}
 :root[data-tema="oscuro"] .toast{background:#374151}
+/* si no cabe en una línea: logo y botones arriba, menú completo abajo (nunca los botones sueltos en otra línea) */
+@media (max-width:1130px){.barra{flex-wrap:wrap;row-gap:6px} nav{order:3;width:100%}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation-duration:1.5s!important}}
 @media (max-width:820px){
   .rejilla,.ficha,.cols2{grid-template-columns:1fr}.ficha>div:last-child{order:-1}.avanzada{grid-template-columns:1fr 1fr}.cifras{grid-template-columns:1fr 1fr}
@@ -443,7 +445,7 @@ table.t-motor th:nth-child(6){width:11%}
   <div class="mis-cab">
     <h1 data-t="nav.mis">Mis libros</h1>
     <input type="search" id="mis-filtro" data-tp="mis.filtro">
-    <select id="mis-origen"><option value="" data-t="mis.o.todo">Todo</option><option value="qbittorrent">qBittorrent</option><option value="piezas" data-t="mis.o.piezas">Por piezas</option><option value="donado" data-t="mis.o.donado">Donados</option><option value="carpeta" data-t="mis.o.carpetas">Mis carpetas</option></select>
+    <select id="mis-origen"><option value="" data-t="mis.o.todo">Todo</option><option value="qbittorrent">qBittorrent</option><option value="motor" data-t="mis.o.motor">Motor propio</option><option value="piezas" data-t="mis.o.piezas">Por piezas</option><option value="donado" data-t="mis.o.donado">Donados</option><option value="carpeta" data-t="mis.o.carpetas">Mis carpetas</option></select>
     <select id="mis-motivo"><option value="" data-t="mis.m.todo">¿Por qué lo tengo?</option><option value="quiero" data-t="mis.m.quiero">Los que quise</option><option value="reglas" data-t="mis.m.reglas">Por mis reglas</option><option value="extra" data-t="mis.m.extra">Extras</option><option value="donado" data-t="mis.m.donado">Donados</option><option value="carpeta" data-t="mis.m.carpeta">Mis carpetas</option></select>
     <select id="mis-formato"></select>
     <select id="mis-estado"><option value="" data-t="mis.e.todo">Cualquier estado</option><option value="listo" data-t="mis.e.listo">Listos</option><option value="bajando" data-t="mis.e.bajando">Bajando</option></select>
@@ -493,7 +495,11 @@ table.t-motor th:nth-child(6){width:11%}
   <h1 data-t="nav.ajustes">Ajustes</h1>
   <p class="gris intro"><span data-t="aj.intro"></span> <button class="enlace local" id="aj-guia" type="button" data-t="aj.guia">Ver la guía rápida</button></p>
   <div class="caja" style="max-width:680px">
-    <h3 style="margin-top:0">qBittorrent</h3>
+    <label class="campo" style="margin-top:0"><span><span data-t="met.t"></span><span class="info" tabindex="0" data-tip="tip.metodo">?</span></span>
+      <select id="c-metodo_descarga"><option value="auto" data-t="met.auto"></option><option value="engine" data-t="met.engine"></option><option value="qbittorrent">qBittorrent</option></select></label>
+    <p class="gris peq" id="met-ahora" style="overflow-wrap:anywhere"></p>
+    <div id="aj-qbit">
+    <h3>qBittorrent</h3>
     <p class="gris peq" style="margin-top:0"><span data-t="aj.qbit.ayuda"></span> <span data-t="aj.qbit.ayuda2"></span></p>
     <div class="cols2">
       <label class="campo"><span data-t="aj.l.url">Dirección de la interfaz web</span><input type="text" id="c-qbit_url" placeholder="http://localhost:8080"></label>
@@ -502,6 +508,7 @@ table.t-motor th:nth-child(6){width:11%}
     <div class="cols2">
       <label class="campo"><span data-t="aj.usuario">Usuario</span><input type="text" id="c-qbit_usuario" data-tp="aj.usuario" autocomplete="off"></label>
       <label class="campo"><span data-t="aj.clave">Contraseña</span><input type="password" id="c-qbit_clave" data-tp="aj.clave" autocomplete="off"></label>
+    </div>
     </div>
     <label class="campo"><span data-t="aj.l.carpeta">Carpeta de descarga</span><input type="text" id="c-carpeta" data-tp="aj.carpeta"></label>
     <label class="peq check"><input type="checkbox" id="c-nombres_legibles"> <span data-t="aj.nombres"></span></label>
@@ -514,6 +521,13 @@ table.t-motor th:nth-child(6){width:11%}
     <input type="text" id="c-servidor">
     <label class="campo" style="margin-top:8px"><span data-t="aj.l.servidor_clave">Clave del servidor</span><input type="password" id="c-servidor_clave" autocomplete="off"></label>
     <div class="botonera"><button class="btn pri" id="c-guardar" data-t="aj.guardar">Guardar</button> <button class="btn" id="c-probar" data-t="aj.probar">Probar qBittorrent</button> <span id="c-msg" class="peq gris"></span></div>
+  </div>
+  <div class="caja local oculto" style="max-width:680px;margin-top:16px" id="aj-fondo">
+    <h3 style="margin-top:0" data-t="fon.t"></h3>
+    <p class="gris peq" style="margin-top:0" data-t="fon.p"></p>
+    <label class="peq check"><input type="checkbox" id="fon-auto"> <span data-t="fon.auto"></span></label>
+    <p class="gris peq oculto" id="fon-ya" data-t="fon.ya"></p>
+    <div class="botonera"><button class="btn" id="fon-ocultar" type="button" data-t="fon.ocultar"></button> <button class="btn" id="fon-salir" type="button" data-t="fon.salir"></button> <span id="fon-msg" class="peq gris" role="status"></span></div>
   </div>
   <div class="caja local" style="max-width:680px;margin-top:16px" id="aj-com"></div>
 </section>
@@ -606,6 +620,7 @@ es: {
   "inv.ayuda":"Revisa una carpeta (por ejemplo la de descargas de qBittorrent) y te dice qué es cada archivo.","inv.ph":"Carpeta, p. ej. D:\\Torrents","inv.revisar":"Revisar","inv.total":"{n} archivos","inv.csv":"Lista completa en {c} (se abre con Excel).",
   "aj.servidor":"Servidor del catálogo","aj.qbit.ayuda":"Actívalo en qBittorrent: Herramientas → Opciones → Interfaz web.","aj.categoria":"Categoría (lastshelf)","aj.usuario":"Usuario","aj.clave":"Contraseña",
   "aj.carpeta":"Carpeta de descarga (vacío = la de qBittorrent)","aj.nombres":"Poner nombres legibles («Autor - Título») al enviar a qBittorrent","aj.guardar":"Guardar","aj.probar":"Probar qBittorrent",
+  "fon.t":"Segundo plano","fon.p":"Last Shelf comparte tus libros solo mientras está abierto. Así puede seguir sin estorbarte.","fon.auto":"Abrirlo solo al encender la computadora (sin ventana)","fon.ocultar":"Dejarlo en segundo plano","fon.salir":"Cerrar el programa","fon.ya":"Está en segundo plano, sin ventana. Para volver a esta página, abre LastShelf otra vez.","fon.pasando":"Pasando a segundo plano…","fon.listo":"Listo: ya no hace falta la ventana negra.","fon.cerrado":"Programa cerrado. Dejó de bajar y compartir. Ya puedes cerrar esta pestaña.","fon.ok":"Guardado.","fon.no":"No volvió a abrir. Ábrelo otra vez con doble clic.",
   "aj.guardado":"Guardado.","aj.probando":"Probando…","aj.no_guardado":"No se pudo guardar: {e}","aj.conectado":"Conectado a qBittorrent {v}.","aj.no_conecta":"No conecta: {e}",
   "sin_servidor":"No conecto con el servidor del catálogo.","revisar_ajustes":"Revisar ajustes",
   "qb.revisando":"qBittorrent…","qb.ok":"qBittorrent conectado","qb.mal":"qBittorrent sin conectar","qb.ok.tt":"Todo listo: tus descargas van por qBittorrent {v}.","qb.mal.tt":"Last Shelf no logra hablar con qBittorrent. Haz clic para revisar los ajustes.",
@@ -679,6 +694,7 @@ en: {
   "inv.ayuda":"Scans a folder (for example qBittorrent's downloads) and tells you what each file is.","inv.ph":"Folder, e.g. D:\\Torrents","inv.revisar":"Scan","inv.total":"{n} files","inv.csv":"Full list in {c} (opens in Excel).",
   "aj.servidor":"Catalog server","aj.qbit.ayuda":"Enable it in qBittorrent: Tools → Options → Web UI.","aj.categoria":"Category (lastshelf)","aj.usuario":"Username","aj.clave":"Password",
   "aj.carpeta":"Download folder (empty = qBittorrent's)","aj.nombres":"Use readable names (“Author - Title”) when sending to qBittorrent","aj.guardar":"Save","aj.probar":"Test qBittorrent",
+  "fon.t":"Background","fon.p":"Last Shelf shares your books only while it is open. This way it can keep going without getting in your way.","fon.auto":"Open it when the computer starts (no window)","fon.ocultar":"Keep it in the background","fon.salir":"Quit the app","fon.ya":"It is running in the background, with no window. To come back to this page, open LastShelf again.","fon.pasando":"Moving to the background…","fon.listo":"Done: the black window is no longer needed.","fon.cerrado":"App closed. It stopped downloading and sharing. You can close this tab.","fon.ok":"Saved.","fon.no":"It didn't reopen. Open it again with a double click.",
   "aj.guardado":"Saved.","aj.probando":"Testing…","aj.no_guardado":"Couldn't save: {e}","aj.conectado":"Connected to qBittorrent {v}.","aj.no_conecta":"Can't connect: {e}",
   "sin_servidor":"Can't reach the catalog server.","revisar_ajustes":"Check settings",
   "qb.revisando":"qBittorrent…","qb.ok":"qBittorrent connected","qb.mal":"qBittorrent not connected","qb.ok.tt":"All set: your downloads go through qBittorrent {v}.","qb.mal.tt":"Last Shelf can't talk to qBittorrent. Click to check the settings.",
@@ -752,6 +768,7 @@ pt: {
   "inv.ayuda":"Verifica uma pasta (por exemplo a de downloads do qBittorrent) e diz o que é cada arquivo.","inv.ph":"Pasta, ex. D:\\Torrents","inv.revisar":"Verificar","inv.total":"{n} arquivos","inv.csv":"Lista completa em {c} (abre no Excel).",
   "aj.servidor":"Servidor do catálogo","aj.qbit.ayuda":"Ative no qBittorrent: Ferramentas → Opções → Interface web.","aj.categoria":"Categoria (lastshelf)","aj.usuario":"Usuário","aj.clave":"Senha",
   "aj.carpeta":"Pasta de download (vazio = a do qBittorrent)","aj.nombres":"Usar nomes legíveis («Autor - Título») ao enviar ao qBittorrent","aj.guardar":"Salvar","aj.probar":"Testar qBittorrent",
+  "fon.t":"Segundo plano","fon.p":"O Last Shelf compartilha seus livros só enquanto está aberto. Assim ele continua sem atrapalhar.","fon.auto":"Abrir sozinho ao ligar o computador (sem janela)","fon.ocultar":"Deixar em segundo plano","fon.salir":"Fechar o programa","fon.ya":"Está em segundo plano, sem janela. Para voltar a esta página, abra o LastShelf de novo.","fon.pasando":"Passando para segundo plano…","fon.listo":"Pronto: a janela preta não é mais necessária.","fon.cerrado":"Programa fechado. Parou de baixar e compartilhar. Você já pode fechar esta aba.","fon.ok":"Salvo.","fon.no":"Não abriu de novo. Abra outra vez com dois cliques.",
   "aj.guardado":"Salvo.","aj.probando":"Testando…","aj.no_guardado":"Não foi possível salvar: {e}","aj.conectado":"Conectado ao qBittorrent {v}.","aj.no_conecta":"Não conecta: {e}",
   "sin_servidor":"Não conecto ao servidor do catálogo.","revisar_ajustes":"Ver ajustes",
   "qb.revisando":"qBittorrent…","qb.ok":"qBittorrent conectado","qb.mal":"qBittorrent não conectado","qb.ok.tt":"Tudo pronto: seus downloads passam pelo qBittorrent {v}.","qb.mal.tt":"O Last Shelf não consegue falar com o qBittorrent. Clique para ver os ajustes.",
@@ -849,11 +866,160 @@ TXT.en["pie.gracias"] = "📚 <b>Thanks</b> to Anna's Archive, Library Genesis, 
 TXT.en["pie.aviso"] = "Last Shelf is an independent community project. It is not part of those libraries and does not speak for them. It hosts no books: everyone downloads and shares over BitTorrent at their own responsibility.";
 TXT.pt["pie.gracias"] = "📚 <b>Obrigado</b> ao Anna's Archive, Library Genesis, Z-Library, Sci-Hub e a todos que semeiam: o trabalho deles e os dados que tornaram públicos fazem o Last Shelf possível.";
 TXT.pt["pie.aviso"] = "Last Shelf é um projeto independente da comunidade. Não faz parte dessas bibliotecas nem fala em nome delas. Não hospeda livros: cada um baixa e compartilha por BitTorrent sob sua própria responsabilidade.";
+/* Textos del motor propio. «m:clave» sustituye a «clave» mientras se baje con él (ver t()). */
+Object.assign(TXT.es, {
+  "m:buscar.inicio":"Libros, artículos, cómics, revistas… Marca lo que quieres y Last Shelf baja solo eso.",
+  "m:desc.paso2":"2. Descargar",
+  "m:desc.paso2.ayuda":"Last Shelf baja solo tus archivos, aunque el torrent traiga miles más, y los deja en tu carpeta. Al terminar los sigue <b>compartiendo</b> mientras esté abierto.",
+  "m:desc.enviar":"Descargar",
+  "m:plan.confirmar":"Se bajarán {b} de hasta {t} torrents. ¿Seguimos?",
+  "m:tip.enviar":"Last Shelf baja solo los archivos que elegiste. Puedes cerrar esta página, pero deja el programa abierto: si lo cierras, sigue donde iba al volver a abrirlo.",
+  "m:tip.compartir":"Compartir (seeding) quiere decir que, mientras Last Shelf esté abierto, otras personas pueden bajar de ti los libros que ya tienes. Así los libros siguen disponibles para todos.",
+  "m:mis.carpetas.ayuda":"Añade las carpetas donde ya tienes libros (tu biblioteca de siempre) y aparecerán aquí junto a lo que bajas.",
+  "m:mis.renombrar.ayuda":"Cambia los nombres tipo md5 por «Autor - Título». Sigues compartiendo igual.",
+  "m:mis.resumen":"{n} libros ({b}) · {l} completos · {f} bajando. Mientras Last Shelf esté abierto, los compartes.",
+  "m:inv.ayuda":"Revisa una carpeta (por ejemplo la de descargas) y te dice qué es cada archivo.",
+  "m:aj.carpeta":"vacío = carpeta «LastShelf» en tu carpeta personal",
+  "m:aj.nombres":"Poner nombres legibles («Autor - Título») a lo que bajas",
+  "m:aj.intro":"Last Shelf ya funciona así como está: aquí eliges dónde se guardan tus libros y cómo se bajan.",
+  "m:aj.qbit.ayuda":"Opcional: solo si prefieres que las descargas las lleve qBittorrent. Actívalo ahí en Herramientas → Opciones → Interfaz web.",
+  "m:bv.intro":"Aquí buscas libros, marcas los que quieres y Last Shelf baja solo esos. Así de simple:",
+  "m:bv.p1.t":"No hay nada que instalar",
+  "m:bv.p1":"Last Shelf baja y comparte por sí solo. Si ya usas qBittorrent y lo prefieres, puedes elegirlo en <b>Ajustes</b>.",
+  "m:bv.p2.t":"Tus libros van a tu carpeta",
+  "m:bv.p2":"Se guardan en esta carpeta, que puedes cambiar en <b>Ajustes</b>. Deja el programa abierto para seguir compartiéndolos.",
+  "m:sem.ok":"Añadido: Last Shelf baja el torrent completo y lo comparte. ¡Gracias!",
+  "m:sem.ok_ya":"Ya lo tenías: ahora se baja el torrent completo. ¡Gracias!",
+  "m:don.ayuda":"Dinos cuánto disco quieres prestar. The Last Shelf te da los bloques (de ~1 GB) que menos gente guarda de los torrents a punto de perderse, o torrents completos si caben, y los baja y comparte por ti: no tienes que hacer nada más, solo dejarlo abierto. Cada persona recibe un bloque distinto, así entre muchos se cubre todo. Míralo en thelastshelf.org/map.",
+  "m:don.boton":"Elegir y empezar",
+  "m:don.confirmar":"Last Shelf bajará y compartirá hasta {g} GB de torrents en riesgo, empezando por los que tienen menos seeders. ¿Seguir?",
+  "m:motor.t":"Tus descargas",
+  "m:motor.vacio":"Todavía no hay nada bajando. Cuando pulses «Descargar» en el paso 2, aparecerá aquí.",
+  "m:motor.sin_lt":"Para bajar falta libtorrent: abre una terminal y escribe «pip install libtorrent».",
+  "m:motor.resumen":"Se guardan en {c}. Has compartido {b} con otras personas.",
+  "m:motor.bajado":"{a} de {b} (solo las piezas de lo que elegiste)",
+  "m:motor.paquete":"el torrent entero pesa {p}",
+  "m:tip.motor":"El motor de Last Shelf pide solo las piezas del torrent donde están tus libros, comprueba que estén bien y las sigue compartiendo mientras Last Shelf esté abierto.",
+  "m:gu.motor":"Motor propio",
+  "mis.o.motor":"Motor propio",
+  "motor.bloques":"bloques donados: {n}",
+  "motor.lista":"pidiendo la lista de archivos",
+  "motor.quitar.libros":"¿Quitar «{n}»?\n\nTus libros NO se borran: se quedan en tu disco y en Mis libros. Se deja de compartir y lo que estaba a medias se descarta.",
+  "motor.quitar.donado":"¿Dejar de donar «{n}»?\n\nSe borra de tu disco lo que guardabas de ese torrent.",
+  "met.t":"Cómo se bajan los libros",
+  "met.auto":"Automático (recomendado)",
+  "met.engine":"Motor propio de Last Shelf",
+  "met.ahora.engine":"Ahora baja con el motor propio: no hace falta instalar nada. Tus libros van a {c}.",
+  "met.ahora.qbit":"Ahora baja con qBittorrent.",
+  "met.cerrado":"Last Shelf ya usó qBittorrent aquí y ahora no responde. Ábrelo, o elige «Motor propio de Last Shelf» si ya no lo usas.",
+  "tip.metodo":"Automático: si ya usabas qBittorrent con Last Shelf, sigue con él; si no, baja con su propio motor. Lo que ya tienes no se mueve ni se baja dos veces: cada torrent se queda donde está.",
+  "qb.motor":"Motor propio",
+  "qb.motor.tt":"Todo listo: Last Shelf baja y comparte por sí solo, sin instalar nada más."
+});
+Object.assign(TXT.en, {
+  "m:buscar.inicio":"Books, papers, comics, magazines… Mark what you want and Last Shelf downloads only that.",
+  "m:desc.paso2":"2. Download",
+  "m:desc.paso2.ayuda":"Last Shelf downloads only your files, even if the torrent holds thousands more, and puts them in your folder. When done, it keeps <b>seeding</b> them while it's open.",
+  "m:desc.enviar":"Download",
+  "m:plan.confirmar":"{b} will be downloaded from up to {t} torrents. Continue?",
+  "m:tip.enviar":"Last Shelf downloads only the files you picked. You can close this page, but keep the app open: if you close it, it picks up where it left off next time.",
+  "m:tip.compartir":"Sharing (seeding) means that while Last Shelf is open, other people can download from you the books you already have. That keeps the books available for everyone.",
+  "m:mis.carpetas.ayuda":"Add the folders where you already keep books (your usual library) and they will show up here next to what you download.",
+  "m:mis.renombrar.ayuda":"Renames md5-style files to “Author - Title”. You keep seeding them.",
+  "m:mis.resumen":"{n} books ({b}) · {l} complete · {f} downloading. While Last Shelf is open, you seed them.",
+  "m:inv.ayuda":"Scans a folder (for example your downloads) and tells you what each file is.",
+  "m:aj.carpeta":"empty = a “LastShelf” folder in your home folder",
+  "m:aj.nombres":"Use readable names (“Author - Title”) for what you download",
+  "m:aj.intro":"Last Shelf already works as it is: here you choose where your books are saved and how they are downloaded.",
+  "m:aj.qbit.ayuda":"Optional: only if you'd rather have qBittorrent handle the downloads. Enable it there in Tools → Options → Web UI.",
+  "m:bv.intro":"Here you search for books, mark the ones you want, and Last Shelf downloads only those. That simple:",
+  "m:bv.p1.t":"Nothing to install",
+  "m:bv.p1":"Last Shelf downloads and shares by itself. If you already use qBittorrent and prefer it, you can choose it in <b>Settings</b>.",
+  "m:bv.p2.t":"Your books go to your folder",
+  "m:bv.p2":"They are saved in this folder, which you can change in <b>Settings</b>. Keep the app open to keep sharing them.",
+  "m:sem.ok":"Added: Last Shelf downloads the whole torrent and shares it. Thank you!",
+  "m:sem.ok_ya":"You already had it: now the whole torrent is downloaded. Thank you!",
+  "m:don.ayuda":"Tell us how much disk you want to lend. The Last Shelf gives you the ~1 GB blocks that the fewest people keep from torrents about to be lost, or whole torrents if they fit, and downloads and shares them for you: nothing else to do, just keep it open. Everyone gets a different block, so together we cover everything. See it at thelastshelf.org/map.",
+  "m:don.boton":"Pick and start",
+  "m:don.confirmar":"Last Shelf will download and share up to {g} GB of torrents at risk, starting with the ones with fewest seeders. Continue?",
+  "m:motor.t":"Your downloads",
+  "m:motor.vacio":"Nothing downloading yet. Once you press “Download” in step 2, it will show up here.",
+  "m:motor.sin_lt":"To download you need libtorrent: open a terminal and type “pip install libtorrent”.",
+  "m:motor.resumen":"Saved in {c}. You've shared {b} with other people.",
+  "m:motor.bajado":"{a} of {b} (only the pieces of what you picked)",
+  "m:motor.paquete":"the whole torrent is {p}",
+  "m:tip.motor":"Last Shelf's engine asks only for the torrent pieces that hold your books, checks them and keeps sharing them while Last Shelf is open.",
+  "m:gu.motor":"Built-in engine",
+  "mis.o.motor":"Built-in engine",
+  "motor.bloques":"donated blocks: {n}",
+  "motor.lista":"asking for the file list",
+  "motor.quitar.libros":"Remove “{n}”?\n\nYour books are NOT deleted: they stay on your disk and in My books. It stops being seeded and anything half-downloaded is discarded.",
+  "motor.quitar.donado":"Stop donating “{n}”?\n\nWhat you kept of that torrent is deleted from your disk.",
+  "met.t":"How books are downloaded",
+  "met.auto":"Automatic (recommended)",
+  "met.engine":"Last Shelf's built-in engine",
+  "met.ahora.engine":"Now downloading with the built-in engine: nothing to install. Your books go to {c}.",
+  "met.ahora.qbit":"Now downloading with qBittorrent.",
+  "met.cerrado":"Last Shelf has used qBittorrent here and it isn't answering now. Open it, or choose “Last Shelf's built-in engine” if you no longer use it.",
+  "tip.metodo":"Automatic: if you already used qBittorrent with Last Shelf, it stays with it; otherwise it downloads with its own engine. What you already have is never moved or downloaded twice: each torrent stays where it is.",
+  "qb.motor":"Built-in engine",
+  "qb.motor.tt":"All set: Last Shelf downloads and shares by itself, nothing else to install."
+});
+Object.assign(TXT.pt, {
+  "m:buscar.inicio":"Livros, artigos, quadrinhos, revistas… Marque o que quer e o Last Shelf baixa só isso.",
+  "m:desc.paso2":"2. Baixar",
+  "m:desc.paso2.ayuda":"O Last Shelf baixa só os seus arquivos, mesmo que o torrent traga milhares, e os deixa na sua pasta. Ao terminar, continua <b>compartilhando</b> enquanto estiver aberto.",
+  "m:desc.enviar":"Baixar",
+  "m:plan.confirmar":"Serão baixados {b} de até {t} torrents. Continuar?",
+  "m:tip.enviar":"O Last Shelf baixa só os arquivos que você escolheu. Pode fechar esta página, mas deixe o programa aberto: se fechar, ele continua de onde parou quando abrir de novo.",
+  "m:tip.compartir":"Compartilhar (seeding) quer dizer que, enquanto o Last Shelf estiver aberto, outras pessoas podem baixar de você os livros que você já tem. Assim os livros continuam disponíveis para todos.",
+  "m:mis.carpetas.ayuda":"Adicione as pastas onde já tem livros (sua biblioteca de sempre) e eles aparecem aqui junto com o que você baixa.",
+  "m:mis.renombrar.ayuda":"Troca nomes tipo md5 por «Autor - Título». Você continua compartilhando.",
+  "m:mis.resumen":"{n} livros ({b}) · {l} completos · {f} baixando. Enquanto o Last Shelf estiver aberto, você compartilha.",
+  "m:inv.ayuda":"Verifica uma pasta (por exemplo a de downloads) e diz o que é cada arquivo.",
+  "m:aj.carpeta":"vazio = pasta «LastShelf» na sua pasta pessoal",
+  "m:aj.nombres":"Usar nomes legíveis («Autor - Título») no que você baixa",
+  "m:aj.intro":"O Last Shelf já funciona assim: aqui você escolhe onde ficam seus livros e como são baixados.",
+  "m:aj.qbit.ayuda":"Opcional: só se preferir que o qBittorrent cuide dos downloads. Ative lá em Ferramentas → Opções → Interface web.",
+  "m:bv.intro":"Aqui você busca livros, marca os que quer e o Last Shelf baixa só esses. Simples assim:",
+  "m:bv.p1.t":"Não há nada para instalar",
+  "m:bv.p1":"O Last Shelf baixa e compartilha sozinho. Se você já usa o qBittorrent e prefere ele, pode escolher em <b>Ajustes</b>.",
+  "m:bv.p2.t":"Seus livros vão para a sua pasta",
+  "m:bv.p2":"Eles ficam nesta pasta, que você pode mudar em <b>Ajustes</b>. Deixe o programa aberto para continuar compartilhando.",
+  "m:sem.ok":"Adicionado: o Last Shelf baixa o torrent inteiro e o compartilha. Obrigado!",
+  "m:sem.ok_ya":"Você já tinha: agora o torrent inteiro é baixado. Obrigado!",
+  "m:don.ayuda":"Diga quanto disco quer emprestar. O The Last Shelf te dá os blocos (de ~1 GB) que menos gente guarda dos torrents prestes a se perder, ou torrents inteiros se couberem, e os baixa e compartilha por você: não precisa fazer mais nada, só deixá-lo aberto. Cada pessoa recebe um bloco diferente, assim juntos cobrimos tudo. Veja em thelastshelf.org/map.",
+  "m:don.boton":"Escolher e começar",
+  "m:don.confirmar":"O Last Shelf vai baixar e compartilhar até {g} GB de torrents em risco, começando pelos com menos seeders. Continuar?",
+  "m:motor.t":"Seus downloads",
+  "m:motor.vacio":"Nada baixando ainda. Quando você clicar em «Baixar» no passo 2, aparece aqui.",
+  "m:motor.sin_lt":"Para baixar falta o libtorrent: abra um terminal e digite «pip install libtorrent».",
+  "m:motor.resumen":"Salvos em {c}. Você compartilhou {b} com outras pessoas.",
+  "m:motor.bajado":"{a} de {b} (só as peças do que você escolheu)",
+  "m:motor.paquete":"o torrent inteiro tem {p}",
+  "m:tip.motor":"O motor do Last Shelf pede só as peças do torrent onde estão os seus livros, confere e continua compartilhando enquanto o Last Shelf estiver aberto.",
+  "m:gu.motor":"Motor próprio",
+  "mis.o.motor":"Motor próprio",
+  "motor.bloques":"blocos doados: {n}",
+  "motor.lista":"pedindo a lista de arquivos",
+  "motor.quitar.libros":"Remover «{n}»?\n\nSeus livros NÃO são apagados: ficam no seu disco e em Meus livros. Deixa de ser compartilhado e o que estava pela metade é descartado.",
+  "motor.quitar.donado":"Deixar de doar «{n}»?\n\nO que você guardava desse torrent é apagado do seu disco.",
+  "met.t":"Como os livros são baixados",
+  "met.auto":"Automático (recomendado)",
+  "met.engine":"Motor próprio do Last Shelf",
+  "met.ahora.engine":"Agora baixa com o motor próprio: não precisa instalar nada. Seus livros vão para {c}.",
+  "met.ahora.qbit":"Agora baixa com o qBittorrent.",
+  "met.cerrado":"O Last Shelf já usou o qBittorrent aqui e agora ele não responde. Abra-o, ou escolha «Motor próprio do Last Shelf» se não o usa mais.",
+  "tip.metodo":"Automático: se você já usava o qBittorrent com o Last Shelf, continua com ele; se não, baixa com o próprio motor. O que você já tem não é movido nem baixado duas vezes: cada torrent fica onde está.",
+  "qb.motor":"Motor próprio",
+  "qb.motor.tt":"Tudo pronto: o Last Shelf baixa e compartilha sozinho, sem instalar mais nada."
+});
 const LOCALES = {es:"es", en:"en", pt:"pt-BR"};
 let LANG = localStorage.getItem("idioma") || "es";
 if (!TXT[LANG]) LANG = "es";
+let MOTOR_PROPIO = localStorage.getItem("metodo") === "engine";  // se confirma al arrancar (revisarMetodo)
 function t(k, v) {
-  let s = (TXT[LANG][k] ?? TXT.es[k] ?? k);
+  let s = (MOTOR_PROPIO ? TXT[LANG]["m:" + k] : null) ?? TXT[LANG][k] ?? TXT.es[k] ?? k;
   if (v) for (const [a, b] of Object.entries(v)) s = s.split("{" + a + "}").join(b);
   return s;
 }
@@ -886,6 +1052,31 @@ let ultimaBusqueda = null, tSondeo = null, PESTANA = "todo";
 /* Mensajes que llegan del programa (siempre en español): se traducen aquí al idioma elegido. */
 const MSG = [
   ["^Calcular plan$", "Calculate plan", "Calcular plano"],
+  ["^Descargar libros$", "Download books", "Baixar livros"],
+  ["^(\\d+) torrent\\(s\\) ya los tienes en qBittorrent: se quedan ahí\\.$", "You already have $1 torrent(s) in qBittorrent: they stay there.", "Você já tem $1 torrent(s) no qBittorrent: ficam lá."],
+  ["^El motor de Last Shelf bajará solo lo elegido a (.+)\\.$", "Last Shelf's engine will download only what you picked to $1.", "O motor do Last Shelf vai baixar só o escolhido para $1."],
+  ["^Listos: ([\\d.,]+)\\. Sin lista de archivos todavía: ([\\d.,]+) \\(el motor los sigue buscando solo\\)\\.$", "Ready: $1. Still without a file list: $2 (the engine keeps looking for them by itself).", "Prontos: $1. Ainda sem lista de arquivos: $2 (o motor continua procurando sozinho)."],
+  ["^Se baja en segundo plano y después se sigue compartiendo mientras Last Shelf esté abierto\\.$", "It downloads in the background and then keeps being shared while Last Shelf is open.", "Baixa em segundo plano e depois continua sendo compartilhado enquanto o Last Shelf estiver aberto."],
+  ["^En tu disco solo quedan (.+) para prestar: uso eso\\.$", "Your disk only has $1 left to lend: I'll use that.", "No seu disco só restam $1 para emprestar: uso isso."],
+  ["^Listo\\. Los baja y comparte el motor de Last Shelf \\(los completos, en (.+)\\) mientras lo tengas abierto\\. Míralo en thelastshelf\\.org/map\\. ¡Gracias!$", "Done. Last Shelf's engine downloads and shares them (the whole ones, in $1) while it's open. See it at thelastshelf.org/map. Thank you!", "Pronto. O motor do Last Shelf baixa e compartilha (os completos, em $1) enquanto estiver aberto. Veja em thelastshelf.org/map. Obrigado!"],
+  ["^Te tocan (\\d+) pedazo\\(s\\), (.+) en total, de los torrents con menos seeders:$", "You get $1 piece(s), $2 in total, from the torrents with fewest seeders:", "Você recebe $1 pedaço(s), $2 no total, dos torrents com menos seeders:"],
+  ["^  (.+) · completo · (.+) · (\\d+) seeders$", "  $1 · whole · $2 · $3 seeders", "  $1 · inteiro · $2 · $3 seeders"],
+  ["^  (.+) · bloque (\\d+) de (\\d+) · (.+) · (\\d+) seeders$", "  $1 · block $2 of $3 · $4 · $5 seeders", "  $1 · bloco $2 de $3 · $4 · $5 seeders"],
+  ["^No puedo escribir en la carpeta (.+)\\. Elige otra en Ajustes\\.$", "I can't write to the folder $1. Choose another one in Settings.", "Não consigo escrever na pasta $1. Escolha outra em Ajustes."],
+  ["^No cabe en (.+): hacen falta (.+) y quedan (.+) libres\\.$", "It doesn't fit in $1: $2 needed, $3 free.", "Não cabe em $1: são necessários $2 e restam $3 livres."],
+  ["^Listo: (.+)$", "Ready: $1", "Pronto: $1"],
+  ["^Torrent completo: (.+)$", "Whole torrent ready: $1", "Torrent completo: $1"],
+  ["^  ! (.+): viene así en el torrent, pero no es igual al del catálogo\\.$", "  ! $1: that's how it comes in the torrent, but it doesn't match the catalog's.", "  ! $1: vem assim no torrent, mas não é igual ao do catálogo."],
+  ["^(\\d+) libro\\(s\\) más venían completos en esas piezas: los guardo también como extras\\.$", "$1 more book(s) came whole in those pieces: I'm keeping them too, as extras.", "Mais $1 livro(s) vieram inteiros nessas peças: guardo também como extras."],
+  ["^(.+): borraste su carpeta, así que dejo de compartirlo\\.$", "$1: you deleted its folder, so I'm no longer sharing it.", "$1: você apagou a pasta, então deixo de compartilhar."],
+  ["^(.+): ya puedo seguir\\.$", "$1: I can continue now.", "$1: já posso continuar."],
+  ["^(.+): (.+)\\. Lo reintento cada 30 segundos\\.$", "$1: $2. Retrying every 30 seconds.", "$1: $2. Tento de novo a cada 30 segundos."],
+  ["^no queda espacio en el disco$", "the disk is full", "não há espaço no disco"],
+  ["^no tengo permiso para escribir en esa carpeta$", "no permission to write to that folder", "sem permissão para escrever nessa pasta"],
+  ["^falta un archivo o la carpeta$", "a file or the folder is missing", "falta um arquivo ou a pasta"],
+  ["^el disco no está listo$", "the disk isn't ready", "o disco não está pronto"],
+  ["^el disco está protegido contra escritura$", "the disk is write-protected", "o disco está protegido contra gravação"],
+  ["^error de disco (\\d+)$", "disk error $1", "erro de disco $1"],
   ["^Enviar a qBittorrent$", "Send to qBittorrent", "Enviar ao qBittorrent"],
   ["^Donar espacio$", "Donate space", "Doar espaço"],
   ["^Nombres legibles$", "Readable names", "Nomes legíveis"],
@@ -1573,18 +1764,20 @@ async function estadoMotor() {
   let m; try { m = await api("/api/pieces"); } catch (e) { caja.innerHTML = `<div class="aviso">${esc(e.message)}</div>`; return; }
   if (!m.disponible) { caja.innerHTML = `<div class="aviso">${esc(t("motor.sin_lt"))}</div>`; return; }
   if (!m.torrents.length) { caja.innerHTML = `<p class="gris peq">${esc(t("motor.vacio"))}</p>`; return; }
-  caja.innerHTML = `<p class="peq gris">${esc(t("motor.resumen", {c: m.carpeta, b: humano(m.subido_total)}))}</p>
+  caja.innerHTML = `<p class="peq gris" style="overflow-wrap:anywhere">${esc(t("motor.resumen", {c: m.carpeta, b: humano(m.subido_total)}))}</p>
     <table class="rayas fija t-motor"><tr><th>${t("ficha.torrent")}</th><th>${t("q.progreso")}</th><th class="num">↓</th><th class="num">↑</th><th class="num">${t("q.compartido")}</th><th></th></tr>
-    ${m.torrents.map(x => { const ex = x.detalle.filter(d => d.regalo).length;
-      return `<tr><td title="${esc(x.ruta.split("/").pop())}">${esc(x.ruta.split("/").pop())}<div class="peq gris">${x.metadatos ? "" : esc(t("motor.metadatos"))} ${esc(t("motor.pares", {s: x.seeds, p: x.pares}))}</div></td>
-      <td>${x.quiero_bytes ? `<div class="barra-prog"><i style="width:${x.libros && x.listos >= x.libros ? 100 : (100 * x.tengo_bytes / x.quiero_bytes).toFixed(1)}%"></i></div><div class="peq gris" title="${esc(t("motor.bajado", {a: humano(x.libros && x.listos >= x.libros ? x.quiero_bytes : x.tengo_bytes), b: humano(x.quiero_bytes)}))}${x.paquete_bytes ? " · " + esc(t("motor.paquete", {p: humano(x.paquete_bytes)})) : ""}">${esc(humano(x.libros && x.listos >= x.libros ? x.quiero_bytes : x.tengo_bytes))} / ${esc(humano(x.quiero_bytes))} · ${esc(t("motor.libros", {l: x.listos - Math.min(ex, x.listos), n: x.libros - ex}))}</div>` : esc(t("motor.libros", {l: x.listos - Math.min(ex, x.listos), n: x.libros - ex}))}${ex ? ` <span class="chip">${esc(t("motor.extras", {x: ex}))}</span>` : ""}${x.errores ? ` <span class="chip rojo">⚠ ${x.errores}</span>` : ""}</td>
+    ${m.torrents.map(x => { const ex = x.extras, corto = x.ruta.split("/").pop();
+      const cuenta = MOTOR_PROPIO && !x.libros ? (x.bloques_donados ? t("motor.bloques", {n: x.bloques_donados}) : t("motor.lista"))
+        : t("motor.libros", {l: x.listos - Math.min(ex, x.listos), n: x.libros - ex});
+      return `<tr><td title="${esc(corto)}">${x.donado ? "💚 " : ""}${esc(corto)}<div class="peq gris">${x.metadatos ? "" : esc(t("motor.metadatos"))} ${esc(t("motor.pares", {s: x.seeds, p: x.pares}))}</div></td>
+      <td>${x.quiero_bytes ? `<div class="barra-prog"><i style="width:${x.libros && x.listos >= x.libros ? 100 : (100 * x.tengo_bytes / x.quiero_bytes).toFixed(1)}%"></i></div><div class="peq gris" title="${esc(t("motor.bajado", {a: humano(x.libros && x.listos >= x.libros ? x.quiero_bytes : x.tengo_bytes), b: humano(x.quiero_bytes)}))}${x.paquete_bytes ? " · " + esc(t("motor.paquete", {p: humano(x.paquete_bytes)})) : ""}">${esc(humano(x.libros && x.listos >= x.libros ? x.quiero_bytes : x.tengo_bytes))} / ${esc(humano(x.quiero_bytes))} · ${esc(cuenta)}</div>` : esc(cuenta)}${ex ? ` <span class="chip">${esc(t("motor.extras", {x: ex}))}</span>` : ""}${x.errores ? ` <span class="chip rojo">⚠ ${x.errores}</span>` : ""}${x.fallo ? `<div class="chip rojo" style="margin:4px 0 0;white-space:normal">⚠ ${esc(trMsg(x.fallo))}</div>` : ""}</td>
       <td class="num">${humano(x.bajada)}/s</td><td class="num">${humano(x.subida)}/s</td><td class="num">${humano(x.subido_total)}</td>
-      <td><button class="btn chico" data-quitar-motor="${x.btih}">${esc(t("motor.quitar"))}</button></td></tr>`; }).join("")}</table>
+      <td><button class="btn chico" data-quitar-motor="${x.btih}" data-nombre="${esc(corto)}" data-tipo="${x.conserva ? "libros" : x.donado ? "donado" : ""}">${esc(t("motor.quitar"))}</button></td></tr>`; }).join("")}</table>
     ${m.log.length ? `<details><summary class="peq gris">${esc(t("motor.registro"))}</summary><div class="log">${esc(trLog(m.log))}</div></details>` : ""}`;
 }
 document.addEventListener("click", async e => {
   const b = e.target.closest("[data-quitar-motor]"); if (!b) return;
-  if (!confirm(t("motor.quitar.conf"))) return;
+  if (!confirm(b.dataset.tipo ? t("motor.quitar." + b.dataset.tipo, {n: b.dataset.nombre}) : t("motor.quitar.conf"))) return;
   try { await api("/api/pieces/remove", {btih: b.dataset.quitarMotor}); estadoMotor(); } catch (err) { aviso(err.message); }
 });
 function pintarPlan(p) {
@@ -1631,13 +1824,13 @@ $("#enviar").onclick = async () => {
     if (!confirm(t("plan.confirmar", {t: miles($("#max-t").value || p.resumen.torrents), b: humano(p.resumen.bytes)}))) return;
     const pq = p.resumen.paquetes_incluidos;
     if (pq && pq.torrents && !confirm(t("plan.confirmar_paq", {b: humano(pq.bytes), t: pq.torrents}))) return;
-    await api("/api/download", {max_torrents: +$("#max-t").value || 0}); sondearTarea("Enviar a qBittorrent", estadoQbit);
+    const r = await api("/api/download", {max_torrents: +$("#max-t").value || 0}); sondearTarea(r.tarea || "Enviar a qBittorrent", () => { estadoQbit(); estadoMotor(); });
   } catch (e) { aviso(e.message); }
 };
 $("#donar").onclick = async () => {
   const gb = +$("#don-gb").value || 0; if (gb <= 0) return;
   if (!confirm(t("don.confirmar", {g: miles(gb)}))) return;
-  try { await api("/api/donate", {gb}); sondearTarea("Donar espacio", estadoQbit); } catch (e) { aviso(e.message); }
+  try { await api("/api/donate", {gb}); sondearTarea("Donar espacio", () => { estadoQbit(); estadoMotor(); }); } catch (e) { aviso(e.message); }
 };
 $("#parar").onclick = () => api("/api/task/stop", {}).then(() => aviso(t("parando")));
 function sondearTarea(nombre, alAcabar) {
@@ -1651,6 +1844,10 @@ function sondearTarea(nombre, alAcabar) {
   tick();
 }
 async function estadoQbit() {
+  const m = await revisarMetodo();
+  const sobra = MOTOR_PROPIO && !(m && m.qbit_usado && m.qbit && m.qbit.ok);  // nada que enseñar de qBittorrent
+  $("#qbit").classList.toggle("oculto", sobra);
+  if (sobra) return;
   try {
     const q = await api("/api/qbit/status"), tr = q.transfer || {};
     marcarQbit(true, q.version);
@@ -1819,13 +2016,40 @@ document.addEventListener("keydown", e => {
 });
 
 /* ================================================================ ajustes */
-const CAMPOS = ["servidor","servidor_clave","qbit_url","qbit_usuario","qbit_clave","carpeta","categoria","carpeta_piezas"];
+const CAMPOS = ["metodo_descarga","servidor","servidor_clave","qbit_url","qbit_usuario","qbit_clave","carpeta","categoria","carpeta_piezas"];
 const CASILLAS = ["nombres_legibles", "piezas", "extras", "estadisticas_anonimas"];
 async function cargarAjustes() {
   const c = await api("/api/config");
   CAMPOS.forEach(k => $("#c-" + k).value = c[k] || "");
   CASILLAS.forEach(k => $("#c-" + k).checked = c[k] !== false);
+  await revisarMetodo(); verSeccionQbit(); verFondo();
 }
+// segundo plano y arranque con Windows
+async function verFondo() {
+  const f = await api("/api/background").catch(() => null);
+  $("#aj-fondo").classList.toggle("oculto", !(f && f.available)); if (!f) return;
+  $("#fon-auto").checked = f.autostart; $("#fon-ya").classList.toggle("oculto", !f.hidden); $("#fon-ocultar").classList.toggle("oculto", f.hidden);
+}
+$("#fon-auto").onchange = async ev => {
+  try { await api("/api/background", {autostart: ev.target.checked}); $("#fon-msg").textContent = t("fon.ok"); }
+  catch (e) { ev.target.checked = !ev.target.checked; $("#fon-msg").textContent = t("aj.no_guardado", {e: e.message}); }
+};
+$("#fon-ocultar").onclick = async () => {
+  $("#fon-ocultar").disabled = true; $("#fon-msg").textContent = t("fon.pasando"); let listo = false;
+  try { await api("/api/background", {action: "hide"}); } catch (e) { $("#fon-msg").textContent = e.message; $("#fon-ocultar").disabled = false; return; }
+  for (let i = 0; i < 50 && !listo; i++) { await new Promise(r => setTimeout(r, 1000)); listo = ((await api("/api/background").catch(() => null)) || {}).hidden; }
+  $("#fon-ocultar").disabled = false; $("#fon-msg").textContent = t(listo ? "fon.listo" : "fon.no"); if (listo) verFondo();
+};
+$("#fon-salir").onclick = async () => {
+  try { await api("/api/background", {action: "quit"}); $("#fon-msg").textContent = t("fon.cerrado"); $("#fon-ocultar").disabled = $("#fon-salir").disabled = $("#fon-auto").disabled = true; }
+  catch (e) { $("#fon-msg").textContent = e.message; }
+};
+// con el motor propio elegido, los datos de qBittorrent sobran
+function verSeccionQbit() {
+  const sin = $("#c-metodo_descarga").value === "engine";
+  $("#aj-qbit").classList.toggle("oculto", sin); $("#c-probar").classList.toggle("oculto", sin);
+}
+$("#c-metodo_descarga").onchange = verSeccionQbit;
 async function guardarAjustes() {
   const c = {}; CAMPOS.forEach(k => c[k] = /clave/.test(k) ? $("#c-" + k).value : $("#c-" + k).value.trim());
   CASILLAS.forEach(k => c[k] = $("#c-" + k).checked);
@@ -1837,13 +2061,37 @@ $("#c-probar").onclick = async () => {
   try { await guardarAjustes(); } catch (e) { $("#c-msg").textContent = t("aj.no_guardado", {e: e.message}); return; }
   try { const r = await api("/api/qbit/test", {}); $("#c-msg").textContent = t("aj.conectado", {v: r.version}); marcarQbit(true, r.version); }
   catch (e) { $("#c-msg").textContent = t("aj.no_conecta", {e: e.message}); marcarQbit(false); }
+  await revisarMetodo();
 };
 
 /* ================================================================ estado de qBittorrent (pastilla) y guía rápida */
 let QBIT = null; // null = sin comprobar; {ok, v}
 function marcarQbit(ok, v) { QBIT = {ok, v}; pintarQbit(); }
-async function revisarQbit() { try { marcarQbit(true, (await api("/api/qbit/status")).version); } catch { marcarQbit(false); } }
+let METODO = null;  // {elegido, activo, qbit, qbit_usado, carpeta} según el programa
+async function revisarMetodo() {
+  const m = await api("/api/method").catch(() => null);
+  if (!m) return METODO;
+  METODO = m;
+  const propio = m.activo === "engine";
+  localStorage.setItem("metodo", m.activo);
+  if (propio !== MOTOR_PROPIO) { MOTOR_PROPIO = propio; traducirPagina(); if (!ultimaBusqueda) pintarInicio(); }
+  pintarQbit();
+  return m;
+}
+async function revisarQbit() { await revisarMetodo(); if (MOTOR_PROPIO) return; try { marcarQbit(true, (await api("/api/qbit/status")).version); } catch { marcarQbit(false); } }
 function pintarQbit() {
+  const m = METODO;
+  $("#met-ahora").textContent = !m ? "" : m.activo === "engine" ? (m.motor ? t("met.ahora.engine", {c: m.carpeta}) : t("motor.sin_lt"))
+    : m.qbit && !m.qbit.ok ? t(m.elegido === "auto" ? "met.cerrado" : "qb.mal") : t("met.ahora.qbit");
+  if (MOTOR_PROPIO) {
+    const listo = !m || m.motor, q = $("#estado-qbit");
+    q.classList.toggle("ok", listo); q.classList.toggle("mal", !listo);
+    q.querySelector(".txt").textContent = t("qb.motor"); q.title = t(listo ? "qb.motor.tt" : "motor.sin_lt");
+    q.setAttribute("aria-label", q.title); q.href = "#download";
+    document.querySelectorAll(".pasos li.qb").forEach(li => li.classList.toggle("hecho", listo));
+    $("#bv-qbit").innerHTML = m ? `<code style="overflow-wrap:anywhere">${esc(m.carpeta)}</code>` : "";
+    return;
+  }
   const ok = !!(QBIT && QBIT.ok), mal = !!(QBIT && !QBIT.ok), p = $("#estado-qbit");
   p.classList.toggle("ok", ok); p.classList.toggle("mal", mal);
   p.querySelector(".txt").textContent = ok || mal ? "qBittorrent" : t("qb.revisando"); // el color dice el estado; el detalle va en el title
@@ -1921,7 +2169,8 @@ async function iniciar() {
   if (INFO.local) LISTAS = await api("/api/lists").catch(() => LISTAS);
   ir();
   if (INFO.local) {
-    if (location.hash.slice(1).split("/")[0] !== "download") revisarQbit(); // en Descargar ya lo consulta estadoQbit
+    if (location.hash.slice(1).split("/")[0] !== "download") await revisarQbit(); // en Descargar ya lo consulta estadoQbit
+    else await revisarMetodo();
     if (!localStorage.getItem("bienvenida_vista")) abrirBienvenida();
   }
 }

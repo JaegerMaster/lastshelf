@@ -16,6 +16,7 @@
 <meta property="og:image" content="https://thelastshelf.org/social.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <style>
+html{scrollbar-gutter:stable}
 :root{--fondo:#14110d;--fondo2:#1c1813;--carta:#221d17;--linea:#3a3128;--tinta:#f3ece2;--suave:#b9ad9c;--tenue:#8a7f70;--ambar:#f59e0b;--ambar2:#fbbf24;--verde:#10b981;
   --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;--sans:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
 *{box-sizing:border-box}
@@ -59,7 +60,7 @@ td.quien b{font-size:16.5px}
 .barra nav.menu{display:flex;gap:18px;margin-left:auto;font-size:15px}
 .barra nav.menu a{color:var(--suave);white-space:nowrap}.barra nav.menu a:hover{color:var(--tinta);text-decoration:none}
 .barra nav.menu a.dl{color:var(--ambar2);font-weight:700}.barra nav.menu a.aqui{color:var(--tinta);box-shadow:inset 0 -2px 0 var(--ambar)}
-@media (max-width:1020px){.barra .ancho{flex-wrap:wrap;height:auto;padding-top:10px;padding-bottom:0;row-gap:6px}
+@media (max-width:1180px){.barra .ancho{flex-wrap:wrap;height:auto;padding-top:10px;padding-bottom:0;row-gap:6px}
   .barra nav.menu{display:flex!important;order:3;width:100%;margin:0;overflow-x:auto;padding-bottom:10px;scrollbar-width:none}
   .barra select{margin-left:auto}}
 
@@ -77,7 +78,7 @@ td.quien b{font-size:16.5px}
 .barra select{background:var(--carta);color:var(--tinta);border:1px solid var(--linea);border-radius:8px;padding:5px 8px;font:inherit;font-size:14px;flex:none}
 .barra .marca span{display:none}
 .barra .marca,.barra nav.menu{line-height:24px}
-@media (max-width:1020px){.barra>.ancho{flex-wrap:wrap;height:auto;padding-top:10px;padding-bottom:0;row-gap:6px}
+@media (max-width:1180px){.barra>.ancho{flex-wrap:wrap;height:auto;padding-top:10px;padding-bottom:0;row-gap:6px}
   .barra nav.menu{display:flex!important;order:3;width:100%;margin:0;overflow-x:auto;padding-bottom:10px;scrollbar-width:none}
   .barra select{margin-left:auto}}
 </style>
@@ -86,6 +87,7 @@ td.quien b{font-size:16.5px}
 <header class="barra"><div class="ancho">
   <a class="marca" href="../"><img src="../logo.svg" alt="">The Last Shelf <span data-t="guardianes">Guardians</span></a>
   <nav class="menu">
+    <a href="../search/" data-n="buscar">Search</a>
     <a href="../#how" data-n="como">How it works</a>
     <a href="../#shelf" data-n="estante">The shelf</a>
     <a href="../#preservation" data-n="pres">Preservation</a>
@@ -183,9 +185,9 @@ cargar();
 <script>
 // menú común: traduce según el idioma de la página y marca dónde estás
 (function () {
-  const N = {en: {como: "How it works", estante: "The shelf", pres: "Preservation", donar: "Donate", comunidad: "Community", mapa: "Map", guardianes: "Guardians", codigo: "Code", descargar: "Download"},
-    es: {como: "Cómo funciona", estante: "El estante", pres: "Preservación", donar: "Donar", comunidad: "Comunidad", mapa: "Mapa", guardianes: "Guardianes", codigo: "Código", descargar: "Descargar"},
-    pt: {como: "Como funciona", estante: "A estante", pres: "Preservação", donar: "Doar", comunidad: "Comunidade", mapa: "Mapa", guardianes: "Guardiões", codigo: "Código", descargar: "Baixar"}};
+  const N = {en: {buscar: "Search", como: "How it works", estante: "The shelf", pres: "Preservation", donar: "Donate", comunidad: "Community", mapa: "Map", guardianes: "Guardians", codigo: "Code", descargar: "Download"},
+    es: {buscar: "Buscar", como: "Cómo funciona", estante: "El estante", pres: "Preservación", donar: "Donar", comunidad: "Comunidad", mapa: "Mapa", guardianes: "Guardianes", codigo: "Código", descargar: "Descargar"},
+    pt: {buscar: "Buscar", como: "Como funciona", estante: "A estante", pres: "Preservação", donar: "Doar", comunidad: "Comunidade", mapa: "Mapa", guardianes: "Guardiões", codigo: "Código", descargar: "Baixar"}};
   const pinta = () => { const l = N[document.documentElement.lang] || N.en; document.querySelectorAll("nav.menu [data-n]").forEach(a => a.textContent = l[a.dataset.n]); };
   const aqui = location.pathname.split("/").filter(Boolean)[0];
   document.querySelectorAll("nav.menu a").forEach(a => { if (aqui && a.getAttribute("href") === "../" + aqui + "/") a.classList.add("aqui"); });

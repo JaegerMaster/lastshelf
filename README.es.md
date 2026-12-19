@@ -32,7 +32,7 @@ copia más que sobrevive: *el último estante en pie.*
 
 ### 🎯 Solo lo que eliges
 Marca libros con **Quiero**, toma *todo de este autor* o escribe **reglas** (idioma, formato, saga,
-editorial, año, tamaño…). qBittorrent baja solo esos archivos, nunca el torrent entero.
+editorial, año, tamaño…). Se bajan solo esos archivos, nunca el torrent entero.
 
 </td>
 <td width="50%" valign="top">
@@ -89,14 +89,15 @@ Español, English y Português; modo claro y oscuro.
 flowchart LR
     A["🔎 Buscar<br>157M registros"] --> B["✅ Elegir<br>libros o reglas"]
     B --> C["🧮 Plan<br>qué torrents, qué archivos"]
-    C --> D["⬇ qBittorrent<br>solo esos archivos"]
+    C --> D["⬇ Motor propio o qBittorrent<br>solo esos archivos"]
     C --> E["🧩 Motor de piezas<br>libros dentro de paquetes"]
     D --> F["📖 Leer<br>y seguir compartiendo"]
     E --> F
 ```
 
 El catálogo vive en los servidores del proyecto (con espejos), así que nadie tiene que bajarlo: el
-programa le pregunta qué es cada libro y en qué torrent está, y luego habla con tu qBittorrent.
+programa le pregunta qué es cada libro y en qué torrent está, y luego lo baja con su motor
+propio, o con tu qBittorrent si lo prefieres.
 
 ## 🖼️ Por dentro
 
@@ -115,8 +116,9 @@ programa le pregunta qué es cada libro y en qué torrent está, y luego habla c
 
 ## 🚀 Empezar
 
-Necesitas **[qBittorrent](https://www.qbittorrent.org/) 4.5+** con la interfaz web activada
-(Herramientas → Opciones → **Interfaz web**; puedes marcar "Omitir autenticación para clientes en localhost").
+No hay que instalar nada más: el programa baja y comparte solo. ¿Ya usas
+**[qBittorrent](https://www.qbittorrent.org/) 4.5+**? Activa su interfaz web (Herramientas → Opciones → **Interfaz web**)
+y el programa lo usará; tú eliges en **Ajustes**.
 
 | | Cómo | |
 |---|---|---|
@@ -126,10 +128,12 @@ Necesitas **[qBittorrent](https://www.qbittorrent.org/) 4.5+** con la interfaz w
 
 Se abre en tu navegador en http://127.0.0.1:8765. Después:
 
-1. **Ajustes** → la dirección de tu qBittorrent → **Probar**.
-2. **Buscar** y marca libros con **Quiero**, o pon **Reglas**.
-3. **Descargar** → *Calcular plan* → *Enviar a qBittorrent*.
-4. Lee y organiza todo en **Mis libros**.
+1. **Buscar** y marca libros con **Quiero**, o pon **Reglas**.
+2. **Descargar** → *Calcular plan* → descargar.
+3. Lee y organiza todo en **Mis libros**.
+
+En Windows, **Ajustes → Segundo plano** lo deja compartiendo sin la ventana y puede abrirlo al
+encender la computadora (viene apagado).
 
 ### 🐳 Docker
 
@@ -151,8 +155,8 @@ trae la SHA-256 de sus archivos y el enlace a su registro de compilación. En Wi
 certutil -hashfile LastShelf.exe SHA256
 ```
 
-El programa no pide permisos de administrador, no instala servicios, solo habla con el catálogo y
-con tu qBittorrent, y se quita borrando su carpeta.
+El programa no pide permisos de administrador, no instala servicios, solo habla con el catálogo, la red
+de torrents y tu qBittorrent si lo usas, y se quita borrando su carpeta.
 
 ## 🗂️ El catálogo
 
