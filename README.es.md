@@ -74,9 +74,9 @@ Eliges un apodo y te llevas un token: **sin correo ni contraseña.** Foro en
 <td valign="top">
 
 ### 🔒 Tuyo y privado
-Tus listas y ajustes se quedan en tu computadora. Sin cuentas, sin rastreo, sin anuncios. Lo único que
-el programa comparte es un conteo anónimo de lo que siembra (libros, bytes, torrents) para ver la salud
-del proyecto; se apaga con `"anonymous_stats": false` en `data/config.json`.
+Tus listas y ajustes se quedan en tu computadora. Sin cuentas, sin rastreo, sin anuncios. Las estadísticas
+anónimas vienen apagadas; tú decides si las enciendes en Ajustes. Para ponerles título y portada, el programa le pregunta
+al catálogo por tus archivos usando su huella.
 Español, English y Português; modo claro y oscuro.
 
 </td>

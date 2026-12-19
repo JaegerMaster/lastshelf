@@ -73,9 +73,8 @@ Pick a nickname and get a token: **no email, no password.** Forum at
 <td valign="top">
 
 ### 🔒 Yours, and private
-Your lists and settings stay on your computer. No accounts, no tracking, no ads. The only thing the app
-shares is an anonymous count of what it seeds (books, bytes, torrents), to show the project's health;
-turn it off with `"anonymous_stats": false` in `data/config.json`.
+Your lists and settings stay on your computer. No accounts, no tracking, no ads. Anonymous stats are off
+until you turn them on in Settings. To show titles and covers, the app asks the catalog about your files by hash.
 English, Español and Português; light and dark.
 
 </td>

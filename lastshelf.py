@@ -55,11 +55,11 @@ CONFIG_DEF = {
     "servidor_clave": "",  # si el servidor del catálogo tiene clave
     # cada 30 min manda al catálogo solo 3 números anónimos (libros, bytes y torrents que compartes) y la
     # versión, con un id al azar de esta instalación: sin IP guardada, sin nombres de libros. false = no mandar.
-    "estadisticas_anonimas": True,
+    "estadisticas_anonimas": False,  # apagadas hasta que tú las enciendas
     # en el mapa de torrents de la web: mostrar tu apodo junto a las piezas que guardas (si no, «anonymous»)
     "apodo_en_mapa": False,
 }
-VERSION = "1.4.0"
+VERSION = "1.4.1"
 DONADOS = "-donated"  # sufijo de la categoría de qBittorrent para lo que prestas
 
 
@@ -73,7 +73,7 @@ ARCHIVOS = {"listas.json": "lists.json", "reglas.json": "rules.json", "fichas.js
 CLAVES = {
     "config.json": {"metodo_descarga": "download_method", "servidor": "server", "servidor_clave": "server_key", "qbit_usuario": "qbit_user", "qbit_clave": "qbit_password",
                     "carpeta": "folder", "categoria": "category", "nombres_legibles": "readable_names", "piezas": "pieces",
-                    "puerto_piezas": "pieces_port", "carpeta_piezas": "pieces_folder", "estadisticas_anonimas": "anonymous_stats", "apodo_en_mapa": "nickname_on_map"},
+                    "puerto_piezas": "pieces_port", "carpeta_piezas": "pieces_folder", "estadisticas_anonimas": "share_stats", "apodo_en_mapa": "nickname_on_map"},
     "listas.json": {"quiero": "want", "no_quiero": "dont_want"},
     "reglas.json": {"incluir": "include", "excluir": "exclude", "siempre": "always"},
 }
@@ -2086,7 +2086,7 @@ class Local(BaseHTTPRequestHandler):
                         c[k] = b[k]
                 guardar_json("config.json", c)
                 inst = (leer_json("instalacion.json", {}) or {}).get("id")
-                if "apodo_en_mapa" in b and inst and c.get("estadisticas_anonimas", True):
+                if "apodo_en_mapa" in b and inst and c.get("estadisticas_anonimas", False):
                     threading.Thread(target=_sin_error, args=(_avisar_piezas, inst), daemon=True).start()
                 return self.responder({"ok": True})
             if u.path == "/api/carpetas":
@@ -2336,11 +2336,11 @@ def _bytes_reales(qb, t):
 
 def subir_tapa(md5):
     """Si el catálogo no tiene portada de un libro que tienes, le manda la que trae el propio archivo.
-    Solo la imagen y el md5, sin ningún dato tuyo. Se apaga con anonymous_stats = false."""
+    Solo la imagen y el md5, sin ningún dato tuyo. Solo si encendiste share_stats."""
     import base64
     md5 = (md5 or "").lower()
     ruta_l = (_MIS.get("con_tapa") or {}).get(md5)
-    if not ruta_l or not config().get("estadisticas_anonimas", True):
+    if not ruta_l or not config().get("estadisticas_anonimas", False):
         return None
     r = tapa_de_archivo(ruta_l)
     if not r or len(r[0]) > 6_000_000:
@@ -2381,12 +2381,12 @@ def _latido_guardian():
 
 
 def _latidos():
-    """Latido anónimo para que el proyecto sepa cuánta gente comparte y cuánto (ver estadisticas_anonimas)."""
+    """Latido anónimo para que el proyecto sepa cuánta gente comparte y cuánto. Solo si lo encendiste (share_stats)."""
     import secrets
     time.sleep(120)
     while True:
         try:
-            if config().get("estadisticas_anonimas", True):
+            if config().get("estadisticas_anonimas", False):
                 inst = leer_json("instalacion.json", {}) or {}
                 if not inst.get("id"):
                     inst = {"id": secrets.token_hex(16)}
