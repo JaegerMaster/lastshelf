@@ -419,11 +419,15 @@ def clave_de(nombre):
 
 
 def descargar_plan(plan, qb, carpeta=None, categoria="lastshelf", max_torrents=None, espera=900,
-                   sumar=False, log=print, parar=None, conocidas=None):
+                   sumar=False, log=print, parar=None, conocidas=None, unchosen=None, save_unchosen=None):
     """Mete el plan en qBittorrent marcando solo los archivos elegidos. Devuelve (listos, pendientes).
     conocidas: {"hash:índice": clave} de archivos que ya renombramos (su nombre ya no lleva el md5).
     En torrents que ya estaban en qBittorrent no se desmarca nada: solo se suman archivos."""
     conocidas = conocidas or {}
+    # Torrents we added whose files were never chosen (closed, stopped or timed out before that). They still have
+    # every file marked, so they must be treated as new: otherwise the whole torrent would be downloaded.
+    unchosen = set(unchosen or ())
+    save_unchosen = save_unchosen or (lambda s: None)
     ts = [t for t in plan["torrents"] if t.get("btih")]
     if max_torrents:
         ts = ts[:max_torrents]
@@ -434,8 +438,10 @@ def descargar_plan(plan, qb, carpeta=None, categoria="lastshelf", max_torrents=N
     for n, t in enumerate(ts, 1):
         h = t["btih"].lower()
         if qb.info(h) is None:
+            unchosen.add(h)
+            save_unchosen(unchosen)  # before adding it, in case we are closed right after
             qb.agregar(t["magnet"], carpeta, categoria)
-        else:
+        elif h not in unchosen:
             previos.add(h)
         pendientes[h] = t
         if n % 50 == 0:
@@ -443,7 +449,12 @@ def descargar_plan(plan, qb, carpeta=None, categoria="lastshelf", max_torrents=N
     log(f"Esperando la lista de archivos de {len(pendientes):,} torrents (puede tardar unos minutos)...")
     limite = time.time() + espera
     listos = 0
-    while pendientes and time.time() < limite and not (parar and parar.is_set()):
+    while pendientes and not (parar and parar.is_set()):
+        if time.time() >= limite:
+            # on a network drive qBittorrent can take long to check big torrents: wait while it is at it
+            if not any(x["state"].startswith("checking") and x["hash"].lower() in pendientes
+                       for x in json.loads(qb.get("/api/v2/torrents/info"))):
+                break
         for h in list(pendientes):
             fs = qb.archivos(h)
             if not fs:
@@ -462,12 +473,16 @@ def descargar_plan(plan, qb, carpeta=None, categoria="lastshelf", max_torrents=N
             if not si:
                 if h not in previos:
                     qb.prioridad(h, idx, 0)  # que no baje nada por accidente
+                    unchosen.discard(h)
+                    save_unchosen(unchosen)
                 log(f"  ! {t['ruta'].split('/')[-1]}: el libro no está dentro de este torrent "
                     "(el catálogo de AA se equivoca a veces); no se baja nada de él.")
                 continue
             if no and not sumar and h not in previos:
                 qb.prioridad(h, no, 0)
             qb.prioridad(h, si, 1)
+            unchosen.discard(h)
+            save_unchosen(unchosen)
             qb.arrancar(h)
             listos += 1
             peso = sum(f["size"] for i, f in zip(idx, fs) if i in ssi)

@@ -195,6 +195,9 @@ td.num,th.num{text-align:right;white-space:nowrap}
 .cifras{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0}
 .cifras .caja{padding:12px 16px}
 .log{background:#111827;color:#d1d5db;font:12.5px/1.5 ui-monospace,Consolas,monospace;padding:10px 12px;border-radius:8px;max-height:260px;overflow:auto;white-space:pre-wrap;margin-top:12px}
+.update-bar{background:var(--ambar-claro);color:#78350f;padding:9px 16px;font-size:14px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:center}
+.update-bar.oculto,.update-bar .oculto{display:none}
+.update-bar a,.update-bar .enlace{color:inherit;text-decoration:underline}
 .aviso{background:var(--ambar-claro);color:#78350f;border-radius:8px;padding:10px 14px;font-size:14px;margin:10px 0}
 .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(8px);background:#111827;color:#fff;padding:10px 18px;border-radius:999px;font-size:14px;z-index:60;opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;box-shadow:0 8px 24px rgba(0,0,0,.25)}
 .toast.ver{opacity:1;transform:translateX(-50%)}
@@ -287,7 +290,7 @@ td.num,th.num{text-align:right;white-space:nowrap}
 :root[data-tema="oscuro"] .res .abajo{color:#d1d5db}
 :root[data-tema="oscuro"] .barra-prog{background:#2a2f3a}
 :root[data-tema="oscuro"] .tapa .falsa{filter:brightness(.82)}
-:root[data-tema="oscuro"] .aviso{color:var(--ambar)}
+:root[data-tema="oscuro"] .aviso,:root[data-tema="oscuro"] .update-bar{color:var(--ambar)}
 :root[data-tema="oscuro"] .info::after{background:#374151;border:1px solid #4b5563}
 :root[data-tema="oscuro"] .modal{background:rgba(0,0,0,.65)}
 :root[data-tema="oscuro"] .log{background:#0b0d11;border:1px solid var(--linea)}
@@ -346,6 +349,7 @@ table.t-motor th:nth-child(6){width:11%}
     <select id="idioma" title="Idioma / Language"><option value="es">Español</option><option value="en">English</option><option value="pt">Português</option></select>
   </div>
 </div></header>
+<div class="update-bar oculto" id="update-bar" role="status"><span id="update-text"></span> <button class="btn pri" id="update-go" type="button"></button> <a id="update-page" target="_blank" rel="noopener" data-t="up.page"></a> <button class="enlace" id="update-later" type="button" data-t="up.later"></button></div>
 
 <main>
 <!-- BUSCAR -->
@@ -537,6 +541,12 @@ table.t-motor th:nth-child(6){width:11%}
     <label class="peq check"><input type="checkbox" id="fon-auto"> <span data-t="fon.auto"></span></label>
     <p class="gris peq oculto" id="fon-ya" data-t="fon.ya"></p>
     <div class="botonera"><button class="btn" id="fon-ocultar" type="button" data-t="fon.ocultar"></button> <button class="btn" id="fon-salir" type="button" data-t="fon.salir"></button> <span id="fon-msg" class="peq gris" role="status"></span></div>
+  </div>
+  <div class="caja local" style="max-width:680px;margin-top:16px" id="set-update">
+    <h3 style="margin-top:0" data-t="up.t"></h3>
+    <p class="gris peq" style="margin-top:0" id="up-now"></p>
+    <label class="peq check"><input type="checkbox" id="c-check_updates"> <span data-t="up.auto"></span></label>
+    <div class="botonera"><button class="btn" id="up-check" type="button" data-t="up.check"></button> <span id="up-msg" class="peq gris" role="status"></span></div>
   </div>
   <div class="caja local" style="max-width:680px;margin-top:16px" id="aj-com"></div>
 </section>
@@ -870,6 +880,12 @@ Object.assign(TXT.es, {"mis.m.todo":"¿Por qué lo tengo? (todo)","mis.m.quiero"
 Object.assign(TXT.en, {"mis.m.todo":"Why do I have it? (all)","mis.m.quiero":"The ones I wanted","mis.m.reglas":"From my rules","mis.m.extra":"Extras (came in the pieces)","mis.m.donado":"Donated (whole torrents)","mis.m.carpeta":"My folders"});
 Object.assign(TXT.pt, {"mis.m.todo":"Por que eu tenho? (tudo)","mis.m.quiero":"Os que eu quis","mis.m.reglas":"Pelas minhas regras","mis.m.extra":"Extras (vieram nas peças)","mis.m.donado":"Doados (torrents inteiros)","mis.m.carpeta":"Minhas pastas"});
 TXT.es["pie.gracias"] = "📚 <b>Gracias</b> a Anna's Archive, Library Genesis, Z-Library, Sci-Hub y a toda la gente que siembra: su trabajo y los datos que hicieron públicos hacen posible Last Shelf.";
+Object.assign(TXT.es, {"up.t": "Actualizaciones", "up.have": "Tienes la versión {v}.", "up.auto": "Avisarme cuando haya una versión nueva (solo se le pregunta a nuestro sitio, sin datos tuyos)", "up.check": "Buscar ahora", "up.latest": "Ya tienes la más nueva.", "up.new": "Hay una versión nueva: {v} (tienes la {c}).", "up.go": "Actualizar", "up.page": "Ver qué cambia", "up.get": "Descargarla", "up.later": "Ahora no", "up.doing": "Actualizando… el programa se cierra y se abre solo. No cierres esta página.", "up.fail": "No se pudo actualizar: {e}", "up.slow": "Está tardando. Abre LastShelf.exe otra vez y recarga esta página.", "up.busy": "Primero deja que termine la tarea de Descargar."});
+Object.assign(TXT.en, {"up.t": "Updates", "up.have": "You have version {v}.", "up.auto": "Tell me when there is a new version (it only asks our own site, with no data about you)", "up.check": "Check now", "up.latest": "You have the latest version.", "up.new": "There is a new version: {v} (you have {c}).", "up.go": "Update", "up.page": "See what changes", "up.get": "Download it", "up.later": "Not now", "up.doing": "Updating… the app closes and opens again by itself. Keep this page open.", "up.fail": "Could not update: {e}", "up.slow": "It is taking long. Open LastShelf.exe again and reload this page.", "up.busy": "Let the Download task finish first."});
+Object.assign(TXT.pt, {"up.t": "Atualizações", "up.have": "Você tem a versão {v}.", "up.auto": "Avisar quando houver uma versão nova (só pergunta ao nosso site, sem dados seus)", "up.check": "Procurar agora", "up.latest": "Você já tem a mais nova.", "up.new": "Há uma versão nova: {v} (você tem a {c}).", "up.go": "Atualizar", "up.page": "Ver o que muda", "up.get": "Baixar", "up.later": "Agora não", "up.doing": "Atualizando… o programa fecha e abre sozinho. Não feche esta página.", "up.fail": "Não foi possível atualizar: {e}", "up.slow": "Está demorando. Abra o LastShelf.exe de novo e recarregue esta página.", "up.busy": "Espere a tarefa de Baixar terminar."});
+TXT.es["gu.act"] = "Todavía estoy revisando tu qBittorrent: la lista se completa sola en unos minutos.";
+TXT.en["gu.act"] = "Still reading your qBittorrent: the list fills in by itself in a few minutes.";
+TXT.pt["gu.act"] = "Ainda estou lendo o seu qBittorrent: a lista se completa sozinha em alguns minutos.";
 TXT.es["pie.aviso"] = "Last Shelf es un proyecto independiente de la comunidad. No forma parte de esas bibliotecas ni habla en su nombre. No aloja libros: cada quien baja y comparte por BitTorrent bajo su propia responsabilidad.";
 TXT.en["pie.gracias"] = "📚 <b>Thanks</b> to Anna's Archive, Library Genesis, Z-Library, Sci-Hub and everyone who seeds: their work and the data they made public make Last Shelf possible.";
 TXT.en["pie.aviso"] = "Last Shelf is an independent community project. It is not part of those libraries and does not speak for them. It hosts no books: everyone downloads and shares over BitTorrent at their own responsibility.";
@@ -1039,7 +1055,7 @@ function traducirPagina() {
   document.querySelectorAll("[data-tp]").forEach(e => e.placeholder = t(e.dataset.tp));
   document.querySelectorAll("[data-tt]").forEach(e => e.title = t(e.dataset.tt));
   document.querySelectorAll("[data-tip]").forEach(e => { e.dataset.texto = t(e.dataset.tip); e.setAttribute("aria-label", e.dataset.texto); });
-  $("#idioma").value = LANG;
+  $("#idioma").value = LANG; paintUpdate();
 }
 let NOMBRES_IDIOMA = null;
 function nombreIdioma(c) {
@@ -1586,17 +1602,22 @@ const coleccion = n => { const m = String(n || "").match(/^annas_archive_(?:data
 const pct = (a, b) => { const x = 100 * a / (b || 1); return x > 0 && x < 1 ? "<1 %" : Math.round(x) + " %"; };
 async function pintarGuardo() {
   const lista = $("#gu-lista");
-  lista.innerHTML = `<p class="gris">${esc(t("gu.cargando"))}</p>`;
+  if (!lista.querySelector(".gu-t")) lista.innerHTML = `<p class="gris">${esc(t("gu.cargando"))}</p>`;
   let d;
+  if (!$("#gu-act")) $("#gu-cifras").insertAdjacentHTML("afterend", `<p class="gris peq oculto" id="gu-act" data-t="gu.act">${esc(t("gu.act"))}</p>`);
   try { d = await api("/api/my-pieces"); } catch (e) { lista.innerHTML = `<p class="gris">${esc(e.message)}</p>`; return; }
   let manda = false;
   try { const c = await api("/api/config"); manda = !!c.estadisticas_anonimas; APODO_MAPA = manda && !!c.apodo_en_mapa; } catch (_) {}
   if (!YO) { try { YO = await api("/api/community/me"); } catch (_) {} }
   const xs = d.torrents || [];
+  // a big library is still being read in the background: show what we have and look again
+  clearTimeout(pintarGuardo.otra);
+  if (d.updating) pintarGuardo.otra = setTimeout(() => { if (location.hash.slice(1).split("/")[0] === "keeping") pintarGuardo(); }, 15000);
+  $("#gu-act").classList.toggle("oculto", !d.updating);
   const suma = k => xs.reduce((a, x) => a + (x[k] || 0), 0);
   $("#gu-cifras").innerHTML = [[humano(suma("bytes")), t("gu.c.bytes")], [miles(xs.length), t("gu.c.torrents")],
     [miles(suma("tiene")), t("gu.c.piezas")], [humano(suma("subido")), t("gu.c.subido")]]
-    .map(([v, k]) => `<div class="gu-cifra"><b>${esc(v)}</b><span>${esc(k)}</span></div>`).join("");
+    .map(([v, k]) => `<div class="gu-cifra"><b>${esc(!xs.length && d.updating ? "…" : v)}</b><span>${esc(k)}</span></div>`).join("");
   const conCuenta = YO && !YO.sin_cuenta;
   $("#gu-priv").innerHTML = `<span class="ico">${APODO_MAPA && conCuenta ? "👤" : "🕶️"}</span>
     <div style="flex:1">${esc(APODO_MAPA && conCuenta ? t("gu.priv.con", {a: YO.apodo}) : t("gu.priv.anon"))}<div class="gris peq">${esc(t("gu.priv.nota"))}</div></div>
@@ -1605,6 +1626,7 @@ async function pintarGuardo() {
     $("#gu-priv").innerHTML = `<span class="ico">🔒</span><div style="flex:1">${esc(t("gu.off.t"))}<div class="gris peq">${esc(t("gu.off.p"))}</div></div><button class="btn" id="gu-encender">${esc(t("gu.off.b"))}</button>`;
     $("#gu-encender").onclick = async () => { try { await api("/api/config", {estadisticas_anonimas: true}); aviso(t("gu.off.o")); pintarGuardo(); } catch (e) { aviso(e.message); } };
   }
+  if (!xs.length && d.updating) { lista.innerHTML = `<p class="gris">${esc(t("gu.cargando"))}</p>`; return; }
   if (!xs.length) {
     lista.innerHTML = `<div class="caja gu-vacio"><div class="ico">📦</div><p><b>${esc(t("gu.nada"))}</b></p>
       <p class="gris peq">${esc(t("gu.nada2"))}</p><a class="btn pri" href="#search">${esc(t("gu.buscar"))}</a></div>`;
@@ -2094,7 +2116,7 @@ document.addEventListener("keydown", e => {
 
 /* ================================================================ ajustes */
 const CAMPOS = ["metodo_descarga","servidor","servidor_clave","qbit_url","qbit_usuario","qbit_clave","carpeta","categoria","carpeta_piezas"];
-const CASILLAS = ["nombres_legibles", "piezas", "extras", "estadisticas_anonimas"];
+const CASILLAS = ["nombres_legibles", "piezas", "extras", "estadisticas_anonimas", "check_updates"];
 async function cargarAjustes() {
   const c = await api("/api/config");
   CAMPOS.forEach(k => $("#c-" + k).value = c[k] || "");
@@ -2120,6 +2142,42 @@ $("#fon-ocultar").onclick = async () => {
 $("#fon-salir").onclick = async () => {
   try { await api("/api/background", {action: "quit"}); $("#fon-msg").textContent = t("fon.cerrado"); $("#fon-ocultar").disabled = $("#fon-salir").disabled = $("#fon-auto").disabled = true; }
   catch (e) { $("#fon-msg").textContent = e.message; }
+};
+// updates: a notice at the top, and LastShelf.exe can replace itself
+let UPDATE = null;
+async function checkUpdate(now) {
+  const u = await api("/api/update" + (now ? "?now=1" : ""));
+  UPDATE = u; paintUpdate(); return u;
+}
+function paintUpdate() {
+  const u = UPDATE; if (!u) return;
+  $("#up-now").textContent = t("up.have", {v: u.current});
+  const show = u.newer && (sessionStorage.getItem("update_later") !== u.latest);
+  $("#update-bar").classList.toggle("oculto", !show); if (!show) return;
+  $("#update-text").textContent = t("up.new", {v: u.latest, c: u.current});
+  $("#update-go").textContent = t("up.go"); $("#update-go").classList.toggle("oculto", !u.can_install);
+  $("#update-page").href = u.page; $("#update-page").textContent = t(u.can_install ? "up.page" : "up.get");
+}
+$("#update-later").onclick = () => { sessionStorage.setItem("update_later", UPDATE.latest); paintUpdate(); };
+$("#update-go").onclick = async () => {
+  const text = $("#update-text"), go = $("#update-go"); go.disabled = true;
+  try {
+    if ((await api("/api/task")).activa) { text.textContent = t("up.busy"); go.disabled = false; return; }
+    text.textContent = t("up.doing"); $("#update-later").classList.add("oculto");
+    const r = await api("/api/update", {});
+    for (let i = 0; i < 120; i++) {
+      await new Promise(ok => setTimeout(ok, 1000));
+      const u = await api("/api/update").catch(() => null);
+      if (u && u.current === r.version) { location.reload(); return; }
+    }
+    text.textContent = t("up.slow");
+  } catch (e) { text.textContent = t("up.fail", {e: e.message}); }
+  go.disabled = false; $("#update-later").classList.remove("oculto");
+};
+$("#up-check").onclick = async () => {
+  $("#up-msg").textContent = "…"; sessionStorage.removeItem("update_later");
+  try { const u = await checkUpdate(true); $("#up-msg").textContent = u.newer ? t("up.new", {v: u.latest, c: u.current}) : t("up.latest"); }
+  catch (e) { $("#up-msg").textContent = t("up.fail", {e: e.message}); }
 };
 // con el motor propio elegido, los datos de qBittorrent sobran
 function verSeccionQbit() {
@@ -2246,6 +2304,7 @@ async function iniciar() {
   if (INFO.local) LISTAS = await api("/api/lists").catch(() => LISTAS);
   ir();
   if (INFO.local) {
+    checkUpdate().catch(() => {});
     if (location.hash.slice(1).split("/")[0] !== "download") await revisarQbit(); // en Descargar ya lo consulta estadoQbit
     else await revisarMetodo();
     if (!localStorage.getItem("bienvenida_vista")) abrirBienvenida();

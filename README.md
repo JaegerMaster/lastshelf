@@ -133,6 +133,9 @@ It opens in your browser at http://127.0.0.1:8765. Then:
 On Windows, **Settings → Background** keeps it sharing without the window, and can open it when the
 computer starts (off by default).
 
+**Updates.** When there is a new version you get a notice. `LastShelf.exe` can update itself: it downloads the new
+one from Releases, compares its SHA-256 and reopens. Your books and settings stay. Turn the notice off in **Settings**.
+
 ### 🐳 Docker
 
 ```sh
@@ -153,8 +156,12 @@ Each release lists the SHA-256 of its files and links to its build log. On Windo
 certutil -hashfile LastShelf.exe SHA256
 ```
 
-The app needs no admin rights, installs no services, only talks to the catalog, the torrent
-network and your qBittorrent if you use it, and you remove it by deleting its folder.
+The app needs no admin rights, installs no services, only talks to the catalog, this repository (to see if
+there is a new version), the torrent network and your qBittorrent if you use it, and you remove it by deleting
+its folder.
+
+**Does your antivirus complain?** The .exe is Python packed with PyInstaller and it isn't signed, and some
+antivirus flag that kind of file. Check its SHA-256, or run it from source: it is the same program.
 
 ## 🗂️ The catalog
 

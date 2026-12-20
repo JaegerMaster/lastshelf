@@ -135,6 +135,9 @@ Se abre en tu navegador en http://127.0.0.1:8765. Después:
 En Windows, **Ajustes → Segundo plano** lo deja compartiendo sin la ventana y puede abrirlo al
 encender la computadora (viene apagado).
 
+**Actualizaciones.** Cuando hay una versión nueva te avisa. `LastShelf.exe` puede actualizarse solo: baja la nueva de
+Releases, compara su SHA-256 y se vuelve a abrir. Tus libros y ajustes se quedan. El aviso se apaga en **Ajustes**.
+
 ### 🐳 Docker
 
 ```sh
@@ -155,8 +158,12 @@ trae la SHA-256 de sus archivos y el enlace a su registro de compilación. En Wi
 certutil -hashfile LastShelf.exe SHA256
 ```
 
-El programa no pide permisos de administrador, no instala servicios, solo habla con el catálogo, la red
-de torrents y tu qBittorrent si lo usas, y se quita borrando su carpeta.
+El programa no pide permisos de administrador, no instala servicios, solo habla con el catálogo, este
+repositorio (para ver si hay versión nueva), la red de torrents y tu qBittorrent si lo usas, y se quita borrando
+su carpeta.
+
+**¿Tu antivirus se queja?** El .exe es Python empaquetado con PyInstaller y no está firmado, y algunos antivirus
+marcan ese tipo de archivo. Comprueba su SHA-256, o ábrelo desde el código: es el mismo programa.
 
 ## 🗂️ El catálogo
 

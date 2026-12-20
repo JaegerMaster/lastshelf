@@ -35,7 +35,7 @@ NORMAL = 4  # archivos sueltos y torrents completos
 #   destino   carpeta de descarga pedida; pedido: claves que aún no se han buscado en la lista de archivos
 #   archivos  {índice: {"clave","nombre","tam","estado": bajando|listo|borrado, "extra"}}
 #   todo      se quiere el torrent completo; donado: es espacio prestado; completo: ya se tiene entero
-EXTRA_ESTADO = ("carpeta", "destino", "pedido", "archivos", "todo", "donado", "completo", "raiz")
+EXTRA_ESTADO = ("carpeta", "destino", "pedido", "archivos", "todo", "donado", "completo", "raiz", "pieces_root")
 MOTIVOS = {112: "no queda espacio en el disco", 28: "no queda espacio en el disco", 39: "no queda espacio en el disco",
            5: "no tengo permiso para escribir en esa carpeta", 13: "no tengo permiso para escribir en esa carpeta",
            2: "falta un archivo o la carpeta", 3: "falta un archivo o la carpeta",
@@ -48,7 +48,7 @@ def disponible():
 
 class Motor:
     def __init__(self, dir_datos, carpeta_libros, puerto=6891, nombre_de=None, escribir=print, vecinos=None,
-                 clave_de=None, quiere_extra=None, al_terminar=None):
+                 clave_de=None, quiere_extra=None, al_terminar=None, pieces_root=None):
         if lt is None:
             raise RuntimeError("Falta libtorrent: instala con «pip install libtorrent».")
         self.dir = dir_datos
@@ -64,6 +64,8 @@ class Motor:
         self.clave_de = clave_de or (lambda nombre: None)
         self.quiere_extra = quiere_extra or (lambda clave: False)
         self.al_terminar = al_terminar or (lambda: None)
+        # pieces_root() -> folder for the pieces of new packages; "" = next to the app's data (as always)
+        self.pieces_root = pieces_root or (lambda: "")
         self.mapas = {}  # btih -> [(inicio, tamaño, nombre)] de cada archivo (nombre None = relleno)
         self.visto = {}  # btih -> nº de piezas la última vez que se miraron sus archivos
         self.fallos = {}  # btih -> {"motivo", "t"}: no se puede escribir o leer en el disco
@@ -135,12 +137,31 @@ class Motor:
     # ------------------------------------------------------------------ torrents
     def _base(self, h):
         """La carpeta donde libtorrent guarda los archivos de ese torrent."""
-        return self.trabajos[h].get("carpeta") or os.path.join(self.dir_paquetes, h)
+        t = self.trabajos[h]
+        return t.get("carpeta") or os.path.join(t.get("pieces_root") or self.dir_paquetes, h)
+
+    def _choose_root(self, t):
+        """A new package: decide where its pieces live. It is remembered, so changing the folder later
+        does not lose what was already downloaded."""
+        root = self.pieces_root()
+        if root:
+            t["pieces_root"] = root
 
     def _falta_carpeta(self, h):
         """True si su carpeta no está (p. ej. un disco externo desconectado): no se toca nada hasta que vuelva."""
         t = self.trabajos[h]
-        if not t.get("carpeta") or os.path.isdir(t["carpeta"]):
+        if not t.get("carpeta"):
+            root = t.get("pieces_root")
+            if not root or os.path.isdir(root):
+                return False
+            if os.path.exists(os.path.join(self.dir_resume, h + ".fastresume")):
+                return True  # it was there before: the drive is not connected
+            try:
+                os.makedirs(root, exist_ok=True)
+            except OSError:
+                return True
+            return False
+        if os.path.isdir(t["carpeta"]):
             return False
         if t.get("completo") or any(a["estado"] == "listo" for a in (t.get("archivos") or {}).values()):
             return True
@@ -179,6 +200,9 @@ class Motor:
                 self.sucio = True
                 return
             self._marcar_borrados(h)
+        elif self._falta_carpeta(h):
+            self._fallo(h, "falta un archivo o la carpeta")
+            return
         resume = os.path.join(self.dir_resume, h + ".fastresume")
         atp = None
         if os.path.exists(resume):
@@ -223,6 +247,7 @@ class Motor:
                     t["libros"][lb["md5"]] = dict(lb, estado="esperando")
                     n += 1
             if nuevo:
+                self._choose_root(t)
                 self._anadir_handle(h)
             self._hay_mas(h)
         self._guardar()
@@ -308,6 +333,7 @@ class Motor:
             t = self.trabajos.setdefault(h, {"ruta": ruta, "magnet": magnet, "libros": {}})
             t.setdefault("rangos", {})[str(bloque)] = [int(inicio), int(fin) if fin else None]
             if nuevo:
+                self._choose_root(t)
                 self._anadir_handle(h)
             self._hay_mas(h)
         self._guardar()

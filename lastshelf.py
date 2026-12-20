@@ -58,8 +58,10 @@ CONFIG_DEF = {
     "estadisticas_anonimas": False,  # apagadas hasta que tú las enciendas
     # en el mapa de torrents de la web: mostrar tu apodo junto a las piezas que guardas (si no, «anonymous»)
     "apodo_en_mapa": False,
+    # ask our own site, at most every 12 hours, whether there is a newer version. It sends nothing about you.
+    "check_updates": True,
 }
-VERSION = "1.4.2"
+VERSION = "1.4.3"
 DONADOS = "-donated"  # sufijo de la categoría de qBittorrent para lo que prestas
 
 
@@ -436,6 +438,53 @@ def carpeta_motor():
     return config().get("carpeta") or carpeta_piezas()
 
 
+_SPARSE = {}  # folder -> can it hold huge, mostly empty files?
+
+
+def _holds_sparse(folder):
+    """A package can be 3 TB and we only write a few pieces of it. Where empty space is not free (FAT, exFAT,
+    some network drives) the whole size would be reserved, so those drives are not used for pieces."""
+    if folder in _SPARSE:
+        return _SPARSE[folder]
+    ok = False
+    try:
+        os.makedirs(folder, exist_ok=True)
+        if os.name == "nt":
+            import ctypes
+            flags, root = ctypes.c_ulong(), ctypes.create_unicode_buffer(1024)
+            k = ctypes.windll.kernel32
+            ok = bool(k.GetVolumePathNameW(folder, root, 1024)
+                      and k.GetVolumeInformationW(root.value, None, 0, None, None, ctypes.byref(flags), None, 0)
+                      and flags.value & 0x40)
+        else:
+            test = os.path.join(folder, ".lastshelf_sparse")
+            try:
+                with open(test, "wb") as fh:
+                    fh.seek(64 * 1024 ** 2)
+                    fh.write(b"1")
+                    fh.flush()
+                    os.fsync(fh.fileno())
+                ok = os.stat(test).st_blocks * 512 < 8 * 1024 ** 2
+            finally:
+                os.remove(test)
+    except OSError:
+        return False  # not connected right now: ask again next time
+    _SPARSE[folder] = ok
+    if not ok:
+        _log_motor(f"{folder}: that drive can't hold package pieces, so they stay in {ruta('piezas')}.")
+    return ok
+
+
+def pieces_root():
+    """Where the pieces of packages are kept: «pieces» in your download folder, or the app's data if you did not
+    choose one (or if that drive is not suitable)."""
+    base = config().get("carpeta")
+    if not base:
+        return ""
+    folder = os.path.join(base, "pieces")
+    return folder if _holds_sparse(folder) else ""
+
+
 def _comprobar_carpeta(carpeta, bytes_=0):
     """Antes de empezar: que se pueda escribir ahí y que quepa."""
     prueba = os.path.join(carpeta, ".lastshelf_prueba")
@@ -498,7 +547,8 @@ def motor(crear=True):
 
             _MOTOR["m"] = mp.Motor(ruta("piezas"), carpeta_piezas(), int(c.get("puerto_piezas") or 6891),
                                    nombre_de=nombre, escribir=_log_motor, vecinos=vecinos,
-                                   clave_de=fa.clave_de, quiere_extra=quiere_extra, al_terminar=_renombrar_pronto)
+                                   clave_de=fa.clave_de, quiere_extra=quiere_extra, al_terminar=_renombrar_pronto,
+                                   pieces_root=pieces_root)
             _log_motor("Motor de piezas encendido.")
         return _MOTOR["m"]
 
@@ -571,7 +621,9 @@ def tarea_descargar(t, max_torrents):
     marcar_qbit_usado()
     listos, pend = fa.descargar_plan(normales, qb, c["carpeta"] or None, c["categoria"] or "lastshelf",
                                      max_torrents or None, 900, False, t.escribir, t.parar,
-                                     conocidas=leer_json("nombres.json", {}))
+                                     conocidas=leer_json("nombres.json", {}),
+                                     unchosen=leer_json("unchosen.json", []),
+                                     save_unchosen=lambda s: guardar_json("unchosen.json", sorted(s)))
     t.datos = {"listos": listos + (t.datos or {}).get("listos", 0), "pendientes": pend + (t.datos or {}).get("pendientes", 0)}
     if c.get("nombres_legibles", True):
         try:
@@ -671,7 +723,7 @@ def tarea_donar(t, gb):
         return
     if not con_qbit:
         donde = os.path.join(carpeta_motor(), "donated")
-        libre = min(_comprobar_carpeta(donde), _comprobar_carpeta(ruta("piezas"))) - 1024 ** 3  # 1 GB de margen
+        libre = min(_comprobar_carpeta(donde), _comprobar_carpeta(pieces_root() or ruta("piezas"))) - 1024 ** 3  # 1 GB de margen
         if presupuesto > libre:
             t.escribir(f"En tu disco solo quedan {fa.humano(max(0, libre))} para prestar: uso eso.")
             presupuesto = libre
@@ -813,14 +865,23 @@ def _a_rangos(tengo):
     return out
 
 
-_MIS_PIEZAS = {"t": 0, "datos": []}
+_MIS_PIEZAS = {"t": 0, "datos": [], "hilo": None, "listo": False}
 
 
-def mis_piezas():
-    """Las piezas que guardas de cada torrent de la biblioteca: las del motor de piezas (libros sueltos y
-    bloques donados) y las de qBittorrent (tus categorías). Para «Lo que guardo» y el mapa de la web."""
-    if time.time() - _MIS_PIEZAS["t"] < 10:
-        return _MIS_PIEZAS["datos"]
+def mis_piezas_ya():
+    """For the page: answer at once with what we know and bring it up to date in the background (with a big,
+    busy qBittorrent asking every torrent takes minutes). The second value says if it is still updating."""
+    hilo = _MIS_PIEZAS["hilo"]
+    if time.time() - _MIS_PIEZAS["t"] >= 10 and not (hilo and hilo.is_alive()):
+        hilo = _MIS_PIEZAS["hilo"] = threading.Thread(target=_sin_error, args=(mis_piezas,), daemon=True)
+        hilo.start()
+        hilo.join(8)  # usually it is quick: then the page gets it fresh
+    if not _MIS_PIEZAS["listo"]:
+        return _piezas_motor(), True
+    return _MIS_PIEZAS["datos"], bool(hilo and hilo.is_alive())
+
+
+def _piezas_motor():
     out = {}
     m = _MOTOR.get("m")
     if m:
@@ -836,6 +897,18 @@ def mis_piezas():
                               "via": "motor", "subido": hd.status().all_time_upload, "ruta": m.trabajos.get(h, {}).get("ruta", "")}
             except Exception:  # noqa: BLE001 - un torrent raro no tumba la lista
                 continue
+    for x in out.values():
+        x["tiene"] = sum(b - a + 1 for a, b in x["rangos"])
+        x["bytes"] = x["tiene"] * (x["pieza"] or 0)
+    return sorted(out.values(), key=lambda x: -x["bytes"])
+
+
+def mis_piezas():
+    """The pieces you keep of each library torrent: those of the piece engine (single books and donated
+    blocks) and those of qBittorrent (your categories). For "What I keep" and the map on the website."""
+    if time.time() - _MIS_PIEZAS["t"] < 10:
+        return _MIS_PIEZAS["datos"]
+    out = {x["btih"]: x for x in _piezas_motor()}
     try:
         qb = qbit_para_leer()
         cat = config()["categoria"] or "lastshelf"
@@ -844,20 +917,19 @@ def mis_piezas():
                 h = t["hash"].lower()
                 if h in out or not t.get("total_size"):
                     continue
-                estados = json.loads(qb.get(f"/api/v2/torrents/pieceStates?hash={h}"))
-                tengo = [x == 2 for x in estados]
-                if any(tengo):
-                    props = json.loads(qb.get(f"/api/v2/torrents/properties?hash={h}"))
-                    out[h] = {"btih": h, "nombre": t.get("name") or h, "total": len(estados),
-                              "pieza": props.get("piece_size") or 0, "rangos": _a_rangos(tengo), "via": "qbittorrent",
-                              "subido": int(t.get("uploaded") or 0), "ruta": ""}
+                with contextlib.suppress(Exception):
+                    total, pieza, rangos = qb_pieces(qb, t)
+                    if rangos:
+                        out[h] = {"btih": h, "nombre": t.get("name") or h, "total": total, "pieza": pieza,
+                                  "rangos": rangos, "via": "qbittorrent", "subido": int(t.get("uploaded") or 0), "ruta": ""}
     except Exception:  # noqa: BLE001 - qBittorrent apagado: solo lo del motor
         pass
+    save_qb_cache()
     for x in out.values():
         x["tiene"] = sum(b - a + 1 for a, b in x["rangos"])
         x["bytes"] = x["tiene"] * (x["pieza"] or 0)
     datos = sorted(out.values(), key=lambda x: -x["bytes"])
-    _MIS_PIEZAS.update(t=time.time(), datos=datos)
+    _MIS_PIEZAS.update(t=time.time(), datos=datos, listo=True)
     return datos
 
 
@@ -1215,6 +1287,7 @@ def renombrar(escribir=print):
             destino = carpeta + nuevo.rsplit(".", 1)[0] + f" [{k[-6:]}]." + nuevo.rsplit(".", 1)[1]
         try:
             qb.post("/api/v2/torrents/renameFile", {"hash": x["hash"], "oldPath": x["nombre_torrent"], "newPath": destino})
+            forget_qb_files(x["hash"])
         except urllib.error.HTTPError as e:
             if e.code == 404:  # qBittorrent ya no tiene ese torrent (lo quitaste): nada que renombrar
                 sin_torrent.add(x["hash"])
@@ -1260,6 +1333,105 @@ def _id_ruta(ruta):
     return hashlib.sha1(ruta.encode("utf-8", "surrogatepass")).hexdigest()[:16]
 
 
+# ------------------------------------------------------------- qBittorrent answers we can remember
+# A big library has hundreds of torrents with tens of thousands of files each, and a busy qBittorrent can take
+# seconds per answer. A torrent's file list and pieces only change when its downloaded bytes, its size (what is
+# chosen) or its folder change, so we remember them by those and ask again only for the torrents that changed.
+_QB_CACHE = {"files": None, "pieces": None, "dirty": False, "lock": threading.RLock()}
+_FILE_KEYS = ("index", "name", "size", "progress", "priority", "piece_range")
+
+
+def _qb_key(t):
+    return [int(t.get("completed") or 0), int(t.get("size") or 0), t.get("save_path") or ""]
+
+
+def _qb_cache(kind):
+    with _QB_CACHE["lock"]:
+        if _QB_CACHE[kind] is None:
+            _QB_CACHE[kind] = leer_json(f"qbit_{kind}.json", {}) if config().get("qbit_url") else {}
+        return _QB_CACHE[kind]
+
+
+def save_qb_cache():
+    with _QB_CACHE["lock"]:
+        if not _QB_CACHE["dirty"]:
+            return
+        _QB_CACHE["dirty"] = False
+        for kind in ("files", "pieces"):
+            if _QB_CACHE[kind] is not None:
+                guardar_json(f"qbit_{kind}.json", _QB_CACHE[kind])
+
+
+def qb_files(qb, t):
+    """The files of a qBittorrent torrent that matter to us: the chosen ones and the complete ones."""
+    cache, h, key = _qb_cache("files"), t["hash"].lower(), _qb_key(t)
+    hit = cache.get(h)
+    if hit and hit[0] == key:
+        return hit[1]
+    fs = [{k: f[k] for k in _FILE_KEYS if k in f} for f in json.loads(qb.get(f"/api/v2/torrents/files?hash={h}"))
+          if f.get("priority", 0) > 0 or f.get("progress", 0) >= 1]
+    with _QB_CACHE["lock"]:
+        cache[h] = [key, fs]
+        _QB_CACHE["dirty"] = True
+    return fs
+
+
+def qb_pieces(qb, t):
+    """(pieces in the torrent, piece size, ranges of pieces we have) of a qBittorrent torrent. A complete file
+    means all its pieces are here, so the ranges come from the file list we already keep: asking qBittorrent
+    for the state of every piece takes seconds per torrent when it is busy. The piece size never changes."""
+    cache, h = _qb_cache("pieces"), t["hash"].lower()
+    size = cache.get(h)
+    if not isinstance(size, int):
+        size = int(json.loads(qb.get(f"/api/v2/torrents/properties?hash={h}")).get("piece_size") or 0)
+        if not size:
+            return 0, 0, []
+        with _QB_CACHE["lock"]:
+            cache[h] = size
+            _QB_CACHE["dirty"] = True
+    total = -(-int(t.get("total_size") or 0) // size)
+    have = sorted(tuple(f["piece_range"]) for f in qb_files(qb, t)
+                  if f.get("progress", 0) >= 1 and len(f.get("piece_range") or ()) == 2)
+    rangos = []
+    for a, b in have:
+        if rangos and a <= rangos[-1][1] + 1:
+            rangos[-1][1] = max(rangos[-1][1], b)
+        else:
+            rangos.append([a, b])
+    return total, size, rangos
+
+
+def forget_qb_files(h):
+    with _QB_CACHE["lock"]:
+        if _qb_cache("files").pop(h.lower(), None) is not None:
+            _QB_CACHE["dirty"] = True
+
+
+def _stat_by_folder():
+    """(size, mtime) of many files, or None if missing: each folder is read once. On a network drive
+    asking file by file for tens of thousands of books takes minutes."""
+    seen = {}
+    fold = (lambda x: x.lower()) if os.name == "nt" else (lambda x: x)
+
+    def stat(path):
+        folder, name = os.path.split(path)
+        entries = seen.get(folder)
+        if entries is None:
+            entries = {}
+            try:
+                with os.scandir(folder) as it:
+                    for e in it:
+                        with contextlib.suppress(OSError):
+                            if e.is_file():
+                                x = e.stat()
+                                entries[fold(e.name)] = (x.st_size, x.st_mtime)
+            except OSError:
+                pass
+            seen[folder] = entries
+        return entries.get(fold(name))
+    return stat
+
+
 def _de_qbittorrent(avisos):
     """Archivos elegidos (prioridad > 0) de los torrents de nuestra categoría y de los donados."""
     try:
@@ -1281,8 +1453,12 @@ def _de_qbittorrent(avisos):
     extras = set(leer_json("extras_qbit.json", []))
     no_quiero = {k.lower() for k in leer_json("listas.json", {}).get("no_quiero", {})}
     sacar_extras = bool(c.get("extras", True))
+    stat = _stat_by_folder()
     for t in ts:
-        fs = json.loads(qb.get(f"/api/v2/torrents/files?hash={t['hash']}"))
+        try:
+            fs = qb_files(qb, t)
+        except Exception:  # noqa: BLE001 - one torrent that does not answer does not empty the list
+            continue
         if sacar_extras and not t.get("_donado"):
             # Libros que NO elegiste pero que ya están completos porque venían en las mismas piezas:
             # qBittorrent los guarda escondidos en su archivo .parts. Al marcarlos los saca a disco
@@ -1300,13 +1476,15 @@ def _de_qbittorrent(avisos):
             if f.get("priority", 0) <= 0:
                 continue
             ruta = os.path.normpath(os.path.join(t["save_path"], f["name"]))
-            libros.append({"clave": nombres.get(f"{t['hash']}:{f.get('index')}") or fa.clave_de(f["name"]),
+            st = stat(ruta)
+            libros.append({"_st": st, "clave": nombres.get(f"{t['hash']}:{f.get('index')}") or fa.clave_de(f["name"]),
                            "archivo": os.path.basename(f["name"]), "ruta": ruta,
                            "origen": "donado" if t.get("_donado") else "qbittorrent",
                            "hash": t["hash"], "indice": f.get("index"), "nombre_torrent": f["name"],
-                           "tamano": f["size"], "progreso": f["progress"], "existe": os.path.exists(ruta),
+                           "tamano": f["size"], "progreso": f["progress"], "existe": st is not None,
                            "torrent": t["name"], "estado": t["state"], "subido": t.get("uploaded", 0),
                            "extra": f"{t['hash']}:{f.get('index')}" in extras})
+    save_qb_cache()
     return libros
 
 
@@ -1927,6 +2105,8 @@ class Local(BaseHTTPRequestHandler):
                 for k in ("qbit_clave", "servidor_clave"):
                     c[k] = "•••" if c.get(k) else ""
                 return self.responder(c)
+            if u.path == "/api/update":
+                return self.responder(check_update(bool(urllib.parse.parse_qs(u.query).get("now"))))
             if u.path == "/api/tarea":
                 return self.responder(TAREA.estado())
             if u.path == "/api/plan":
@@ -2002,7 +2182,8 @@ class Local(BaseHTTPRequestHandler):
                 self.end_headers()
                 return self.wfile.write(datos)
             if u.path == "/api/mis_piezas":
-                return self.responder({"torrents": mis_piezas()})
+                datos, updating = mis_piezas_ya()
+                return self.responder({"torrents": datos, "updating": updating})
             if u.path == "/api/background":
                 puede = _puede_fondo()
                 return self.responder({"available": puede, "hidden": PROCESO["fondo"], "autostart": puede and arranca_solo()})
@@ -2075,6 +2256,8 @@ class Local(BaseHTTPRequestHandler):
                 elif b.get("action") == "quit":
                     terminar()
                 return self.responder({"ok": True, "autostart": arranca_solo()})
+            if u.path == "/api/update":
+                return self.responder(install_update())
             if u.path == "/api/config":
                 c = config()
                 if b.get("metodo_descarga", "auto") not in METODOS:
@@ -2200,6 +2383,112 @@ def terminar():
     threading.Timer(0.5, PROCESO["srv"].shutdown).start()  # da tiempo a responder a la página
 
 
+# ------------------------------------------------------------------------------------------- updates
+REPO = (os.environ.get("LASTSHELF_REPO") or "https://git.thelastshelf.org/thelastshelf/lastshelf").rstrip("/")
+_UPDATE = {"t": 0, "data": None, "lock": threading.Lock(), "installing": False}
+
+
+def _version_key(v):
+    m = re.fullmatch(r"v?(\d+)\.(\d+)\.(\d+)", str(v or "").strip())
+    return tuple(map(int, m.groups())) if m else None
+
+
+def _get(url, limit, timeout=30):
+    req = urllib.request.Request(url, headers={"User-Agent": "LastShelf/" + VERSION})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        data = r.read(limit + 1)
+    if len(data) > limit:
+        raise RuntimeError("the update is bigger than expected")
+    return data
+
+
+def _can_install():
+    """Only LastShelf.exe, opened on your own computer, can replace itself. Elsewhere we just say where to get it."""
+    return bool(getattr(sys, "frozen", False)) and sys.platform == "win32" and PROCESO["local"]
+
+
+def check_update(force=False):
+    """Is there a newer release? Asked to our own repository, at most every 12 hours."""
+    if not force and not config().get("check_updates", True):
+        return {"current": VERSION, "off": True}
+    with _UPDATE["lock"]:
+        if force or not _UPDATE["data"] or time.time() - _UPDATE["t"] > 12 * 3600:
+            host, _, path = REPO.partition("://")[2].partition("/")
+            api = f"{REPO.partition('://')[0]}://{host}/api/v1/repos/{path}/releases/latest"
+            _UPDATE["data"] = json.loads(_get(api, 2 * 1024 ** 2))
+            _UPDATE["t"] = time.time()
+        rel = _UPDATE["data"]
+    latest = _version_key(rel.get("tag_name"))
+    newer = bool(latest and latest > _version_key(VERSION))
+    return {"current": VERSION, "latest": ".".join(map(str, latest)) if latest else None, "newer": newer,
+            "can_install": newer and _can_install(), "page": REPO + "/releases/latest"}
+
+
+def install_update():
+    """Download the new LastShelf.exe, compare it with its published SHA-256, put it in place of this one and
+    open it. The old one is kept until the new one starts; your data folder is not touched."""
+    import hashlib
+    import subprocess
+    if not _can_install():
+        raise RuntimeError("Only LastShelf.exe can update itself. Get the new version from " + REPO + "/releases/latest")
+    with _UPDATE["lock"]:
+        if _UPDATE["installing"]:
+            raise RuntimeError("It is already updating.")
+        _UPDATE["installing"] = True
+    exe = sys.executable
+    new, old = exe + ".new", exe + ".old"
+    try:
+        info = check_update(force=True)
+        if not info["newer"]:
+            raise RuntimeError("You already have the latest version.")
+        base = f"{REPO}/releases/download/{_UPDATE['data']['tag_name']}/LastShelf.exe"
+        expected = _get(base + ".sha256", 4096).decode("ascii", "replace").split()[:1]
+        data = _get(base, 200 * 1024 ** 2, 120)
+        if not expected or hashlib.sha256(data).hexdigest() != expected[0].lower() or data[:2] != b"MZ":
+            raise RuntimeError("The download does not match its published SHA-256. Nothing was changed.")
+        with open(new, "wb") as fh:
+            fh.write(data)
+            fh.flush()
+            os.fsync(fh.fileno())
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(old)
+        os.rename(exe, old)  # Windows lets a running program be renamed, not overwritten
+        try:
+            os.rename(new, exe)
+            # PYINSTALLER_RESET_ENVIRONMENT: the new copy must unpack itself, not reuse this one's files
+            env = dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT="1")
+            if PROCESO["fondo"]:
+                subprocess.Popen(_orden_fondo() + ["--detached"], cwd=CASA, env=env, stdin=subprocess.DEVNULL,
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                 creationflags=subprocess.CREATE_NO_WINDOW)
+            else:
+                subprocess.Popen([exe, "--port", str(PROCESO["puerto"]), "--no-browser", "--updated"], cwd=CASA, env=env,
+                                 creationflags=subprocess.CREATE_NEW_CONSOLE)
+        except OSError:
+            if os.path.exists(exe):
+                os.replace(exe, new)
+            os.rename(old, exe)
+            raise
+    except BaseException:
+        _UPDATE["installing"] = False
+        with contextlib.suppress(OSError):
+            os.remove(new)
+        raise
+    terminar()
+    return {"ok": True, "version": info["latest"]}
+
+
+def _remove_old_exe():
+    """After an update: the previous .exe, once it has closed."""
+    old = sys.executable + ".old"
+    for _ in range(30):
+        if not getattr(sys, "frozen", False) or not os.path.exists(old):
+            return
+        with contextlib.suppress(OSError):
+            os.remove(old)
+        time.sleep(2)
+
+
 def _ya_abierto(puerto):
     """¿Hay ya una copia atendiendo? En Windows dos programas pueden abrir el mismo puerto sin que dé error."""
     with contextlib.suppress(OSError), socket.create_connection(("127.0.0.1", puerto), 1):
@@ -2207,14 +2496,14 @@ def _ya_abierto(puerto):
     return False
 
 
-def iniciar(puerto=8765, abrir=True, host="127.0.0.1", fondo=False):
+def iniciar(puerto=8765, abrir=True, host="127.0.0.1", fondo=False, updated=False):
     fa.salida_utf8()
     os.makedirs(DATOS, exist_ok=True)
     if host not in ("127.0.0.1", "localhost", "::1") and not ACCESO["clave"]:
         sys.exit("Para abrir Last Shelf a otras máquinas pon usuario y contraseña (--usuario/--clave o "
                  "LASTSHELF_USUARIO/LASTSHELF_CLAVE): cualquiera podría manejar tu qBittorrent.")
     url = f"http://127.0.0.1:{puerto}/"
-    limite = time.time() + (40 if fondo else 0)
+    limite = time.time() + (90 if updated else 40 if fondo else 0)
     while True:
         try:
             if _ya_abierto(puerto):
@@ -2239,6 +2528,7 @@ def iniciar(puerto=8765, abrir=True, host="127.0.0.1", fondo=False):
         except Exception as e:  # noqa: BLE001
             print(f"Motor de piezas: {e}")
     threading.Thread(target=_sin_error, args=(metodo,), daemon=True).start()  # ya sabido cuando abra la página
+    threading.Thread(target=_remove_old_exe, daemon=True).start()
     print(f"Abierto en {url}  (cierra esta ventana para salir)")
     if abrir:
         threading.Timer(0.8, lambda: webbrowser.open(url)).start()
@@ -2254,6 +2544,7 @@ def main():
     ap.add_argument("--no-browser", "--no-abrir", dest="no_abrir", action="store_true")
     ap.add_argument("--background", "--fondo", dest="fondo", action="store_true", help="Windows: sin ventana ni navegador")
     ap.add_argument("--detached", action="store_true", help=argparse.SUPPRESS)
+    ap.add_argument("--updated", action="store_true", help=argparse.SUPPRESS)
     ap.add_argument("--host", default=os.environ.get("LASTSHELF_HOST", "127.0.0.1"),
                     help="0.0.0.0 para usarlo desde otras máquinas (pide usuario y clave)")
     ap.add_argument("--user", "--usuario", dest="usuario", default=None)
@@ -2267,7 +2558,7 @@ def main():
     migrar_datos()
     threading.Thread(target=_latidos, daemon=True).start()
     threading.Timer(4, lambda: _sin_error(lista_libros)).start()  # «Mis libros» lista antes de que entres
-    iniciar(a.puerto, not (a.no_abrir or a.fondo), a.host, a.detached)
+    iniciar(a.puerto, not (a.no_abrir or a.fondo), a.host, a.detached, a.updated)
 
 
 def _del_motor():
@@ -2288,8 +2579,8 @@ def _cuanto_comparto():
     libros = 0
     for t in ts:
         with contextlib.suppress(Exception):
-            libros += sum(1 for f in json.loads(qb.get(f"/api/v2/torrents/files?hash={t['hash']}"))
-                          if f.get("priority", 0) > 0 and f.get("progress", 0) >= 1)
+            libros += sum(1 for f in qb_files(qb, t) if f.get("priority", 0) > 0 and f.get("progress", 0) >= 1)
+    save_qb_cache()
     return {"books": libros + sum(x[1] for x in mio), "torrents": len(ts) + len(mio),
             "bytes": sum(int(t.get("completed") or 0) for t in ts) + sum(x[2] for x in mio)}
 
@@ -2320,7 +2611,7 @@ def _bytes_reales(qb, t):
         return _REALES[clave]
     try:
         pieza = json.loads(qb.get(f"/api/v2/torrents/properties?hash={t['hash']}")).get("piece_size") or 0
-        archivos = json.loads(qb.get(f"/api/v2/torrents/files?hash={t['hash']}"))
+        archivos = qb_files(qb, t)
     except Exception:  # noqa: BLE001
         return None
     if not pieza or not archivos:
