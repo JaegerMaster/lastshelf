@@ -123,7 +123,7 @@ y el programa lo usará; tú eliges en **Ajustes**.
 | | Cómo | |
 |---|---|---|
 | 🪟 **Windows** | Baja `LastShelf.exe` y dale doble clic. No necesita Python. | [Descargar](https://git.thelastshelf.org/thelastshelf/lastshelf/releases/latest) |
-| 🐍 **Sin el .exe** (Windows, Linux, macOS) | Python 3.9+, descomprime y abre `LastShelf.bat` (Windows) o `./lastshelf.sh`. La primera vez instala `libtorrent` solo. | [.tar.gz / .zip](https://git.thelastshelf.org/thelastshelf/lastshelf/releases/latest) |
+| 🐍 **Sin el .exe** (Windows, Linux, macOS) | Python 3.9 a 3.13, descomprime y abre `LastShelf.bat` (Windows) o `./lastshelf.sh`. La primera vez instala `libtorrent` solo. | [.tar.gz / .zip](https://git.thelastshelf.org/thelastshelf/lastshelf/releases/latest) |
 | 🐳 **Docker · NAS** | `docker compose up -d` levanta The Last Shelf **y** qBittorrent, con contraseña. | [Abajo](#-docker) |
 
 Se abre en tu navegador en http://127.0.0.1:8765. Después:

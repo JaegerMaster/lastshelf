@@ -59,7 +59,7 @@ CONFIG_DEF = {
     # en el mapa de torrents de la web: mostrar tu apodo junto a las piezas que guardas (si no, «anonymous»)
     "apodo_en_mapa": False,
 }
-VERSION = "1.4.1"
+VERSION = "1.4.2"
 DONADOS = "-donated"  # sufijo de la categoría de qBittorrent para lo que prestas
 
 
