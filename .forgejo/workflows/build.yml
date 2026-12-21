@@ -19,7 +19,7 @@ jobs:
       - name: Build LastShelf.exe
         run: |
           cd src
-          wine python -m pip install -q --disable-pip-version-check "pyinstaller==6.22.3" "libtorrent==2.1.3.0"
+          wine python -m pip install -q --disable-pip-version-check "pyinstaller==6.22.3" "libtorrent==2.1.3.0" "certifi==2026.11.20"
           wine python -m PyInstaller --noconfirm --clean --onefile --console --name LastShelf \
             --icon assets/lastshelf.ico --add-data "ui.html;." --collect-all libtorrent lastshelf.py
           cd dist && sha256sum LastShelf.exe | tee LastShelf.exe.sha256

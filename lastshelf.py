@@ -61,7 +61,7 @@ CONFIG_DEF = {
     # ask our own site, at most every 12 hours, whether there is a newer version. It sends nothing about you.
     "check_updates": True,
 }
-VERSION = "1.4.3"
+VERSION = "1.4.4"
 DONADOS = "-donated"  # sufijo de la categoría de qBittorrent para lo que prestas
 
 
@@ -205,6 +205,22 @@ def ruta_interna(p):
 
 
 # ----------------------------------------------------------------------------- servidor remoto
+
+def _tls_context():
+    """HTTPS that works on every Windows. Python only trusts the roots Windows already has, and Windows
+    downloads many of them only when a browser first needs one: on a PC that never met ISRG Root X2 (the
+    root of our certificate) Python said "the secure connection failed" while the browser opened the site.
+    So we trust both: the Windows store (it also has the roots of antivirus that inspect HTTPS) and the
+    certifi list bundled with the app."""
+    ctx = ssl.create_default_context()
+    with contextlib.suppress(Exception):
+        import certifi
+        ctx.load_verify_locations(certifi.where())
+    return ctx
+
+
+urllib.request.install_opener(urllib.request.build_opener(urllib.request.HTTPSHandler(context=_tls_context())))
+
 
 _BUENO = {"url": None}  # el último servidor que respondió
 
@@ -599,8 +615,11 @@ def tarea_descargar(t, max_torrents):
     if plan.get("reglas") != reglas_finales():
         raise RuntimeError("Tus reglas o listas cambiaron desde que calculaste el plan: vuelve a calcularlo.")
     c = config()
-    por_piezas = [x for x in plan["torrents"] if x.get("piezas") and x.get("libros")]
-    normales = dict(plan, torrents=[x for x in plan["torrents"] if not x.get("piezas")])
+    todos = plan["torrents"]
+    if max_torrents:  # "start with the first N": the first N of the plan, packages included, wherever they go
+        todos = [x for x in todos if x.get("btih")][:max_torrents]
+    por_piezas = [x for x in todos if x.get("piezas") and x.get("libros")]
+    normales = dict(plan, torrents=[x for x in todos if not x.get("piezas")])
     if por_piezas:
         m = motor()
         n = sum(m.agregar(x) for x in por_piezas)
@@ -609,8 +628,6 @@ def tarea_descargar(t, max_torrents):
     if not normales["torrents"]:
         t.datos = {"listos": [], "pendientes": []}
         return
-    if max_torrents:  # «empezar con los primeros N»: los primeros del plan, vayan a donde vayan
-        normales["torrents"] = [x for x in normales["torrents"] if x.get("btih")][:max_torrents]
     qb, del_motor = _repartir(t, normales["torrents"])
     if del_motor:
         _descargar_con_motor(t, del_motor)
@@ -2144,6 +2161,19 @@ class Local(BaseHTTPRequestHandler):
                 return self.responder(r[0], tipo=r[1])
             if u.path.startswith("/api/lector/"):
                 return self.responder(info_lector(u.path.split("/")[3]))
+            if u.path.startswith("/save/"):  # the book file as a download, for your own reader or from another device
+                ruta = ruta_de_id(u.path.split("/")[2])
+                nombre = os.path.basename(ruta)
+                ascii_ = re.sub(r'[^A-Za-z0-9 ._()-]', "_", nombre) or "book"
+                self.send_response(200)
+                self.send_header("Content-Type", "application/octet-stream")
+                self.send_header("Content-Length", str(os.path.getsize(ruta)))
+                self.send_header("Content-Disposition", f"attachment; filename=\"{ascii_}\"; "
+                                                        f"filename*=UTF-8''{urllib.parse.quote(nombre)}")
+                self.end_headers()
+                with open(ruta, "rb") as fh:
+                    shutil.copyfileobj(fh, self.wfile, 1024 * 1024)
+                return
             if u.path.startswith("/archivo/"):
                 ruta = ruta_de_id(u.path.split("/")[2])
                 ext = tipo_real(ruta)

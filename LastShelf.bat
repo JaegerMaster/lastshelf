@@ -25,5 +25,7 @@ echo  Could not install libtorrent. It is ready for Python 3.9 to 3.13: install 
 echo  or use LastShelf.exe, which needs nothing else. Opening without it: downloading will need qBittorrent.
 echo.
 :run
+rem certifi: the list of web certificates, for Windows that do not have our root yet
+%PY% -c "import certifi" >nul 2>nul || %PY% -m pip install --user -q certifi >nul 2>nul
 %PY% lastshelf.py %*
 if errorlevel 1 pause

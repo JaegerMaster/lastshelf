@@ -490,6 +490,7 @@ table.t-motor th:nth-child(6){width:11%}
     <button class="btn chico" id="lec-ant">◀</button><span id="lec-pos" class="peq gris"></span><button class="btn chico" id="lec-sig">▶</button>
     <span class="lec-tam"><button class="btn chico" id="lec-menos">A−</button><button class="btn chico" id="lec-mas">A+</button></span>
     <button class="btn chico" id="lec-externo" data-t="mis.abrir_con">Abrir con…</button>
+    <a class="btn chico" id="lec-guardar" download data-t="mis.guardar">Guardar en este equipo</a>
     <button class="btn chico" id="lec-carpeta" data-t="mis.carpeta">Mostrar en carpeta</button>
   </div>
   <div class="lec-cuerpo"><iframe id="lec-marco" sandbox="" referrerpolicy="no-referrer"></iframe><img id="lec-img" class="oculto" alt=""></div>
@@ -883,6 +884,9 @@ TXT.es["pie.gracias"] = "📚 <b>Gracias</b> a Anna's Archive, Library Genesis, 
 Object.assign(TXT.es, {"up.t": "Actualizaciones", "up.have": "Tienes la versión {v}.", "up.auto": "Avisarme cuando haya una versión nueva (solo se le pregunta a nuestro sitio, sin datos tuyos)", "up.check": "Buscar ahora", "up.latest": "Ya tienes la más nueva.", "up.new": "Hay una versión nueva: {v} (tienes la {c}).", "up.go": "Actualizar", "up.page": "Ver qué cambia", "up.get": "Descargarla", "up.later": "Ahora no", "up.doing": "Actualizando… el programa se cierra y se abre solo. No cierres esta página.", "up.fail": "No se pudo actualizar: {e}", "up.slow": "Está tardando. Abre LastShelf.exe otra vez y recarga esta página.", "up.busy": "Primero deja que termine la tarea de Descargar."});
 Object.assign(TXT.en, {"up.t": "Updates", "up.have": "You have version {v}.", "up.auto": "Tell me when there is a new version (it only asks our own site, with no data about you)", "up.check": "Check now", "up.latest": "You have the latest version.", "up.new": "There is a new version: {v} (you have {c}).", "up.go": "Update", "up.page": "See what changes", "up.get": "Download it", "up.later": "Not now", "up.doing": "Updating… the app closes and opens again by itself. Keep this page open.", "up.fail": "Could not update: {e}", "up.slow": "It is taking long. Open LastShelf.exe again and reload this page.", "up.busy": "Let the Download task finish first."});
 Object.assign(TXT.pt, {"up.t": "Atualizações", "up.have": "Você tem a versão {v}.", "up.auto": "Avisar quando houver uma versão nova (só pergunta ao nosso site, sem dados seus)", "up.check": "Procurar agora", "up.latest": "Você já tem a mais nova.", "up.new": "Há uma versão nova: {v} (você tem a {c}).", "up.go": "Atualizar", "up.page": "Ver o que muda", "up.get": "Baixar", "up.later": "Agora não", "up.doing": "Atualizando… o programa fecha e abre sozinho. Não feche esta página.", "up.fail": "Não foi possível atualizar: {e}", "up.slow": "Está demorando. Abra o LastShelf.exe de novo e recarregue esta página.", "up.busy": "Espere a tarefa de Baixar terminar."});
+TXT.es["mis.guardar"] = "Guardar en este equipo";
+TXT.en["mis.guardar"] = "Save to this device";
+TXT.pt["mis.guardar"] = "Salvar neste aparelho";
 TXT.es["gu.act"] = "Todavía estoy revisando tu qBittorrent: la lista se completa sola en unos minutos.";
 TXT.en["gu.act"] = "Still reading your qBittorrent: the list fills in by itself in a few minutes.";
 TXT.pt["gu.act"] = "Ainda estou lendo o seu qBittorrent: a lista se completa sozinha em alguns minutos.";
@@ -1985,6 +1989,8 @@ function pintarMis(conservar) {
   pedirApoyo(listos);
   const vista = ls.slice(0, MIS_N);
   const datos = x => x.libro || {extension: x.formato, titulo: x.archivo.replace(/\.[^.]+$/, ""), md5: ""};
+  const btnGuardar = (x, corto) => x.progreso >= 1 && x.existe
+    ? `<a class="btn chico" href="/save/${encodeURIComponent(x.id)}" download title="${esc(t("mis.guardar"))}">${corto ? "⬇" : esc(t("mis.guardar"))}</a>` : "";
   const btnLeer = x => `<button class="btn chico pri" data-leer="${x.id}" ${x.progreso >= 1 && x.existe ? "" : "disabled"}>${esc(t(LEGIBLE.has(x.formato) ? "mis.leer" : "mis.abrir"))}</button>`;
   if (VISTA_MIS === "estante") {
     $("#mis-lista").innerHTML = `<div class="estante">${vista.map(x => {
@@ -1993,7 +1999,7 @@ function pintarMis(conservar) {
         ${tapa(x.existe && x.progreso >= 1 && /^(epub|cbz|fb2|mobi|azw3?|prc)$/.test(x.formato) ? {...l, _local: "/api/file-cover/" + x.id} : l).replace(/^<div class="tapa">|<\/div>$/g, "")}</div>
         <div class="t" title="${esc(l.titulo)}">${l.md5 ? `<a href="#book/${l.md5}">${esc(l.titulo)}</a>` : esc(l.titulo)}</div>
         <div class="a">${esc(l.autor || "\u00a0")}</div>
-        <div class="bot">${btnLeer(x)}<button class="btn chico" data-carpeta="${x.id}" title="${esc(t("mis.carpeta"))}" ${x.existe ? "" : "disabled"}>📁</button></div></div>`;
+        <div class="bot">${btnLeer(x)}${btnGuardar(x, true)}<button class="btn chico" data-carpeta="${x.id}" title="${esc(t("mis.carpeta"))}" ${x.existe ? "" : "disabled"}>📁</button></div></div>`;
     }).join("")}</div>`;
   } else {
     $("#mis-lista").innerHTML = vista.map(x => {
@@ -2007,7 +2013,7 @@ function pintarMis(conservar) {
         ${l.autor ? `<div class="linea">👤 ${esc(l.autor)}</div>` : ""}</div>
         <div class="abajo">${x.libro ? filaAbajo(l) : esc(x.formato.toUpperCase() + " · " + humano(x.tamano))} ${est}</div>
         <div class="peq gris" style="margin-top:4px">${origen}</div></div>
-        <div class="acc">${btnLeer(x)}
+        <div class="acc">${btnLeer(x)}${btnGuardar(x)}
         ${LEGIBLE.has(x.formato) ? `<button class="btn chico" data-externo="${x.id}" ${x.existe ? "" : "disabled"}>${esc(t("mis.abrir_con"))}</button>` : ""}
         <button class="btn chico" data-carpeta="${x.id}" ${x.existe ? "" : "disabled"}>${esc(t("mis.carpeta"))}</button></div></div>`;
     }).join("");
@@ -2075,6 +2081,7 @@ async function leer(id) {
   try { info = await api("/api/reader/" + id); } catch (e) { return aviso(e.message); }
   if (info.tipo === "otro") return abrirFuera(id, false);
   Object.assign(LEC, {id, info, pos: +(localStorage.getItem("lec_pos_" + id) || 0)});
+  $("#lec-guardar").href = "/save/" + encodeURIComponent(id);
   $("#lec-titulo").textContent = x.libro?.titulo || x.archivo;
   $("#lector").classList.remove("oculto"); document.body.style.overflow = "hidden";
   pintarLector();
