@@ -3,10 +3,67 @@
 
 import contextlib
 import os
+import re
 import threading
 import time
 
 import lastshelf_nucleo as fa
+
+
+# de qué colección viene un torrent, por un trozo de su ruta (gana el primero que encaje)
+COLECCIONES = [("zlib3", "Z-Library 3"), ("pilimi-zlib", "Z-Library"), ("/zlib/", "Z-Library"),
+               ("libgen_rs_non_fic", "Libgen.rs non-fiction"), ("libgen_rs_fic", "Libgen.rs fiction"),
+               ("libgen_li_fiction_rus", "Libgen.li Russian fiction"), ("libgen_li_fic", "Libgen.li fiction"),
+               ("libgen_li_non_fic", "Libgen.li non-fiction"), ("libgen_li_comics", "Libgen.li comics"),
+               ("libgen_li_magazines", "Libgen.li magazines"), ("duxiu", "DuXiu"), ("scihub", "Sci-Hub"),
+               ("upload_files", "Community uploads"), ("nexusstc", "Nexus/STC"), ("magzdb", "MagzDB"),
+               ("hathitrust", "HathiTrust"), ("/ia/", "Internet Archive"), ("ia2_", "Internet Archive"),
+               ("libgen_li_standarts", "Libgen.li standards"), ("world_lending_library", "World Lending Library")]
+
+
+def coleccion_de(ruta_t):
+    """Nombre legible de la colección: «external/libgen_rs_fic/f_1.torrent» -> «Libgen.rs fiction»."""
+    for trozo, nombre in COLECCIONES:
+        if trozo in ruta_t:
+            return nombre
+    partes = ruta_t.split("/")
+    carpeta = partes[-2] if len(partes) > 1 else ""
+    if carpeta.endswith("__aacid") and partes[-1].count("__") >= 2:  # «…__aacid__upload_files_x__fecha»
+        carpeta = partes[-1].split("__")[2]
+    return carpeta.replace("_", " ").replace("-", " ").strip().title()
+
+
+def libros_del_plan(plan, quiero):
+    """{md5: {estado, btih, ruta, coleccion, bytes}} con lo que ya trae el plan. estado: "listo" (archivo suelto
+    del torrent), "paquete" (dentro de un .tar/.zip) o "sin_torrent". bytes es null si no se sabe. Lo que no
+    se puede emparejar con un md5 (claves aacid, ids de zlib) no sale: la interfaz lo da por «sin revisar»."""
+    es_md5 = re.compile(r"[0-9a-f]{32}").fullmatch
+    quiero = {k.lower() for k in quiero or {}}
+    libros = {}
+    for x in plan.get("torrents") or []:
+        base = {"btih": (x.get("btih") or "").lower(), "ruta": x.get("ruta") or "", "coleccion": coleccion_de(x.get("ruta") or "")}
+        paquete = bool(x.get("piezas") or x.get("contenedor"))
+        uno = x.get("bytes") if x.get("archivos") == 1 else None  # un solo archivo elegido: ese es su tamaño
+        for lb in x.get("libros") or []:  # libros dentro de paquetes (motor de piezas)
+            md5 = str(lb.get("md5") or "").lower()
+            if es_md5(md5):
+                libros.setdefault(md5, dict(base, estado="paquete", bytes=lb.get("tam") or uno))
+        for k in x.get("claves") or []:
+            md5 = str(k).lower()
+            if es_md5(md5):
+                libros.setdefault(md5, dict(base, estado="paquete" if paquete else "listo", bytes=uno))
+    # sin_torrent: el plan solo trae cuántos. Los md5 pedidos en este plan que no salen son los que faltan más
+    # los que llegan con otra clave (ids de zlib, aacid). Si son tantos como sin_torrent, no hay de los
+    # segundos: los de «Quiero» entre ellos son justo los que faltan. Antes se exigía cero dudosos, y un solo archivo de zlib con su id dejaba el
+    # libro que falta en «No empezado» para siempre.
+    res = plan.get("resumen") or {}
+    sin = res.get("sin_torrent") or {}
+    pedidos = {str(m).lower() for r in (plan.get("reglas") or {}).get("siempre") or [] for m in r.get("md5") or []}
+    faltan = sorted((quiero & pedidos) - set(libros))
+    if sin.get("archivos") and faltan and len(pedidos - set(libros)) == sin["archivos"]:
+        for md5 in faltan:
+            libros[md5] = {"estado": "sin_torrent", "bytes": sin.get("bytes") if len(faltan) == 1 else None}
+    return libros
 
 
 class Planes:
@@ -20,6 +77,7 @@ class Planes:
         self._pendientes = pendientes
         self._descargar = descargar
         self._auto_lock = threading.RLock()
+        self._libros = {"llave": None, "libros": {}}  # el plan no cambia entre peticiones: no recalcular cada vez
 
     def reglas_finales(self):
         """Las reglas del usuario + sus listas: 'quiero' va a 'siempre', 'no quiero' a 'excluir'."""
@@ -164,7 +222,16 @@ class Planes:
             "auto": {k: v for k, v in self.auto().items() if k != "current"},
             "torrents": [{k: v for k, v in x.items() if k not in ("claves", "libros")}
                          for x in plan["torrents"][:200]],
+            "libros": self.libros(plan),
         }
+
+    def libros(self, plan):
+        """libros_del_plan(), guardado mientras plan.json y listas.json no cambien."""
+        llave = tuple(os.path.getmtime(self._ruta(n)) if os.path.exists(self._ruta(n)) else 0 for n in ("plan.json", "listas.json"))
+        if self._libros["llave"] != llave:
+            quiero = self._leer_json("listas.json", {}).get("quiero") or {}
+            self._libros.update(llave=llave, libros=libros_del_plan(plan, quiero))
+        return self._libros["libros"]
 
     def enviar(self, t, n):
         plan = self._leer_json("plan.json", {})

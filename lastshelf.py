@@ -63,6 +63,8 @@ CONFIG_DEF = {
     "apodo_en_mapa": False,
     # ask our own site, at most every 12 hours, whether there is a newer version. It sends nothing about you.
     "check_updates": True,
+    # GB que prestas con «Donar espacio»: se recuerda la última vez. 0 = nunca lo elegiste
+    "donar_gb": 0,
 }
 VERSION = "1.4.5"
 DONADOS = "-donated"  # sufijo de la categoría de qBittorrent para lo que prestas
@@ -78,7 +80,8 @@ ARCHIVOS = {"listas.json": "lists.json", "reglas.json": "rules.json", "fichas.js
 CLAVES = {
     "config.json": {"metodo_descarga": "download_method", "servidor": "server", "servidor_clave": "server_key", "qbit_usuario": "qbit_user", "qbit_clave": "qbit_password",
                     "carpeta": "folder", "categoria": "category", "nombres_legibles": "readable_names", "piezas": "pieces",
-                    "puerto_piezas": "pieces_port", "carpeta_piezas": "pieces_folder", "estadisticas_anonimas": "share_stats", "apodo_en_mapa": "nickname_on_map"},
+                    "puerto_piezas": "pieces_port", "carpeta_piezas": "pieces_folder", "estadisticas_anonimas": "share_stats", "apodo_en_mapa": "nickname_on_map",
+                    "donar_gb": "donate_gb"},
     "listas.json": {"quiero": "want", "no_quiero": "dont_want"},
     "reglas.json": {"incluir": "include", "excluir": "exclude", "siempre": "always"},
 }
@@ -127,7 +130,7 @@ def guardar_json(n, obj):
 ENTORNO = {"metodo_descarga": ("LASTSHELF_DOWNLOAD_METHOD",), "servidor": ("LASTSHELF_SERVER", "LASTSHELF_SERVIDOR"), "servidor_clave": ("LASTSHELF_SERVER_KEY", "LASTSHELF_SERVIDOR_CLAVE"),
            "qbit_url": ("QBIT_URL",), "qbit_usuario": ("QBIT_USER", "QBIT_USUARIO"), "qbit_clave": ("QBIT_PASSWORD", "QBIT_CLAVE"),
            "carpeta": ("LASTSHELF_FOLDER", "LASTSHELF_CARPETA"), "carpeta_piezas": ("LASTSHELF_PIECES_FOLDER", "LASTSHELF_CARPETA_PIEZAS"),
-           "puerto_piezas": ("LASTSHELF_PIECES_PORT", "LASTSHELF_PUERTO_PIEZAS")}
+           "puerto_piezas": ("LASTSHELF_PIECES_PORT", "LASTSHELF_PUERTO_PIEZAS"), "donar_gb": ("LASTSHELF_DONATE_GB",)}
 
 
 def config():
@@ -138,7 +141,26 @@ def config():
                 c[k] = os.environ[v]
                 break
     c.update(leer_json("config.json", {}))
+    try:  # de una variable de entorno llega como texto
+        c["donar_gb"] = gb_donar(c.get("donar_gb"))
+    except ValueError:
+        c["donar_gb"] = 0
     return c
+
+
+def gb_donar(v):
+    """Los GB a donar como número (entero si no lleva decimales). Falla si no es un número >= 0."""
+    if v is None or v == "":
+        return 0
+    if isinstance(v, bool) or not isinstance(v, (int, float, str)):
+        raise ValueError("donate_gb: un número de GB")
+    try:
+        g = float(v)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError("donate_gb: un número de GB") from None
+    if not 0 <= g < float("inf"):
+        raise ValueError("donate_gb: un número de GB")
+    return int(g) if g.is_integer() else g
 
 
 RUTAS_EN = [
@@ -166,6 +188,7 @@ RUTAS_EN = [
     ("/api/c/threads", "/api/c/hilos"),
     ("/api/c/notices", "/api/c/avisos"),
     ("/api/download", "/api/descargar"),
+    ("/api/transfer", "/api/transferencia"),
     ("/api/my-cover", "/api/tapa_md5"),
     ("/api/my-pieces", "/api/mis_piezas"),
     ("/api/c/delete", "/api/c/borrar"),
@@ -439,6 +462,67 @@ def qbit_para_leer():
 # ----------------------------------------------------------------------------- motor propio
 
 _MOTOR = {"m": None, "lock": threading.Lock(), "log": []}
+_TRANSFER = {"qb": None, "lock": threading.Lock(), "fallo": 0}  # qBittorrent con la sesión abierta: no entrar cada 5 s
+
+
+def transferencia():
+    """{bajada, subida, pares} ahora mismo (bytes/s), del motor más qBittorrent (solo tus categorías).
+    Barato: la interfaz lo pide cada 5 s. Sin catálogo; qBittorrent con 2 s como mucho y sin fallar."""
+    r = {"bajada": 0, "subida": 0, "pares": 0}
+    m = _MOTOR["m"]
+    if m:
+        with m.lock:
+            hds = list(m.handles.values())
+        for hd in hds:
+            with contextlib.suppress(Exception):  # un torrent que se está quitando no tumba la cabecera
+                if hd.is_valid():
+                    st = hd.status()
+                    r["bajada"] += st.download_rate
+                    r["subida"] += st.upload_rate
+                    r["pares"] += st.num_peers
+    cfg = config()
+    if not (cfg.get("metodo_descarga") == "qbittorrent" or qbit_usado()):
+        return r  # qBittorrent no se usa
+    if time.time() - _TRANSFER["fallo"] < 30 or not _TRANSFER["lock"].acquire(blocking=False):
+        return r  # falló hace poco, o la petición anterior aún no vuelve
+    try:
+        qb = _TRANSFER["qb"] or (qbit() if _HAY_QBIT["ok"] else None)  # entrar solo si ya se sabe que responde
+        if not qb:
+            return r
+        _TRANSFER["qb"] = qb
+        pide = urllib.request.Request(qb.url + "/api/v2/torrents/info?filter=active", headers={"Referer": qb.url})
+        with qb.op.open(pide, timeout=2) as resp:
+            activos = json.loads(resp.read().decode("utf-8"))
+        cat = cfg["categoria"] or "lastshelf"
+        q = {"bajada": 0, "subida": 0, "pares": 0}
+        for x in activos if isinstance(activos, list) else []:
+            if isinstance(x, dict) and (x.get("category") or "") in (cat, cat + DONADOS, cat + "-donado"):
+                q["bajada"] += int(x.get("dlspeed") or 0)
+                q["subida"] += int(x.get("upspeed") or 0)
+                q["pares"] += int(x.get("num_seeds") or 0) + int(x.get("num_leechs") or 0)
+    except Exception:  # noqa: BLE001 - cerrado, otra clave, lento o respuesta rara: esta vez sin qBittorrent
+        _TRANSFER.update(qb=None, fallo=time.time())
+        return r
+    finally:
+        _TRANSFER["lock"].release()
+    return {k: r[k] + q[k] for k in r}
+
+
+def md5_de_piezas(m):
+    """{btih: [md5]} de los libros que te bajas en cada torrent del motor (en minúsculas, sin los de
+    regalo ni los borrados). Vacío en los donados."""
+    es_md5 = re.compile(r"[0-9a-f]{32}").fullmatch
+    out = {}
+    with m.lock:
+        for h, t in m.trabajos.items():
+            ks = set()
+            if not t.get("donado"):
+                ks |= {k for k, lb in t["libros"].items() if not lb.get("regalo")}
+                ks |= {a.get("clave") for a in (t.get("archivos") or {}).values()
+                       if not a.get("extra") and a.get("estado") != "borrado"}
+                ks |= set((t.get("pedido") or {}).get("claves") or [])
+            out[h] = sorted({str(k).lower() for k in ks if k and es_md5(str(k).lower())})
+    return out
 
 
 def _log_motor(txt):
@@ -1958,10 +2042,20 @@ class Local(BaseHTTPRequestHandler):
                 return self.responder(TAREA.estado())
             if u.path == "/api/plan":
                 return self.responder(PLANES.resumen())
+            if u.path == "/api/transferencia":  # velocidad total para la cabecera; la interfaz lo pide cada 5 s
+                return self.responder(transferencia())
             if u.path == "/api/piezas":
                 import motor_piezas as mp
                 m = _MOTOR["m"]
                 e = m.estado() if m else {"torrents": [], "subido_total": 0}
+                md5s = md5_de_piezas(m) if m else {}
+                bloques = {}  # qué bloque de cuántos donas de cada torrent, para nombrarlo en la tabla
+                for k, v in _guardados().items():
+                    h, b = k.split(":")
+                    bloques.setdefault(h.lower(), []).append([int(b), v.get("de") or 1])
+                for x in e["torrents"]:
+                    x["libros_md5"] = md5s.get(x["btih"], [])
+                    x["bloques"] = sorted(bloques.get(x["btih"].lower(), []))
                 e.update(disponible=mp.disponible(), encendido=m is not None, log=_MOTOR["log"][-50:],
                          carpeta=carpeta_piezas())
                 return self.responder(e)
@@ -2090,7 +2184,9 @@ class Local(BaseHTTPRequestHandler):
                 return self.responder(comunidad(u.path, b))
             if u.path == "/api/listas":
                 listas = leer_json("listas.json", {"quiero": {}, "no_quiero": {}})
-                md5, lista = b["md5"].lower(), b.get("lista")
+                md5, lista = str(b.get("md5") or "").lower(), b.get("lista")
+                if not re.fullmatch(r"[0-9a-f]{32}", md5):
+                    raise ValueError("md5: 32 caracteres hexadecimales")
                 for k in ("quiero", "no_quiero"):
                     listas.setdefault(k, {}).pop(md5, None)
                 if b.get("accion") != "quitar" and lista in ("quiero", "no_quiero"):
@@ -2119,12 +2215,14 @@ class Local(BaseHTTPRequestHandler):
                 c = config()
                 if b.get("metodo_descarga", "auto") not in METODOS:
                     raise ValueError("download_method: auto, engine, qbittorrent")
-                _HAY_QBIT["ok"] = None  # pudo cambiar la dirección o la clave
-                _MIS_PIEZAS["t"] = 0
                 for k in CONFIG_DEF:
                     if k in b and not (k in ("qbit_clave", "servidor_clave") and b[k] == "•••"):
                         c[k] = b[k]
+                c["donar_gb"] = gb_donar(c.get("donar_gb"))
                 guardar_json("config.json", c)
+                _HAY_QBIT["ok"] = None  # pudo cambiar la dirección o la clave
+                _MIS_PIEZAS["t"] = 0
+                _TRANSFER.update(qb=None, fallo=0)  # /api/transfer vuelve a entrar con lo nuevo
                 inst = (leer_json("instalacion.json", {}) or {}).get("id")
                 if "apodo_en_mapa" in b and inst and c.get("estadisticas_anonimas", False):
                     threading.Thread(target=_sin_error, args=(_avisar_piezas, inst), daemon=True).start()
@@ -2170,7 +2268,10 @@ class Local(BaseHTTPRequestHandler):
                 TAREA.empezar(nombre, lambda t: PLANES.enviar(t, n))
                 return self.responder({"ok": True, "tarea": nombre})
             if u.path == "/api/donar":
-                TAREA.empezar("Donar espacio", lambda t: tarea_donar(t, float(b.get("gb") or 0)))
+                gb = gb_donar(b.get("gb"))  # un número >= 0 o 400, antes de empezar nada
+                TAREA.empezar("Donar espacio", lambda t: tarea_donar(t, float(gb)))
+                with contextlib.suppress(OSError):  # se recuerda para la próxima vez; si no se puede, la donación sigue
+                    guardar_json("config.json", dict(leer_json("config.json", {}), donar_gb=gb))
                 return self.responder({"ok": True})
             if u.path == "/api/qbit/quitar":  # sin borrar archivos: deleteFiles=false, siempre
                 h = (b.get("hash") or "").lower()
