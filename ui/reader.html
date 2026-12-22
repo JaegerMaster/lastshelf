@@ -1,14 +1,14 @@
 <!-- LECTOR -->
 <div id="lector" class="oculto">
   <div class="lec-barra">
-    <button class="btn chico" id="lec-cerrar">✕</button>
+    <button class="btn chico" id="lec-cerrar" data-tt="bv.cerrar"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button>
     <b id="lec-titulo"></b>
     <span style="margin-left:auto"></span>
-    <button class="btn chico" id="lec-ant">◀</button><span id="lec-pos" class="peq gris"></span><button class="btn chico" id="lec-sig">▶</button>
+    <button class="btn chico" id="lec-ant"><svg class="i" aria-hidden="true"><use href="#i-left"/></svg></button><span id="lec-pos" class="peq gris"></span><button class="btn chico" id="lec-sig"><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></button>
     <span class="lec-tam"><button class="btn chico" id="lec-menos">A−</button><button class="btn chico" id="lec-mas">A+</button></span>
-    <button class="btn chico" id="lec-externo" data-t="mis.abrir_con">Abrir con…</button>
-    <a class="btn chico" id="lec-guardar" download data-t="mis.guardar">Guardar en este equipo</a>
-    <button class="btn chico" id="lec-carpeta" data-t="mis.carpeta">Mostrar en carpeta</button>
+    <button class="btn chico" id="lec-externo"><svg class="i" aria-hidden="true"><use href="#i-open"/></svg><span data-t="mis.abrir_con">Abrir con…</span></button>
+    <a class="btn chico" id="lec-guardar" download><svg class="i" aria-hidden="true"><use href="#i-down"/></svg><span data-t="mis.guardar">Guardar en este equipo</span></a>
+    <button class="btn chico" id="lec-carpeta"><svg class="i" aria-hidden="true"><use href="#i-folder"/></svg><span data-t="mis.carpeta">Mostrar en carpeta</span></button>
   </div>
   <div class="lec-cuerpo"><iframe id="lec-marco" sandbox="" referrerpolicy="no-referrer"></iframe><img id="lec-img" class="oculto" alt=""></div>
 </div>

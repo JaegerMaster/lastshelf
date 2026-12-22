@@ -4,19 +4,19 @@ async function pintarCuentaAjustes() {
   let yo;
   let manda = false;
   try { const c = await api("/api/config"); manda = !!c.estadisticas_anonimas; APODO_MAPA = manda && !!c.apodo_en_mapa; } catch (_) {}
-  try { yo = await api("/api/community/me"); } catch (e) { caja.innerHTML = `<h3 style="margin-top:0">${esc(t("com.titulo"))}</h3><p class="gris">${esc(t("com.no_disp"))}</p>`; return; }
+  try { yo = await api("/api/community/me"); } catch (e) { caja.innerHTML = cabSeccion({id: "aj-com", icono: "chat", titulo: t("com.titulo")}) + `<p class="gris">${esc(t("com.no_disp"))}</p>`; aplicarPlegado(caja); return; }
   YO = yo;
   const enlaces = `<a href="https://thelastshelf.org/community/" target="_blank" rel="noopener">${esc(t("com.foro"))}</a> · <a href="https://thelastshelf.org/guardians/" target="_blank" rel="noopener">${esc(t("com.guardianes"))}</a>`;
-  const cab = `<div class="co-cab"><span class="co-ico">💬</span><div><h3>${esc(t("com.titulo"))}</h3><div class="gris peq">${enlaces}</div></div></div>`;
+  const cab = cabSeccion({id: "aj-com", icono: "chat", titulo: t("com.titulo"), resumen: esc(yo.sin_cuenta ? t("com.unirse.t") : yo.apodo || ""), controles: enlaces});
   caja.innerHTML = cab + (yo.sin_cuenta ? `
-    <p class="gris" style="margin:4px 0 14px">${esc(t("com.unirse.p"))}</p>
+    <p class="gris peq" style="margin:0 0 12px">${esc(t("com.unirse.p"))}</p>
     <div class="co-dos">
       <div class="co-op"><b>${esc(t("co.nuevo"))}</b><span class="gris peq">${esc(t("co.nuevo.p"))}</span>
         <div class="fila"><input id="aj-com-apodo" maxlength="24" placeholder="${esc(t("com.apodo"))}" style="flex:1;min-width:0"><button class="btn pri" id="aj-com-crear">${esc(t("com.crear"))}</button></div></div>
       <div class="co-op"><b>${esc(t("co.ya"))}</b><span class="gris peq">${esc(t("co.ya.p"))}</span>
         <div class="fila"><input id="aj-com-token" placeholder="tls_…" style="flex:1;min-width:0" class="mono"><button class="btn" id="aj-com-usar">${esc(t("com.usar"))}</button></div></div>
     </div>
-    <p class="gris peq" style="margin:12px 0 0">🔒 ${esc(t("co.privado"))}</p>` : `
+    <p class="gris peq" style="margin:12px 0 0">${ico("lock")} ${esc(t("co.privado"))}</p>` : `
     <div class="co-yo"><span class="co-av">${esc((yo.apodo || "?").slice(0, 1).toUpperCase())}</span>
       <div style="flex:1"><b>${esc(yo.apodo)}</b><div class="gris peq">${esc(t("co.conectado"))}</div></div>
       <button class="btn" id="aj-com-salir">${esc(t("com.salir"))}</button></div>
@@ -24,11 +24,12 @@ async function pintarCuentaAjustes() {
       <label><input type="checkbox" id="aj-com-ranking" ${yo.ranking ? "checked" : ""}><span><b>${esc(t("co.op.rank"))}</b><br><span class="gris peq">${esc(t("com.ranking"))}</span></span></label>
       <label><input type="checkbox" id="aj-com-mapa" ${APODO_MAPA ? "checked" : ""}><span><b>${esc(t("co.op.mapa"))}</b><br><span class="gris peq">${esc(t("gu.apodo"))}</span></span></label>
     </div>
-    <details class="co-token"><summary>🔑 ${esc(t("co.token"))}</summary>
+    <details class="co-token"><summary>${ico("key")} ${esc(t("co.token"))}</summary>
       <p class="gris peq">${esc(t("com.token_p"))}</p>
       <div class="fila"><code class="mono peq oculto" id="aj-com-tk" style="word-break:break-all;flex:1">${esc(yo.token || "")}</code>
         <button class="btn" id="aj-com-ver">${esc(t("com.ver_token"))}</button><button class="btn" id="aj-com-copiar">${esc(t("com.copiar"))}</button></div>
     </details>`);
+  aplicarPlegado(caja);
 }
 document.addEventListener("click", async ev => {
   const caja = $("#aj-com"); if (!caja || !caja.contains(ev.target)) return;
@@ -64,15 +65,15 @@ document.addEventListener("click", async ev => {
   if (el.dataset.reportar) {
     const tipo = el.dataset.reportar;
     if (el.classList.contains("hecho")) return;
-    const nota = tipo === "bad_metadata" || tipo === "wrong_book" ? (prompt(t("com.nota")) || "") : "";
+    const nota = tipo === "bad_metadata" || tipo === "wrong_book" ? ((await pedir(t("com.nota"))) || "") : "";
     return hacer(() => api("/api/c/report", {md5, tipo, nota}), t("com.gracias"));
   }
   if (!id) return;
   if (el.dataset.votar) return hacer(() => api("/api/c/vote", {id, valor: el.classList.contains("on") ? 0 : +el.dataset.votar}));
   if (el.hasAttribute("data-com-borrar")) return hacer(() => api("/api/c/delete", {id}));
-  if (el.hasAttribute("data-com-marcar")) return hacer(() => api("/api/c/flag", {id, motivo: prompt(t("com.marcar_p")) || ""}), t("com.gracias"));
+  if (el.hasAttribute("data-com-marcar")) { const motivo = (await pedir(t("com.marcar_p"))) || ""; return hacer(() => api("/api/c/flag", {id, motivo}), t("com.gracias")); }
   if (el.hasAttribute("data-com-editar")) {
-    const nuevo = prompt(t("com.editar"), com.querySelector(".texto").textContent); if (!nuevo) return;
+    const nuevo = await pedir(t("com.editar"), com.querySelector(".texto").textContent); if (!nuevo) return;
     return hacer(() => api("/api/c/edit", {id, texto: nuevo}));
   }
 });

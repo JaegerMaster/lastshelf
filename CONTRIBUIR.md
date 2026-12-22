@@ -5,7 +5,7 @@
 ## Sin programar
 
 - **Comparte.** Deja Last Shelf (o qBittorrent) abierto: cada libro que tienes es una copia más en el mundo.
-- **Dona espacio** (pestaña Descargar): llena unos GB con torrents completos de los que tienen menos seeders.
+- **Dona espacio** (pestaña Descargas): llena unos GB con torrents completos de los que tienen menos seeders.
 - **Adopta** las sugerencias de torrents casi muertos.
 - **Prueba y avisa:** si algo falla, abre un *issue* con qué hiciste, qué esperabas y qué pasó.
   Copia el texto del registro, pero **quítale antes rutas personales y nombres de usuario**.

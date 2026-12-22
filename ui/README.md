@@ -13,12 +13,12 @@ All the scripts run in that one page and share its helpers and state. A change t
 | Area | UI files | Python |
 | --- | --- | --- |
 | Search and book details | `search.*`, `book.*`, `community.js` | Search, book, and community routes in `lastshelf.py` |
-| Lists and rules | `lists.*`, `rules.*` | Lists and rules routes in `lastshelf.py` |
-| Downloads and plans | `download.*` | `lastshelf_plans.py` for plan calculation and continuation, `lastshelf.py` for engine selection and dispatch |
+| Rules | `rules.*` | Lists and rules routes in `lastshelf.py` |
+| Downloads, your lists, donating and plans | `download.*` | `lastshelf_plans.py` for plan calculation, continuation and per-book sources, `lastshelf.py` for engine selection, dispatch and `/api/transfer` |
 | My Books | `library.*` | `lastshelf_library.py` for local inventory, `lastshelf.py` for qBittorrent, catalog data, and refreshes |
 | Reader | `reader.*` | `lastshelf_reader.py` for book content, `lastshelf.py` for file lookup and response headers |
 | Settings and sharing | `settings.*`, `keeping.*`, `account.js` | Settings, community, and sharing routes in `lastshelf.py` |
-| Shared desktop UI | `index.html`, `shared.js`, `startup.js`, `base.css`, `components.css`, `theme.css`, `translations.js` | `pagina_ui()` in `lastshelf.py` |
+| Shared desktop UI | `index.html` (with the SVG icon sprite), `shared.js` (icons, section headers, sortable tables, status labels, callouts and the in-app dialogs), `startup.js`, `base.css`, `components.css`, `kit.css`, `theme.css`, `translations.js` | `pagina_ui()` in `lastshelf.py` |
 
 Route aliases (English and Spanish API paths) are in `lastshelf.py`. The Windows build, the source
 archive and the Docker image package the whole `` folder.

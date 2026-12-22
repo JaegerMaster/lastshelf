@@ -1,7 +1,8 @@
 <section id="p-ajustes" class="oculto">
   <h1 data-t="nav.ajustes">Ajustes</h1>
   <p class="gris intro"><span data-t="aj.intro"></span> <button class="enlace local" id="aj-guia" type="button" data-t="aj.guia">Ver la guía rápida</button></p>
-  <div class="caja" style="max-width:680px">
+  <div class="aj-secs">
+  <section class="sec" data-sec="aj-bajar" data-cab="down:p.aj.bajar">
     <label class="campo" style="margin-top:0"><span><span data-t="met.t"></span><span class="info" tabindex="0" data-tip="tip.metodo">?</span></span>
       <select id="c-metodo_descarga"><option value="auto" data-t="met.auto"></option><option value="engine" data-t="met.engine"></option><option value="qbittorrent">qBittorrent</option></select></label>
     <p class="gris peq" id="met-ahora" style="overflow-wrap:anywhere"></p>
@@ -23,24 +24,31 @@
     <label class="peq check"><input type="checkbox" id="c-extras"> <span data-t="aj.extras"></span></label>
     <label class="peq check"><input type="checkbox" id="c-estadisticas_anonimas"> <span><span data-t="aj.stats"></span><span class="info" tabindex="0" data-tip="tip.stats">?</span></span></label>
     <label class="campo"><span data-t="aj.l.carpeta_piezas">Carpeta para los libros por piezas</span><input type="text" id="c-carpeta_piezas" data-tp="aj.carpeta_piezas"></label>
-    <h3 data-t="aj.servidor">Servidor del catálogo</h3>
+  </section>
+  <section class="sec local" data-sec="aj-donar" data-cab="disk:p.aj.donar">
+    <p class="gris peq" style="margin-top:0" data-t="p.aj.donar.p"></p>
+    <div class="fila-campo"><label class="campo"><span data-t="p.aj.donar.gb">Límite (GB)</span><input type="number" id="c-donar_gb" min="0" step="1" class="num"></label></div>
+  </section>
+  <section class="sec" data-sec="aj-servidor" data-cab="building:aj.servidor">
     <p class="gris peq" style="margin-top:0" data-t="aj.servidor.ayuda"></p>
     <input type="text" id="c-servidor">
     <label class="campo" style="margin-top:8px"><span data-t="aj.l.servidor_clave">Clave del servidor</span><input type="password" id="c-servidor_clave" autocomplete="off"></label>
-    <div class="botonera"><button class="btn pri" id="c-guardar" data-t="aj.guardar">Guardar</button> <button class="btn" id="c-probar" data-t="aj.probar">Probar qBittorrent</button> <span id="c-msg" class="peq gris"></span></div>
-  </div>
-  <div class="caja local oculto" style="max-width:680px;margin-top:16px" id="aj-fondo">
-    <h3 style="margin-top:0" data-t="fon.t"></h3>
+  </section>
+  <section class="sec local oculto" data-sec="aj-fondo" data-cab="gear:fon.t" id="aj-fondo">
     <p class="gris peq" style="margin-top:0" data-t="fon.p"></p>
     <label class="peq check"><input type="checkbox" id="fon-auto"> <span data-t="fon.auto"></span></label>
     <p class="gris peq oculto" id="fon-ya" data-t="fon.ya"></p>
     <div class="botonera"><button class="btn" id="fon-ocultar" type="button" data-t="fon.ocultar"></button> <button class="btn" id="fon-salir" type="button" data-t="fon.salir"></button> <span id="fon-msg" class="peq gris" role="status"></span></div>
-  </div>
-  <div class="caja local" style="max-width:680px;margin-top:16px" id="set-update">
-    <h3 style="margin-top:0" data-t="up.t"></h3>
+  </section>
+  <section class="sec local" data-sec="aj-update" data-cab="refresh:up.t" id="set-update">
     <p class="gris peq" style="margin-top:0" id="up-now"></p>
     <label class="peq check"><input type="checkbox" id="c-check_updates"> <span data-t="up.auto"></span></label>
     <div class="botonera"><button class="btn" id="up-check" type="button" data-t="up.check"></button> <span id="up-msg" class="peq gris" role="status"></span></div>
+  </section>
+  <section class="sec local" data-sec="aj-com" id="aj-com"></section>
+  <div class="aj-barra" id="aj-barra"><span id="c-msg" class="peq gris" role="status"></span><span class="aj-hueco"></span>
+    <button class="btn" type="button" id="c-probar" data-t="aj.probar">Probar qBittorrent</button>
+    <button class="btn" type="button" id="c-descartar" data-t="aj.descartar" disabled>Descartar</button>
+    <button class="btn pri" type="button" id="c-guardar" data-t="aj.guardar">Guardar</button></div>
   </div>
-  <div class="caja local" style="max-width:680px;margin-top:16px" id="aj-com"></div>
 </section>

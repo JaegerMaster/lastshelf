@@ -86,7 +86,7 @@ English, Español and Português; light and dark.
 ```mermaid
 flowchart LR
     A["🔎 Search<br>157M records"] --> B["✅ Choose<br>books or rules"]
-    B --> C["🧮 Plan<br>which torrents, which files"]
+    B --> C["🧮 Check sources<br>which torrents, which files"]
     C --> D["⬇ Built-in engine or qBittorrent<br>only those files"]
     C --> E["🧩 Piece engine<br>books inside packages"]
     D --> F["📖 Read<br>& keep seeding"]
@@ -127,7 +127,7 @@ will use it instead; you choose in **Settings**.
 It opens in your browser at http://127.0.0.1:8765. Then:
 
 1. **Search** and mark books with **Want**, or set **Rules**.
-2. **Download** → *Calculate plan* → download.
+2. **Downloads** → *Check sources* → *Download N books*.
 3. Read and manage everything in **My books**.
 
 On Windows, **Settings → Background** keeps it sharing without the window, and can open it when the

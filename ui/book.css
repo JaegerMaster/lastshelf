@@ -18,7 +18,6 @@
 .comu .unirse input{font:inherit;padding:7px 10px;border-radius:8px;border:1px solid var(--linea, #ccc);background:inherit;color:inherit}
 .comu .fila{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
 .ficha .tapa{flex:none;width:220px;height:330px;border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.18)}
-.ficha .tapa .falsa{font-size:15px;padding:14px}
 .ficha h1{font-size:28px;line-height:1.15;margin:4px 0 8px}
 .ficha .linea{font-size:15px;margin:2px 0}
 .ficha .abajo{font-weight:600;margin:10px 0}

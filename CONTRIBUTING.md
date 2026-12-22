@@ -5,7 +5,7 @@ Thank you for wanting to help! There's work for every kind of person. *(En espa√
 ## Without coding
 
 - **Seed.** Keep The Last Shelf (or qBittorrent) open: every book you hold is one more copy in the world.
-- **Donate space** (Download tab): fill a few GB with whole torrents that have the fewest seeders.
+- **Donate space** (Downloads tab): fill a few GB with whole torrents that have the fewest seeders.
 - **Adopt** the suggestions of nearly dead torrents, and join the [guardians board](https://thelastshelf.org/guardians/).
 - **Flag bad files.** On any book page, report files that won't open, aren't the book they claim, or have wrong details.
 - **Test and tell us:** if something breaks, open an issue with what you did, what you expected and what happened.

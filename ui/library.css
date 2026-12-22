@@ -10,7 +10,6 @@
 .libro{display:flex;flex-direction:column;gap:6px;min-width:0}
 .libro .tapa{width:100%;height:auto;aspect-ratio:2/3;flex:none;cursor:pointer;transition:transform .15s,box-shadow .15s}
 .libro .tapa:hover{transform:translateY(-3px);box-shadow:0 8px 20px rgba(0,0,0,.18)}
-.libro .tapa .falsa{font-size:12px;padding:10px}
 .libro .t{font-weight:600;font-size:13.5px;line-height:1.2;height:2.4em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .libro .a{font-size:12.5px;line-height:1.25;height:1.25em;color:var(--suave);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .libro .bot{display:flex;gap:4px;align-items:center;margin-top:auto}
@@ -20,3 +19,4 @@
 .sello{position:absolute;z-index:2;right:6px;bottom:6px;font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:999px;background:rgba(0,0,0,.65);color:#fff;text-transform:uppercase}
 .sello.bajando{background:#b45309}
 .carpeta-fila{display:flex;align-items:center;gap:8px;padding:4px 0;font-size:14px}
+.libro .tapa .falsa{padding-bottom:calc(9cqi + 20px)}  /* deja sitio a la etiqueta del formato */

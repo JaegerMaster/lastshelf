@@ -1,137 +1,451 @@
-/* ================================================================ descargar */
+/* ================================================================ descargas
+   Una página: Tus libros (lo que quieres y cómo va), Dona espacio (bloques que prestas) y Adopta un libro.
+   Lee /api/lists, /api/plan (con «libros»), /api/library, /api/pieces, /api/my-pieces, /api/qbit/status y /api/task. */
+// la colección legible de un torrent por un trozo de su ruta: la misma tabla que coleccion_de() en lastshelf.py
+const COLECCIONES = [["zlib3", "Z-Library 3"], ["pilimi-zlib", "Z-Library"], ["/zlib/", "Z-Library"],
+  ["libgen_rs_non_fic", "Libgen.rs non-fiction"], ["libgen_rs_fic", "Libgen.rs fiction"], ["libgen_li_fiction_rus", "Libgen.li Russian fiction"],
+  ["libgen_li_fic", "Libgen.li fiction"], ["libgen_li_non_fic", "Libgen.li non-fiction"], ["libgen_li_comics", "Libgen.li comics"],
+  ["libgen_li_magazines", "Libgen.li magazines"], ["duxiu", "DuXiu"], ["scihub", "Sci-Hub"], ["upload_files", "Community uploads"],
+  ["nexusstc", "Nexus/STC"], ["magzdb", "MagzDB"], ["hathitrust", "HathiTrust"], ["/ia/", "Internet Archive"], ["ia2_", "Internet Archive"],
+  ["libgen_li_standarts", "Libgen.li standards"], ["world_lending_library", "World Lending Library"]];  // igual que COLECCIONES en lastshelf.py
+function coleccionDe(ruta) {
+  ruta = String(ruta || "");
+  for (const [trozo, nombre] of COLECCIONES) if (ruta.includes(trozo)) return nombre;
+  const p = ruta.split("/"); let c = p.length > 1 ? p[p.length - 2] : "";
+  if (c.endsWith("__aacid") && p[p.length - 1].split("__").length > 2) c = p[p.length - 1].split("__")[2];
+  return c.replace(/[_-]/g, " ").trim().replace(/\b\w/g, x => x.toUpperCase());
+}
+const GB = 1024 ** 3;
+const tn = (k, n, v) => t(n === 1 && TXT.es[k + ".1"] ? k + ".1" : k, {n: miles(n), ...v});  // singular si hay clave «.1»
+const suma = (xs, f) => xs.reduce((a, x) => a + (+f(x) || 0), 0);
+const enDescargas = () => location.hash.slice(1).split(/[/?]/)[0] === "download";
+let D = {lista: "quiero", max: "", rodajas: false, agrupa: true, abiertos: new Map(), gb: null, adop: [], tLib: 0, tarea: null};
+let DD = null;  // datos de la última lectura
+
 async function abrirDescargar() {
-  LISTAS = await api("/api/lists"); REGLAS = await api("/api/rules");
-  const nr = REGLAS.incluir.length + REGLAS.excluir.length + REGLAS.siempre.length;
-  $("#sel-resumen").textContent = t("desc.resumen", {q: Object.keys(LISTAS.quiero).length, n: Object.keys(LISTAS.no_quiero).length, r: nr});
-  pintarPlan(await api("/api/plan"));
-  sondearTarea(null, null);
-  estadoQbit(); estadoMotor(); tSondeo = setInterval(() => { estadoQbit(); estadoMotor(); }, 5000);
+  if (!DD) $("#d-llamada").innerHTML = cargandoHtml("cargando");
+  await refrescarD(true);
+  if (!enDescargas()) return;  // te fuiste mientras cargaba: sin sondeo huérfano
+  clearInterval(tSondeo);
+  tSondeo = setInterval(() => refrescarD(false), 5000);
+  if (!D.adop.length) cargarAdoptar(false);
 }
-async function cargarAdoptar(r) {
-  const caja = $("#adoptar");
-  if (!r || !r.archivos) { caja.innerHTML = ""; return; }
-  try {
-    const media = Math.round((r.bytes_elegidos || r.bytes) / Math.max(1, r.archivos));
-    const a = await api(`/api/adopt?bytes=${media}&n=3&piezas=1`);
-    caja.innerHTML = `<div class="adoptar"><h3>🌱 ${esc(t("adop.t"))}</h3><p class="gris peq">${esc(t("adop.ayuda"))}</p>
-      ${a.resultados.length ? a.resultados.map(l => `<div class="adop-item"><span class="chip ambar">${esc(t("adop.seeders", {s: l.adoptar.seeders}))}</span>${filaResultado(l)}</div>`).join("")
-        : `<p class="gris peq">${esc(t("adop.nada"))}</p>`}
-      ${a.resultados.length ? `<button class="btn chico" id="adop-otros">${esc(t("adop.otros"))}</button>` : ""}</div>`;
-    const o = $("#adop-otros"); if (o) o.onclick = () => cargarAdoptar(r);
-  } catch { caja.innerHTML = ""; }
+async function refrescarD(todo) {
+  await revisarMetodo();
+  const conQbit = !MOTOR_PROPIO || !!(METODO && METODO.qbit_usado && METODO.qbit && METODO.qbit.ok);
+  todo = todo || !DD || Date.now() - D.tLib > 30000;  // Mis libros y Lo que guardo pesan más: cada 30 s
+  const [listas, plan, tarea, piezas, qbit, lib, mias, cfg] = await Promise.all([
+    api("/api/lists").catch(() => LISTAS), api("/api/plan").catch(() => ({})), api("/api/task").catch(() => ({})),
+    api("/api/pieces").catch(() => null), conQbit ? api("/api/qbit/status").catch(e => ({error: e.message})) : null,
+    todo ? api("/api/library").catch(() => ({libros: []})) : DD.libRaw, todo ? api("/api/my-pieces").catch(() => ({torrents: []})) : DD.mias,
+    DD ? DD.cfg : api("/api/config").catch(() => ({}))]);
+  if (todo) D.tLib = Date.now();
+  if (qbit && !qbit.error) marcarQbit(true, qbit.version); else if (qbit) marcarQbit(false);
+  LISTAS = listas;
+  const porMd5 = {};
+  for (const x of lib.libros || []) { const m = (x.libro?.md5 || x.md5_calc || "").toLowerCase(); if (m && !porMd5[m]) porMd5[m] = x; }
+  DD = {listas, plan: plan || {}, tarea: tarea || {}, piezas, qbit, libRaw: lib, lib: porMd5, mias, cfg, ...torrentsD(piezas, qbit, lib)};
+  if (D.gb == null) D.gb = +cfg.donar_gb || 100;
+  const antes = D.tarea; D.tarea = tarea.activa ? tarea.nombre : null;
+  if (antes && !D.tarea) { D.tLib = 0; if (enDescargas()) setTimeout(() => refrescarD(true), 300); }  // acabó: volver a leer todo
+  if (!enDescargas()) return;
+  pintarLibros(); pintarDonar();
+  clearTimeout(refrescarD.rapido);
+  if (tarea.activa) refrescarD.rapido = setTimeout(() => enDescargas() && refrescarD(false), 1500);
 }
-async function estadoMotor() {
-  const caja = $("#motor"); if (!caja) return;
-  let m; try { m = await api("/api/pieces"); } catch (e) { caja.innerHTML = `<div class="aviso">${esc(e.message)}</div>`; return; }
-  if (!m.disponible) { caja.innerHTML = `<div class="aviso">${esc(t("motor.sin_lt"))}</div>`; return; }
-  if (!m.torrents.length) { caja.innerHTML = `<p class="gris peq">${esc(t("motor.vacio"))}</p>`; return; }
-  caja.innerHTML = `<p class="peq gris" style="overflow-wrap:anywhere">${esc(t("motor.resumen", {c: m.carpeta, b: humano(m.subido_total)}))}</p>
-    <table class="rayas fija t-motor"><tr><th>${t("ficha.torrent")}</th><th>${t("q.progreso")}</th><th class="num">↓</th><th class="num">↑</th><th class="num">${t("q.compartido")}</th><th></th></tr>
-    ${m.torrents.map(x => { const ex = x.extras, corto = x.ruta.split("/").pop();
-      const cuenta = MOTOR_PROPIO && !x.libros ? (x.bloques_donados ? t("motor.bloques", {n: x.bloques_donados}) : t("motor.lista"))
-        : t("motor.libros", {l: x.listos - Math.min(ex, x.listos), n: x.libros - ex});
-      return `<tr><td title="${esc(corto)}">${x.donado ? "💚 " : ""}${esc(corto)}<div class="peq gris">${x.metadatos ? "" : esc(t("motor.metadatos"))} ${esc(t("motor.pares", {s: x.seeds, p: x.pares}))}</div></td>
-      <td>${x.quiero_bytes ? `<div class="barra-prog"><i style="width:${x.libros && x.listos >= x.libros ? 100 : (100 * x.tengo_bytes / x.quiero_bytes).toFixed(1)}%"></i></div><div class="peq gris" title="${esc(t("motor.bajado", {a: humano(x.libros && x.listos >= x.libros ? x.quiero_bytes : x.tengo_bytes), b: humano(x.quiero_bytes)}))}${x.paquete_bytes ? " · " + esc(t("motor.paquete", {p: humano(x.paquete_bytes)})) : ""}">${esc(humano(x.libros && x.listos >= x.libros ? x.quiero_bytes : x.tengo_bytes))} / ${esc(humano(x.quiero_bytes))} · ${esc(cuenta)}</div>` : esc(cuenta)}${ex ? ` <span class="chip">${esc(t("motor.extras", {x: ex}))}</span>` : ""}${x.errores ? ` <span class="chip rojo">⚠ ${x.errores}</span>` : ""}${x.fallo ? `<div class="chip rojo" style="margin:4px 0 0;white-space:normal">⚠ ${esc(trMsg(x.fallo))}</div>` : ""}</td>
-      <td class="num">${humano(x.bajada)}/s</td><td class="num">${humano(x.subida)}/s</td><td class="num">${humano(x.subido_total)}</td>
-      <td><button class="btn chico" data-quitar-motor="${x.btih}" data-nombre="${esc(corto)}" data-tipo="${x.conserva ? "libros" : x.donado ? "donado" : ""}">${esc(t("motor.quitar"))}</button></td></tr>`; }).join("")}</table>
-    ${m.log.length ? `<details><summary class="peq gris">${esc(t("motor.registro"))}</summary><div class="log">${esc(trLog(m.log))}</div></details>` : ""}`;
+// todos los torrents (motor y qBittorrent) por btih, y cuántos archivos vecinos trajo cada uno
+function torrentsD(piezas, qbit, lib) {
+  const tor = {}, extras = {};
+  for (const x of (piezas && piezas.torrents) || []) tor[x.btih.toLowerCase()] = {via: "motor", btih: x.btih, ruta: x.ruta, tengo: x.tengo_bytes, quiero: x.quiero_bytes,
+    libros: x.libros, listos: x.listos, pares: x.pares, seeds: x.seeds, bajada: x.bajada, subida: x.subida, dado: x.subido_total, fallo: x.fallo || "", errores: x.errores,
+    donado: !!(x.bloques_donados || x.donado), md5s: x.libros_md5 || [], conserva: x.conserva, paquete: x.paquete_bytes, bloques: x.bloques || []};
+  for (const x of (qbit && qbit.torrents) || []) tor[x.hash.toLowerCase()] = {via: "qbit", btih: x.hash, ruta: x.name, nombre: x.name, tengo: x.size * x.progress, quiero: x.size,
+    libros: 0, listos: 0, pares: (x.num_seeds || 0) + (x.num_leechs || 0), seeds: x.num_seeds, bajada: x.dlspeed, subida: x.upspeed, dado: x.uploaded,
+    fallo: /error|missingFiles/.test(x.state) ? x.state : "", donado: !!x.donado, md5s: [], estado: x.state};
+  for (const x of lib.libros || []) if (x.extra && x.hash) extras[x.hash.toLowerCase()] = (extras[x.hash.toLowerCase()] || 0) + 1;
+  return {tor, extras};
 }
-document.addEventListener("click", async e => {
-  const b = e.target.closest("[data-quitar-motor]"); if (!b) return;
-  if (!confirm(b.dataset.tipo ? t("motor.quitar." + b.dataset.tipo, {n: b.dataset.nombre}) : t("motor.quitar.conf"))) return;
-  try { await api("/api/pieces/remove", {btih: b.dataset.quitarMotor}); estadoMotor(); } catch (err) { aviso(err.message); }
+const falloD = x => x.via === "qbit" && TXT.es["e." + x.fallo] ? t("e." + x.fallo) : trMsg(x.fallo);
+const bajandoT = x => !x.fallo && (x.libros ? x.listos < x.libros : x.quiero > 0 && x.tengo < x.quiero);
+
+/* ---------- tus libros ---------- */
+// cada libro de la lista con su estado: k (clave), r (rango para «lo que hay que mirar primero»), html
+function estadoLibro(f) {
+  const st = (k, r, html) => ({k, r, html}), tr = f.tor, p = f.p;
+  if (tr && tr.fallo) return st("fallo", 0, estado("mal", t("d.e.fallo", {e: falloD(tr)})));
+  if (D.lista === "no_quiero") return st("no", 9, estado("gris", t("d.e.no")));
+  if (!f.x && p && p.estado === "sin_torrent") return st("sin", 1, estado("mal", t("d.e.sin")));
+  if (tr && bajandoT(tr)) return st("bajando", 5, `<span class="st st-baja">${ico("down")}${tam(tr.tengo, tr.quiero)}</span>`);
+  if (tr) return tr.pares ? st("comparte", 7, estado("ok", t("d.e.comparte", {n: miles(tr.pares)}))) : st("solo", 2, estado("ojo", t("d.e.solo")));
+  if (f.x) return st("disco", 6, estado("ok", t("d.e.disco")));
+  if (p) { const s = DD.semillas[p.btih];
+    return p.estado === "paquete" ? st("listo", 4, estado("baja", t("d.e.paquete"))) : st("listo", 4, estado("baja", s != null ? t("d.e.listo", {s: miles(s)}) : t("d.e.listo0"))); }
+  return DD.tarea.activa && DD.tarea.nombre === "Calcular plan" ? st("buscando", 3, estado("gris", t("d.e.buscando"))) : st("nuevo", 3, estado("gris", t("d.e.nuevo")));
+}
+function filasLibros(lista = D.lista) {
+  const pl = DD.plan.libros || {}; DD.semillas = {};
+  for (const x of DD.plan.torrents || []) if (x.btih) DD.semillas[x.btih.toLowerCase()] = x.seeders;
+  return Object.entries(DD.listas[lista] || {}).map(([m, desc]) => {
+    const md5 = m.toLowerCase(), x = DD.lib[md5], p = pl[md5], l = (x && x.libro) || {}, [dt, da] = String(desc || "").split(" — ");
+    const h = ((x && x.hash) || (p && p.btih) || "").toLowerCase(), tor = h ? DD.tor[h] : null;
+    const f = {md5, x, p, tor, titulo: l.titulo || (dt && dt !== md5 ? dt : "") || (x ? x.archivo : ""), autor: l.autor || da || "",
+      formato: ((x && x.formato) || l.extension || "").toUpperCase(), ruta: (p && p.ruta) || (tor && tor.ruta) || (x && x.torrent) || "",
+      bytes: (p && p.bytes) || (x && x.tamano) || 0, extras: h ? DD.extras[h] || 0 : 0};
+    f.col = (p && p.coleccion) || (f.ruta ? coleccionDe(f.ruta) : "");
+    f.e = estadoLibro(f);
+    return f;
+  });
+}
+function celdaDe(f) {
+  if (f.e.k === "sin") return `<span class="gris">${esc(t("d.de.sin"))}</span>`;
+  if (!f.col) return `<span class="tenue">–</span>`;
+  const mas = f.extras ? ` <span class="chip" title="${esc(t("d.de.extras", {n: miles(f.extras)}))}">+${miles(f.extras)}</span>` : "";
+  const porBtih = DD.planPorBtih ||= new Map((DD.plan.torrents || []).map(x => [x.btih, x]));  // DD es nuevo en cada lectura
+  const paq = f.p && f.p.estado === "paquete", tor = f.tor && f.tor.paquete ? f.tor.paquete : f.p ? porBtih.get(f.p.btih)?.bytes_torrent : 0;
+  return (paq ? `<span class="st">${ico("pkg")}${esc(tor ? t("d.de.paquete", {c: f.col, b: humanoE(tor)}) : f.col)}</span>` : esc(f.col)) + mas +
+    (f.ruta && !paq ? `<div class="mono peq gris corta" title="${esc(f.ruta)}">${esc(nombreCorto(nombreArchivo(f.ruta)))}</div>` : "");
+}
+// lo que bajaría «Bajar N libros»: con «primeros N», los N primeros torrents del plan (con btih, paquetes incluidos), como hace el programa
+function seleccionD(listos) {
+  const n = Math.max(0, Math.floor(+D.max || 0)), ts = (DD.plan.torrents || []).filter(x => x.btih);
+  if (n) { const xs = ts.slice(0, n); return {n, libros: suma(xs, x => x.archivos), bytes: suma(xs, x => x.bytes), piezas: suma(xs, x => x.bytes_piezas || x.bytes), torrents: xs.length}; }
+  const hs = new Set(listos.map(f => f.p.btih)), xs = ts.filter(x => hs.has(x.btih));
+  return {n: 0, libros: listos.length, bytes: suma(listos, f => f.bytes), piezas: suma(xs, x => x.bytes_piezas || x.bytes), torrents: hs.size};
+}
+function llamadaD(fs) {
+  const de = k => fs.filter(f => f.e.k === k), nuevos = de("nuevo"), buscando = de("buscando"), listos = de("listo"), sin = de("sin"), bajan = de("bajando");
+  const plan = DD.plan, tr = DD.tarea, r = plan.resumen || {}, viejo = !!plan.desactualizado, tsBajan = [...new Set(bajan.map(f => f.tor))];
+  const botonBuscar = (n, pri = true) => `<button class="btn${pri ? " pri" : ""}" type="button" data-d-buscar>${ico("search")}${esc(n ? t("d.buscar.n", {n: miles(n)}) : t("d.buscar"))}</button>`;
+  const botonParar = `<button class="btn" type="button" data-d-parar>${esc(t("desc.parar"))}</button>`;
+  if (D.lista === "no_quiero") return aviso2("idle", t("d.ll.no.t"), t("d.ll.no.p"));
+  if (tr.activa && tr.nombre === "Calcular plan") {
+    const ult = trMsg((tr.log || []).slice(-1)[0] || "").trim();
+    return aviso2("todo", tn("d.ll.buscando.t", Math.max(1, buscando.length)), [ult, t("d.ll.buscando.p")].filter(Boolean).join(" · "), botonParar, {icono: "girando"});
+  }
+  // «Detalles» va siempre primero en la llamada cuando hay un plan (también mientras baja o sin nada pendiente)
+  const det = r.archivos ? `<button class="btn" type="button" data-d-det aria-expanded="${!!D.detAbierto}">${esc(t(D.detAbierto ? "d.detalles.no" : "d.detalles"))}</button>` : "";
+  const ll = (tipo, titulo, texto, acc = "", op) => aviso2(tipo, titulo, texto, det + acc, op);
+  if (tr.activa) return ll("todo", trMsg(tr.nombre), trMsg((tr.log || []).slice(-1)[0] || t("en_marcha")).trim(), botonParar, {icono: "girando"});
+  if (tr.fin === "error" && !D.errVisto) return ll("warn", t("d.ll.error.t"), trMsg((tr.log || []).slice(-1)[0] || "").replace(/^ERROR: /, ""), botonBuscar(0));
+  // plan enorme que se baja por partes, solo (v1.4.5): su estado y el botón para pararlo o seguir
+  const a = plan.auto || {}, AUTO = {downloading: ["todo", "auto.on"], full: ["warn", "auto.full"], done: ["ready", "auto.done"], stopped: ["idle", "auto.stopped"]}[a.state];
+  if (a.total && AUTO && !viejo && !(a.state === "done" && nuevos.length)) {
+    const texto = t("auto.n", {n: miles(a.books || 0), t: miles(a.total)}) + (bajan.length ? " · " + tn("d.ll.bajando.t", bajan.length, {a: humanoE(suma(tsBajan, x => x.tengo)), b: humanoE(suma(tsBajan, x => x.quiero))}) : "");
+    return ll(AUTO[0], t(AUTO[1]), texto, a.state === "done" ? "" : `<button class="btn" type="button" data-d-auto="${a.on ? "" : "1"}">${esc(t(a.on ? "auto.stop" : "auto.go"))}</button>`);
+  }
+  if (bajan.length && nuevos.length) return ll("todo", t("d.ll.mas.t", {n: miles(nuevos.length), m: miles(bajan.length)}), t("d.ll.mas.p"), botonBuscar(nuevos.length));
+  if (bajan.length) {
+    const ts = tsBajan;
+    return ll("todo", tn("d.ll.bajando.t", bajan.length, {a: humanoE(suma(ts, x => x.tengo)), b: humanoE(suma(ts, x => x.quiero))}),
+      `${vel(suma(ts, x => x.bajada), suma(ts, x => x.subida))} · ${esc(t("d.ll.pares", {n: miles(suma(ts, x => x.pares))}))}`, "", {html: true});
+  }
+  // plan viejo: «Bajar» fallaría en el programa, así que lo que toca es buscar otra vez (los nuevos salen como No empezado)
+  if (viejo && nuevos.length) return ll("todo", tn("d.ll.nuevos.t", nuevos.length), t("d.ll.nuevos.p"), botonBuscar(0));
+  if (viejo && r.archivos) return ll("todo", t("d.ll.cambio.t"), t("d.ll.cambio.p"), botonBuscar(0));
+  const paq = r.paquetes_incluidos && r.paquetes_incluidos.torrents;
+  if (listos.length && plan.resumen) {
+    const s = seleccionD(listos), aviso = sin.length || paq;
+    const titulo = tn("d.ll.listos.t", s.libros, {b: humanoE(s.bytes)}) + (sin.length ? " · " + tn("d.ll.sin.t", sin.length) : "");
+    const texto = [sin.length === 1 ? t("d.ll.sin.p", {t: sin[0].titulo || sin[0].md5}) : sin.length ? t("d.ll.sin.pn", {n: miles(sin.length)}) : "",
+      t("d.ll.listos.p", {p: humanoE(s.piezas), t: miles(s.torrents)}), paq ? t("d.ll.paq") : "", nuevos.length ? tn("d.ll.listos.nuevos", nuevos.length) : ""].filter(Boolean).join(" ");
+    return ll(aviso ? "warn" : "ready", titulo, texto, (nuevos.length ? botonBuscar(nuevos.length, false) : "") + `<button class="btn pri" type="button" data-d-bajar>${ico("down")}${esc(tn("d.bajar", s.libros))} <span class="d-peso">(${esc(humanoE(s.piezas))})</span></button>`);
+  }
+  if (nuevos.length) return ll("todo", tn("d.ll.nuevos.t", nuevos.length), t("d.ll.nuevos.p"), botonBuscar(0));
+  if (sin.length) return ll("warn", tn("d.ll.sin.t", sin.length), sin.length === 1 ? t("d.ll.sin.p", {t: sin[0].titulo || sin[0].md5}) : t("d.ll.sin.pn", {n: miles(sin.length)}), botonBuscar(0));
+  if (!fs.length) return ll("idle", t("d.ll.vacia.t"), t("d.ll.vacia.p"), `<a class="btn pri" href="#search">${ico("search")}${esc(t("ir.buscar"))}</a>`);
+  return ll("idle", t("d.ll.nada.t"), t("d.ll.nada.p", {n: miles(fs.length)}), `<a class="btn" href="#search">${ico("search")}${esc(t("ir.buscar"))}</a>`);
+}
+function resumenLibros(fs) {
+  const n = k => fs.filter(f => f.e.k === k).length;
+  if (D.lista === "no_quiero") return t("d.r.no", {n: miles(fs.length)});
+  return [[fs.length, "d.r.quiero"], [n("nuevo") + n("buscando"), "d.r.nuevos"], [n("listo"), "d.r.listos"], [n("bajando"), "d.r.bajando"],
+    [n("comparte") + n("solo") + n("disco"), "d.r.comparte"], [n("sin"), "d.r.sin"]].filter(([v], i) => v || !i).map(([v, k]) => t(k, {n: miles(v)})).join(" · ");
+}
+function pintarLibros() {
+  const sec = $("#d-libros"), fs = filasLibros(), plan = DD.plan;
+  const nq = Object.keys(DD.listas.quiero || {}).length, nn = Object.keys(DD.listas.no_quiero || {}).length;
+  const seg = `<div class="seg d-seg" role="group">${[["quiero", "listas.quiero", nq], ["no_quiero", "listas.no", nn]].map(([k, c, n]) =>
+    `<button type="button" class="${D.lista === k ? "activo" : ""}" aria-pressed="${D.lista === k}" data-d-lista="${k}">${esc(t(c))} · ${miles(n)}</button>`).join("")}</div>`;
+  ponerCab(sec, {id: "d-libros", icono: "books", titulo: t("d.libros"), resumen: esc(resumenLibros(fs)), controles: seg});
+  const r = plan.resumen || {};
+  if (D.detAbierto == null && (fs.some(f => f.e.k === "sin") || (r.paquetes_incluidos && r.paquetes_incluidos.torrents))) D.detAbierto = true;
+  $("#d-llamada").innerHTML = llamadaD(fs);
+  pintarDetalles(fs);
+  if (!fs.length) { $("#t-d-libros").innerHTML = ""; $("#d-nota").innerHTML = ""; return; }
+  tablaOrdenable({id: "t-d-libros", nombre: t("d.n.libros"), limite: 5, clave: f => f.md5, filas: fs,
+    porDefecto: (a, b) => a.e.r - b.e.r || norm(a.titulo).localeCompare(norm(b.titulo)),
+    cols: [
+      {k: "t", titulo: t("d.c.libro"), orden: f => norm(f.titulo || f.md5), html: f => `<a class="corta d-tit" href="#book/${esc(f.md5)}" title="${esc(f.titulo || f.md5)}">${f.titulo ? esc(f.titulo) : `<span class="mono peq">${esc(f.md5)}</span>`}</a>${f.autor || f.formato ? `<div class="peq gris corta">${esc([f.autor, f.formato].filter(Boolean).join(" · "))}</div>` : ""}`},
+      {k: "c", titulo: t("d.c.de"), orden: f => norm(f.col), html: celdaDe},
+      {k: "b", titulo: t("tabla.tamano"), num: true, orden: f => f.bytes, html: f => f.bytes ? esc(humanoE(f.bytes)) : `<span class="tenue">–</span>`},
+      {k: "e", titulo: t("d.c.estado"), orden: f => f.e.k === "comparte" || f.e.k === "solo" ? 10 + (f.tor ? f.tor.pares : 0) : f.e.r, html: f => f.e.html},
+      {k: "x", titulo: "", clase: "d-acc", html: f => (f.tor && !f.tor.donado ? `<button class="ib" type="button" data-d-soltar="${esc(f.tor.btih)}" data-via="${f.tor.via}" data-nombre="${esc(f.tor.nombre || nombreCorto(nombreArchivo(f.tor.ruta)))}" title="${esc(t("d.l.soltar"))}" aria-label="${esc(t("d.l.soltar"))}">${ico("ban")}</button>` : "") +
+        `<button class="x" type="button" data-d-quitar="${esc(f.md5)}" title="${esc(t("quitar"))}" aria-label="${esc(t("quitar"))}">×</button>`},
+    ]});
+  const quiero = new Set(Object.keys(DD.listas.quiero || {}).map(m => m.toLowerCase())), no = new Set(Object.keys(DD.listas.no_quiero || {}).map(m => m.toLowerCase()));
+  const deReglas = Object.keys(plan.libros || {}).filter(m => !quiero.has(m) && !no.has(m)).length;
+  $("#d-nota").innerHTML = D.lista === "quiero" && deReglas ? `${esc(t("d.nota.reglas", {n: miles(deReglas)}))} <a href="#rules">${esc(t("d.nota.ver"))}</a>` : "";
+}
+/* notas del plan en Detalles: una lista con icono, sin cajas de color (lo de «sin torrent» ya lo dicen la llamada y la tabla) */
+function notasPlan(r) {
+  const n = (tipo, icono, html) => `<li class="d-nota-${tipo}">${ico(icono)}<span>${html}</span></li>`, xs = [];
+  if (r.part) xs.push(n("ojo", "alert", `<b>${esc(t("plan.part", {n: miles(r.archivos), t: miles(r.part.total_books), b: humanoE(r.part.total_bytes)}))}</b> ${esc(t("plan.part2"))}${r.part.package_books ? " " + esc(t("plan.part_paq", {n: miles(r.part.package_books)})) : ""}`));
+  if (r.paquetes_incluidos && r.paquetes_incluidos.torrents) xs.push(n("mal", "alert", esc(t("plan.paq_incl", {t: r.paquetes_incluidos.torrents, b: humanoE(r.paquetes_incluidos.bytes), n: miles(r.paquetes_incluidos.archivos_elegidos)}))));
+  if (r.piezas && r.piezas.archivos) xs.push(n("info", "puzzle", esc(t("plan.piezas", {n: miles(r.piezas.archivos), b: humanoE(r.piezas.bytes)}))));
+  if (r.contenedores && r.contenedores.archivos) xs.push(n("ojo", "pkg", esc(t("plan.paquetes", {n: miles(r.contenedores.archivos), b: humanoE(r.contenedores.bytes), t: r.contenedores.torrents}))));
+  if (r.sin_posicion && r.sin_posicion.archivos) xs.push(n("ojo", "alert", esc(t("plan.sin_pos", {n: miles(r.sin_posicion.archivos), b: humanoE(r.sin_posicion.bytes)}))));
+  return xs.length ? `<ul class="d-notas">${xs.join("")}</ul>` : "";
+}
+function pintarDetalles(fs) {
+  const caja = $("#d-detalles"), p = DD.plan, r = p.resumen;
+  caja.classList.toggle("oculto", !D.detAbierto || D.lista !== "quiero");
+  if (caja.classList.contains("oculto")) return;  // plegado: se pinta al abrirlo
+  if (caja.contains(document.activeElement) && document.activeElement.matches("input")) return;  // no pisar lo que se está escribiendo
+  const s = r ? seleccionD(fs.filter(f => f.e.k === "listo")) : null;
+  caja.innerHTML = (r ? `<div class="cifras">
+    <div class="caja"><div class="gris peq">${esc(t("plan.archivos"))}</div><div class="num-grande">${miles(r.archivos)}</div></div>
+    <div class="caja" title="${esc(t("plan.piezas_ayuda"))}"><div class="gris peq">${esc(t("plan.bajar"))}</div><div class="num-grande">${r.bytes_piezas > r.bytes ? (r.piezas_exactas ? "" : "≤ ") + humanoE(r.bytes_piezas) : humanoE(r.bytes)}</div>${r.bytes_piezas > r.bytes ? `<div class="peq gris">${esc(t("plan.libros_pesan", {b: humanoE(r.bytes)}))}</div>` : ""}</div>
+    <div class="caja"><div class="gris peq">${esc(t("plan.torrents"))}</div><div class="num-grande">${miles(r.torrents)}</div></div>
+    <div class="caja"><div class="gris peq">${esc(t("plan.ahorras"))}</div><div class="num-grande">${humanoE(Math.max(0, r.bytes_torrents_completos - Math.max(r.bytes, r.bytes_piezas || 0)))}</div></div></div>
+    ${notasPlan(r)}` : "") +
+    `<label class="peq check"><input type="checkbox" id="contenedores" ${D.paquetes ? "checked" : ""}> <span>${esc(t("desc.contenedores"))}<span class="info" tabindex="0" data-texto="${esc(t("tip.paquete"))}" aria-label="${esc(t("tip.paquete"))}">?</span></span></label>
+    <div class="d-primeros peq"><label for="d-max">${esc(t("desc.primeros"))}</label> <input type="number" id="d-max" min="1" step="1" class="num" value="${esc(D.max)}">
+      <span>${esc(t("d.primeros2"))}</span><span class="info" tabindex="0" data-texto="${esc(t("d.primeros.tt"))}" aria-label="${esc(t("d.primeros.tt"))}">?</span>
+      <span class="gris" id="d-max-sel">${s && s.n ? esc(t("d.primeros.sel", {n: miles(s.n), l: miles(s.libros), b: humanoE(s.bytes), t: miles(s.torrents)})) : ""}</span></div>
+    <p class="gris peq">${p.creado ? esc(t("plan.del", {f: p.creado})) + " · " : ""}<button type="button" class="enlace" data-d-log>${esc(t("motor.registro"))}</button></p>
+    <div class="log${D.log ? "" : " oculto"}" id="d-log">${esc(DD.tarea.nombre ? trMsg(DD.tarea.nombre) + "\n" + trLog(DD.tarea.log) : trLog((DD.piezas && DD.piezas.log) || []))}</div>
+    <div id="t-d-grupos" class="d-grupos"></div>`;
+  if (r && r.grupos && r.grupos.length) tablaOrdenable({id: "t-d-grupos", nombre: t("d.n.colecciones"), limite: 15, filas: r.grupos,
+    porDefecto: (a, b) => b[3] - a[3],  // las que más pesan primero, como antes
+    cols: [{k: "g", titulo: t("plan.coleccion"), orden: x => norm(x[0]), html: x => esc(x[0])},
+      {k: "t", titulo: t("plan.torrents"), num: true, orden: x => x[1], html: x => miles(x[1])},
+      {k: "a", titulo: t("plan.archivos"), num: true, orden: x => x[2], html: x => miles(x[2])},
+      {k: "b", titulo: t("tabla.tamano"), num: true, orden: x => x[3], html: x => esc(humanoE(x[3]))}]});
+}
+async function buscarFuentes() {
+  D.errVisto = false;
+  try { await api("/api/plan", {contenedores: !!D.paquetes}); } catch (e) { return aviso(e.message); }
+  refrescarD(false);
+}
+async function bajarD() {
+  const r = DD.plan.resumen || {};
+  // la llamada solo enseña la parte de ahora: antes de seguir solo con todo, decir cuánto es en total
+  if (r.part && !Math.floor(+D.max || 0) && !(await confirmar(t("plan.confirm_big", {n: miles(r.part.total_books), b: humanoE(r.part.total_bytes)})))) return;
+  D.errVisto = false;
+  try { await api("/api/download", {max_torrents: Math.max(0, Math.floor(+D.max || 0))}); aviso(t("d.ok.bajar")); } catch (e) { return aviso(e.message); }
+  refrescarD(true);
+}
+
+/* ---------- dona espacio ---------- */
+// bloques donados (y, si se piden, los trozos que compartes por tus libros), agrupados por colección
+function bloquesD() {
+  const mias = {}; for (const x of (DD.mias && DD.mias.torrents) || []) mias[x.btih.toLowerCase()] = x;
+  const titulo = {}; for (const [m, x] of Object.entries(DD.lib)) if (x.hash && x.motivo === "quiero") (titulo[x.hash.toLowerCase()] = titulo[x.hash.toLowerCase()] || []).push(x.libro?.titulo || x.archivo);
+  const des = md5 => { const x = DD.lib[md5]; return x?.libro?.titulo || String((DD.listas.quiero || {})[md5] || "").split(" — ")[0] || md5; };
+  return Object.entries(DD.tor).map(([h, x]) => {
+    const rodaja = !x.donado && (x.md5s.length || x.libros > 0 || x.conserva || x.via === "qbit");
+    if (!x.donado && !(rodaja && D.rodajas)) return null;
+    const nombre = x.nombre || nombreCorto(nombreArchivo(x.ruta));
+    const col = x.via === "qbit" ? (x.ruta.includes("/") ? coleccionDe(x.ruta) : "") : coleccionDe(x.ruta);  // qBittorrent solo da el nombre
+    return {...x, h, rodaja: !x.donado, nombre, col: col || t("d.don.otros"), mia: mias[h], para: x.md5s.length ? x.md5s.map(des) : titulo[h] || []};
+  }).filter(Boolean);
+}
+function gruposD(bs) {
+  const grupos = new Map();
+  for (const b of bs) {
+    if (!grupos.has(b.col)) grupos.set(b.col, []);
+    grupos.get(b.col).push(b);
+  }
+  return [...grupos].map(([col, bs]) => {
+    const donados = bs.filter(b => !b.rodaja);
+    return {col, bs, donados, rodaja: !donados.length, tengo: suma(bs, b => b.tengo), quiero: suma(bs, b => b.quiero),
+      pares: Math.min(...bs.map(b => b.pares || 0)), bajada: suma(bs, b => b.bajada), subida: suma(bs, b => b.subida),
+      dado: suma(bs, b => b.dado), fallo: bs.some(hayFalloD)};
+  });
+}
+const paresD = n => `<span class="d-par${n ? "" : " c-ojo"}">${ico("peers")}${miles(n)}</span>`;
+const fuenteDonar = rodaja => `<span class="d-fuente${rodaja ? " d-fuente-rodaja" : ""}">${esc(t(rodaja ? "d.don.tuyos" : "d.don.donado"))}</span>`;
+function rangoD(b) {
+  const m = b.mia; if (!m || !m.rangos || !m.rangos.length) return "";
+  const [a, z] = m.rangos[0];
+  return esc(t("d.don.rango", {a: miles(a), b: miles(z), t: miles(m.total)})) + (m.rangos.length > 1 ? ` <span class="chip">+${m.rangos.length - 1}</span>` : "");
+}
+function accionesBloque(b) {
+  const mapa = b.mia && b.mia.rangos ? `<a class="ib" href="${esc(enlaceMapa(b.mia))}" target="_blank" rel="noopener" title="${esc(t("gu.ver"))}" aria-label="${esc(t("gu.ver"))}">${ico("map")}</a>` : "";
+  if (b.rodaja) return mapa + `<button class="ib" type="button" disabled title="${esc(t("d.don.rodaja.tt"))}" aria-label="${esc(t("d.don.rodaja.tt"))}">${ico("x")}</button>`;
+  const q = b.via === "qbit" ? `data-quitar-qbit="${esc(b.btih)}" data-nombre="${esc(b.nombre)}"` : `data-d-quitar-b="${esc(b.btih)}" data-nombre="${esc(b.nombre)}"`;
+  return mapa + `<button class="ib" type="button" ${q} title="${esc(t("d.don.parar"))}" aria-label="${esc(t("d.don.parar"))}">${ico("x")}</button>`;
+}
+// «Bloque 2 de 48 · m_1111000»: qué parte del torrent guardas, y el archivo en pequeño
+const etiquetaBloque = b => b.bloques && b.bloques.length
+  ? `<span>${esc(b.bloques.map(([n, de]) => t("d.don.bloque", {b: miles(n + 1), t: miles(de)})).join(", "))}</span> <span class="mono peq gris corta" title="${esc(b.ruta)}">${esc(b.nombre)}</span>`
+  : `<span class="mono corta" title="${esc(b.ruta)}">${esc(b.nombre)}</span>`;
+const nombreBloque = b => `${etiquetaBloque(b)}${b.rodaja && b.para.length ? ` <span class="chip">${esc(t("d.don.para", {t: b.para[0]}))}${b.para.length > 1 ? " +" + (b.para.length - 1) : ""}</span>` : ""}${b.fallo ? `<div>${estado("mal", falloD(b))}</div>` : ""}<div class="peq gris">${rangoD(b)}</div>`;
+function nombreFilaDonar(f) {
+  if (!f.bs) return D.agrupa
+    ? `${fuenteDonar(f.rodaja)} ${nombreBloque(f)}`
+    : `<div class="d-titulo-donar"><b>${esc(f.col)}</b> ${fuenteDonar(f.rodaja)}</div>${nombreBloque(f)}`;
+  return `<div class="d-titulo-donar"><button type="button" class="d-abre" data-d-abre="${esc(f.col)}" aria-expanded="${!!abiertoD(f)}">${ico("chev", "chev")}<b>${esc(f.col)}</b></button>
+    <span class="gris peq">${esc(tn("d.don.bloques", f.bs.length))}</span>${f.donados.length ? fuenteDonar(false) : ""}${f.bs.length > f.donados.length ? fuenteDonar(true) : ""}${f.fallo ? estado("mal", "") : ""}</div>`;
+}
+function accionesFilaDonar(f) {
+  if (!f.bs) return accionesBloque(f);
+  if (f.donados.length < 2) return "";
+  const titulo = esc(t("d.don.parar.g"));
+  return `<button class="ib" type="button" data-d-parar-g="${esc(f.col)}" title="${titulo}" aria-label="${titulo}">${ico("x")}</button>`;
+}
+function pintarDonar() {
+  const sec = $("#d-donar"), bs = bloquesD(), don = bs.filter(b => !b.rodaja), rod = bs.filter(b => b.rodaja);
+  const tengo = suma(don, b => b.tengo), viene = suma(don, b => Math.max(0, b.quiero - b.tengo)), limite = (+D.gb || 0) * GB, nb = don.filter(bajandoT).length;
+  const escribiendo = sec.contains(document.activeElement) && document.activeElement.matches("input[type=number]");
+  if (!escribiendo) {
+    const ctl = `<label class="d-limite"><span>${esc(t("d.don.limite"))}</span><input type="number" id="d-gb" min="0" step="any" class="num" value="${esc(D.gb)}"></label><span class="info" tabindex="0" data-texto="${esc(t("don.ayuda"))}" aria-label="${esc(t("don.ayuda"))}">?</span>
+      <button class="btn chico pri" type="button" data-d-llenar>${esc(t("d.don.llenar"))}</button>`;
+    novatoD();
+    ponerCab(sec, {id: "d-donar", icono: "heart", titulo: t("don.t"), resumen: esc(t("d.don.res", {h: humanoE(tengo), l: humanoE(limite), n: miles(nb)})), controles: ctl});
+  }
+  if (MOTOR_PROPIO && DD.piezas && DD.piezas.disponible === false) {
+    $("#d-uso").innerHTML = aviso2("warn", t("motor.sin_lt"));
+    $("#d-totales").innerHTML = ""; $("#t-d-donar").innerHTML = ""; $(".d-agrupa").hidden = true;
+    return;
+  }
+  const rodB = D.rodajas ? suma(rod, b => b.tengo) : 0, libre = Math.max(0, limite - tengo - viene), total = Math.max(1, tengo + viene + libre + rodB);
+  const w = n => (100 * n / total).toFixed(2) + "%";
+  $("#d-uso").innerHTML = `<div class="d-barra" role="img" aria-label="${esc(t("d.don.res", {h: humanoE(tengo), l: humanoE(limite), n: miles(nb)}))}"><i class="u-tengo" style="width:${w(tengo)}"></i><i class="u-viene" style="width:${w(viene)}"></i>${rodB ? `<i class="u-rodaja" style="width:${w(rodB)}"></i>` : ""}</div>
+    <div class="d-leyenda peq"><span><i class="u-tengo"></i>${esc(t("d.don.tengo"))} <b class="num">${esc(humanoE(tengo))}</b></span><span><i class="u-viene"></i>${esc(t("d.don.viene"))} <b class="num">${esc(humanoE(viene))}</b></span><span><i class="u-libre"></i>${esc(t("d.don.libre"))} <b class="num">${esc(humanoE(libre))}</b></span>${rodB ? `<span><i class="u-rodaja"></i>${esc(t("d.don.rodajas.l"))} <b class="num">${esc(humanoE(rodB))}</b></span>` : ""}
+    <label class="d-rodajas"><input type="checkbox" id="d-rodajas" ${D.rodajas ? "checked" : ""}> ${esc(t("d.don.rodajas"))}</label></div>`;
+  $("#d-totales").innerHTML = don.length ? esc(t("d.don.tot", {b: tn("d.don.bloques", don.length), c: tn("d.don.cols", new Set(don.map(b => b.col)).size), n: miles(nb), v: "\u0000", d: humanoE(suma(don, b => b.dado))}))
+    .replace("\u0000", vel(suma(don, b => b.bajada), suma(don, b => b.subida))) : "";
+  pintarTablaDonar(bs);
+}
+function pintarTablaDonar(bs = bloquesD()) {
+  const id = "t-d-donar", caja = $("#" + id);
+  $(".d-agrupa").hidden = !bs.length;
+  if (!bs.length) { caja.innerHTML = vacioHtml("heart", esc(t("d.don.vacio"))); return; }
+  const cols = [
+    {k: "c", titulo: t("plan.coleccion"), orden: f => norm(f.col), html: nombreFilaDonar},
+    {k: "b", titulo: t("d.c.bajado"), orden: f => +f.tengo || 0, html: f => f.quiero ? tam(f.tengo, f.quiero) : ""},
+    {k: "p", titulo: t("d.c.pares"), orden: f => +f.pares || 0, html: f => paresD(f.pares)},
+    {k: "v", titulo: t("d.c.vel"), orden: f => (+f.bajada || 0) + (+f.subida || 0), html: f => vel(f.bajada, f.subida)},
+    {k: "d", titulo: t("d.c.dado"), num: true, orden: f => +f.dado || 0, html: f => esc(humanoE(f.dado))},
+    {k: "x", titulo: "", clase: "d-acc", html: accionesFilaDonar},
+  ];
+  const colsBloque = [{k: "c", orden: b => norm(b.nombre)}, ...cols.slice(1)];
+  const ordenBloque = (a, b) => (sinAcabarD(b) - sinAcabarD(a)) || a.nombre.localeCompare(b.nombre);
+  const porDefecto = (a, b) => (a.rodaja - b.rodaja) || (hayFalloD(b) - hayFalloD(a)) || (sinAcabarD(b) - sinAcabarD(a))
+    || ((+a.pares || 0) - (+b.pares || 0)) || a.col.localeCompare(b.col) || (!D.agrupa ? a.nombre.localeCompare(b.nombre) : 0);
+  const foco = document.activeElement?.dataset.dAbre;
+  tablaOrdenable({id, cols, nombre: t(D.agrupa ? "d.n.colecciones" : "d.n.torrents"), limite: 6,
+    filas: D.agrupa ? gruposD(bs) : bs, porDefecto,
+    hijas: D.agrupa ? g => abiertoD(g) ? [...g.bs].sort(ordenDe(id, colsBloque) || ordenBloque) : [] : undefined});
+  if (foco) caja.querySelector(`[data-d-abre="${CSS.escape(foco)}"]`)?.focus({preventScroll: true});
+}
+// sin libros en la lista ni nada donado, Dona espacio y Adopta un libro empiezan plegadas (lo primero es buscar un libro)
+function novatoD() {
+  const nuevo = !Object.keys((DD.listas && DD.listas.quiero) || {}).length && !Object.values(DD.tor || {}).some(x => x.donado);
+  for (const id of ["d-donar", "d-adoptar"]) PLEGADAS_DEF[nuevo ? "add" : "delete"](id);
+}
+const hayFalloD = b => !!(b.fallo || b.errores);
+const abiertoD = g => D.abiertos.get(g.col) ?? g.fallo;  // cerrados salvo que algún bloque haya fallado
+const sinAcabarD = x => x.quiero > 0 && x.tengo < x.quiero ? 1 : 0;  // «lo que aún baja, primero»
+async function quitarBloque(btih) { await api("/api/pieces/remove", {btih}); }
+async function llenarD() {
+  const gb = +D.gb || 0; if (gb <= 0) return aviso(t("d.don.limite"));
+  try { await api("/api/donate", {gb}); aviso(t("d.ok.donar")); } catch (e) { return aviso(e.message); }
+  refrescarD(false);
+}
+
+/* ---------- adopta un libro: una rejilla de tarjetas y «Ver más» debajo ---------- */
+const ADOP_N = 8;
+async function cargarAdoptar(mas) {
+  const r = DD && DD.plan.resumen, media = r && r.archivos ? Math.round((r.bytes_elegidos || r.bytes) / Math.max(1, r.archivos)) : 2 * 1024 * 1024;
+  let a; try { a = await api(`/api/adopt?bytes=${media}&n=${ADOP_N}&piezas=1`); } catch (_) { a = {resultados: []}; }
+  const ya = new Set(D.adop.map(l => l.md5)), nuevos = (a.resultados || []).filter(l => !ya.has(l.md5));
+  if (mas && !nuevos.length) aviso(t("adop.nada"));
+  D.adop = mas ? D.adop.concat(nuevos) : a.resultados || [];
+  pintarAdoptar(mas ? D.adop.length - nuevos.length : 0);
+}
+function tarjetaAdop(l) {
+  const on = LISTAS.quiero[l.md5] !== undefined, desc = esc(JSON.stringify(`${l.titulo || ""} — ${l.autor || ""}`.slice(0, 120)));
+  return `<div class="d-tarjeta">${tapa(l, l.md5 ? "#book/" + l.md5 : "")}<div class="d-t-cuerpo">
+    ${l.md5 ? `<a class="d-t-tit" href="#book/${esc(l.md5)}" title="${esc(l.titulo || "")}">${esc(l.titulo || t("sin_titulo"))}</a>` : `<span class="d-t-tit">${esc(l.titulo || t("sin_titulo"))}</span>`}
+    <div class="peq gris">${esc([(l.extension || "").toUpperCase(), l.tamano ? humanoE(l.tamano) : ""].filter(Boolean).join(" · "))}</div>
+    <div class="peq">${estado("ojo", t((l.adoptar && l.adoptar.seeders) === 1 ? "adop.seeders.1" : "adop.seeders", {s: miles(l.adoptar ? l.adoptar.seeders : 0)}))}</div>
+    <div class="peq gris corta">${esc(coleccionDe(l.adoptar && l.adoptar.torrent))}</div>
+    ${!l.md5 ? "" : `<button class="btn chico ${on ? "si" : ""}" type="button" data-lista="quiero" data-md5="${esc(l.md5)}" data-desc="${desc}">${on ? etiquetaLista("quiero", true) : esc(t("d.adop.boton"))}</button>`}</div></div>`;
+}
+function pintarAdoptar(desde) {
+  const sec = $("#d-adoptar");
+  novatoD();
+  ponerCab(sec, {id: "d-adoptar", icono: "sprout", titulo: t("d.adop.t"), resumen: esc(t("adop.ayuda"))});
+  $("#d-adop-lista").innerHTML = D.adop.length ? D.adop.map(tarjetaAdop).join("") : `<p class="gris peq">${esc(t("adop.nada"))}</p>`;
+  $("#d-adop-mas").innerHTML = D.adop.length ? `<button class="enlace" type="button" data-d-adop-mas>${esc(t("d.adop.mas"))}</button>` : "";
+  if (desde) { const c = $("#d-adop-lista").children[desde]; if (c) c.scrollIntoView({block: "nearest", behavior: "smooth"}); }
+}
+
+/* ---------- eventos de la página ---------- */
+$("#p-descargar").addEventListener("click", async e => {
+  const b = e.target.closest("button,[data-d-abre]"); if (!b || b.disabled) return;
+  const d = b.dataset;
+  if (d.dLista) { D.lista = d.dLista; TABLAS["t-d-libros"] && Object.assign(TABLAS["t-d-libros"], {k: null, todas: false}); return pintarLibros(); }
+  if ("dBuscar" in d) { b.disabled = true; return buscarFuentes(); }
+  if ("dBajar" in d) { b.disabled = true; await bajarD(); b.disabled = false; return; }
+  if ("dParar" in d) { b.disabled = true; return api("/api/task/stop", {}).then(() => aviso(t("parando"))).catch(err => aviso(err.message)); }
+  if ("dDet" in d) { D.detAbierto = !D.detAbierto; return pintarLibros(); }
+  if ("dAuto" in d) { b.disabled = true; try { await api("/api/plan/auto", {on: !!d.dAuto}); } catch (err) { aviso(err.message); } return refrescarD(false); }
+  if ("dLog" in d) { D.log = !D.log; $("#d-log").classList.toggle("oculto", !D.log); return; }
+  if (d.dQuitar) {
+    const lista = D.lista; b.disabled = true;
+    try { LISTAS = DD.listas = await api("/api/lists", {md5: d.dQuitar, lista, accion: "quitar"}); aviso(t("aviso.quitado")); } catch (err) { b.disabled = false; return aviso(err.message); }
+    return pintarLibros();
+  }
+  if (d.dSoltar) {  // deja de compartir el torrent de ese libro; el archivo se queda en tu disco
+    const qb = d.via === "qbit";
+    if (!(await confirmar(t(qb ? "q.quitar_conf" : "motor.quitar.libros", {n: d.nombre})))) return;
+    b.disabled = true;
+    try { qb ? await api("/api/qbit/remove", {hash: d.dSoltar}) : await quitarBloque(d.dSoltar); aviso(t(qb ? "q.quitado" : "d.ok.soltar")); }
+    catch (err) { b.disabled = false; return aviso(err.message); }
+    return refrescarD(true);
+  }
+  if ("dLlenar" in d) return llenarD();
+  if (d.dAbre) {
+    D.abiertos.set(d.dAbre, b.getAttribute("aria-expanded") !== "true");
+    return pintarTablaDonar();
+  }
+  if (d.dQuitarB) {
+    if (!(await confirmar(t("motor.quitar.donado", {n: d.nombre})))) return;
+    b.disabled = true;
+    try { await quitarBloque(d.dQuitarB); } catch (err) { b.disabled = false; return aviso(err.message); }
+    return refrescarD(false);
+  }
+  if (d.dPararG) {
+    const g = gruposD(bloquesD()).find(x => x.col === d.dPararG); if (!g || !g.donados.length) return;
+    if (!(await confirmar(t("d.don.parar.conf", {n: miles(g.donados.length), c: g.col})))) return;
+    b.disabled = true;
+    for (const x of g.donados) { try { x.via === "qbit" ? await api("/api/qbit/remove", {hash: x.btih}) : await quitarBloque(x.btih); } catch (err) { aviso(err.message); } }
+    return refrescarD(false);
+  }
+  if ("dAdopMas" in d) { b.disabled = true; return cargarAdoptar(true); }
 });
-function pintarPlan(p) {
-  if (!p || !p.resumen) { $("#plan").innerHTML = ""; $("#adoptar").innerHTML = ""; return; }
-  const r = p.resumen;
-  cargarAdoptar(r);
-  const viejo = p.desactualizado ? `<div class="aviso" style="background:var(--rojo-claro);color:var(--rojo);font-weight:600">${esc(t("plan.viejo"))}</div>` : "";
-  const a = p.auto || {}, estados = {downloading: "auto.on", full: "auto.full", done: "auto.done", stopped: "auto.stopped"};
-  const auto = a.total && estados[a.state] && !p.desactualizado ? `<div class="aviso" id="plan-auto">${a.on ? "🔄 " : ""}<b>${esc(t(estados[a.state]))}</b>
-    <div>${esc(t("auto.n", {n: miles(a.books || 0), t: miles(a.total)}))}</div><div class="barra-prog" style="margin:8px 0"><i style="width:${Math.min(100, 100 * (a.books || 0) / a.total).toFixed(1)}%"></i></div>
-    ${a.state === "done" ? "" : `<button class="btn chico" id="auto-stop" type="button" data-on="${a.on ? "" : "1"}">${esc(t(a.on ? "auto.stop" : "auto.go"))}</button>`}</div>` : "";
-  $("#plan").innerHTML = viejo + auto + `<div class="cifras">
-    <div class="caja"><div class="gris peq">${t("plan.archivos")}</div><div class="num-grande">${miles(r.archivos)}</div></div>
-    <div class="caja" title="${esc(t("plan.piezas_ayuda"))}"><div class="gris peq">${t("plan.bajar")}</div><div class="num-grande">${r.bytes_piezas > r.bytes ? (r.piezas_exactas ? "" : "≤ ") + humano(r.bytes_piezas) : humano(r.bytes)}</div>${r.bytes_piezas > r.bytes ? `<div class="peq gris">${esc(t("plan.libros_pesan", {b: humano(r.bytes)}))}</div>` : ""}</div>
-    <div class="caja"><div class="gris peq">${t("plan.torrents")}</div><div class="num-grande">${miles(r.torrents)}</div></div>
-    <div class="caja"><div class="gris peq">${t("plan.ahorras")}</div><div class="num-grande">${humano(Math.max(0, r.bytes_torrents_completos - Math.max(r.bytes, r.bytes_piezas || 0)))}</div></div></div>
-    ${r.contenedores.archivos ? `<div class="aviso">${esc(t("plan.paquetes", {n: miles(r.contenedores.archivos), b: humano(r.contenedores.bytes), t: r.contenedores.torrents}))}</div>` : ""}
-    ${r.paquetes_incluidos && r.paquetes_incluidos.torrents ? `<div class="aviso" style="background:var(--rojo-claro);color:var(--rojo);font-weight:600">${esc(t("plan.paq_incl", {t: r.paquetes_incluidos.torrents, b: humano(r.paquetes_incluidos.bytes), n: miles(r.paquetes_incluidos.archivos_elegidos)}))}</div>` : ""}
-    ${r.piezas && r.piezas.archivos ? `<div class="aviso">🧩 ${esc(t("plan.piezas", {n: miles(r.piezas.archivos), b: humano(r.piezas.bytes)}))}</div>` : ""}
-    ${r.sin_posicion && r.sin_posicion.archivos ? `<div class="aviso">${esc(t("plan.sin_pos", {n: miles(r.sin_posicion.archivos), b: humano(r.sin_posicion.bytes)}))}</div>` : ""}
-    ${r.part ? `<div class="aviso"><b>${esc(t("plan.part", {n: miles(r.archivos), t: miles(r.part.total_books), b: humano(r.part.total_bytes)}))}</b><br>${esc(t("plan.part2"))}
-      ${r.part.package_books ? `<br>${esc(t("plan.part_paq", {n: miles(r.part.package_books)}))}` : ""}
-      </div>` : ""}
-    ${r.sin_torrent.archivos ? `<div class="aviso">${esc(t("plan.sin_t", {n: miles(r.sin_torrent.archivos)}))}</div>` : ""}
-    <p class="gris peq">${esc(t("plan.del", {f: p.creado}))}</p>
-    <table class="rayas"><tr><th>${t("plan.coleccion")}</th><th class="num">${t("plan.torrents")}</th><th class="num">${t("plan.archivos")}</th><th class="num">${t("tabla.tamano")}</th></tr>
-    ${r.grupos.slice(0, 15).map(([g, nt, na, b]) => `<tr><td>${esc(g)}</td><td class="num">${miles(nt)}</td><td class="num">${miles(na)}</td><td class="num">${humano(b)}</td></tr>`).join("")}</table>`;
-}
-$("#plan").addEventListener("click", async e => {
-  if (e.target.id !== "auto-stop") return;
-  try { await api("/api/plan/auto", {on: !!e.target.dataset.on}); pintarPlan(await api("/api/plan")); } catch (x) { aviso(x.message); }
+$("#p-descargar").addEventListener("change", e => {
+  const x = e.target;
+  if (x.id === "contenedores") D.paquetes = x.checked;
+  if (x.id === "d-rodajas") { D.rodajas = x.checked; pintarDonar(); }
+  if (x.id === "d-agrupa") { D.agrupa = x.checked; pintarTablaDonar(); }
 });
-$("#calcular").onclick = async () => {
-  const b = $("#calcular"), texto = b.textContent, t0 = Date.now();
-  // que se note que está trabajando: botón ocupado + caja con el avance y los segundos
-  b.disabled = true; b.innerHTML = `<span class="girando" aria-hidden="true"></span> ${esc(t("plan.calculando"))}`;
-  $("#plan").innerHTML = `<div class="vacio" id="plan-espera"><span class="girando" aria-hidden="true"></span>${esc(t("plan.calculando"))}<div class="peq gris" id="plan-avance">${esc(t("plan.espera"))}</div></div>`;
-  const reloj = setInterval(async () => {
-    const x = await api("/api/task").catch(() => null), av = $("#plan-avance");
-    if (av) av.textContent = `${Math.round((Date.now() - t0) / 1000)} s · ${trMsg(((x && x.log) || []).slice(-1)[0] || t("plan.espera")).trim()}`;
-  }, 1000);
-  const acabar = () => { clearInterval(reloj); b.disabled = false; b.textContent = texto; };
-  try { await api("/api/plan", {contenedores: $("#contenedores").checked}); sondearTarea("Calcular plan", async x => {
-    acabar();
-    if (x && x.fin === "error") aviso(trMsg((x.log[x.log.length - 1] || "").replace(/^ERROR: /, "")));
-    pintarPlan(await api("/api/plan"));
-  }); }
-  catch (e) { acabar(); aviso(e.message); pintarPlan(await api("/api/plan").catch(() => ({}))); }
-};
-$("#enviar").onclick = async () => {
-  try {
-    const p = await api("/api/plan");
-    if (!p.resumen) return aviso(t("plan.primero"));
-    if (p.desactualizado) return aviso(t("plan.viejo"));
-    const part = p.resumen.part, solo = +$("#max-t").value || 0;
-    if (part && !solo) {
-      if (!confirm(t("plan.confirm_big", {n: miles(part.total_books), b: humano(part.total_bytes)}))) return;
-    } else if (!confirm(t("plan.confirmar", {t: miles($("#max-t").value || p.resumen.torrents), b: humano(p.resumen.bytes)}))) return;
-    const pq = p.resumen.paquetes_incluidos;
-    if (pq && pq.torrents && !confirm(t("plan.confirmar_paq", {b: humano(pq.bytes), t: pq.torrents}))) return;
-    const r = await api("/api/download", {max_torrents: +$("#max-t").value || 0}); sondearTarea(r.tarea || "Enviar a qBittorrent", async () => { estadoQbit(); estadoMotor(); if (p.resumen.part) pintarPlan(await api("/api/plan")); });
-  } catch (e) { aviso(e.message); }
-};
-$("#donar").onclick = async () => {
-  const gb = +$("#don-gb").value || 0; if (gb <= 0) return;
-  if (!confirm(t("don.confirmar", {g: miles(gb)}))) return;
-  try { await api("/api/donate", {gb}); sondearTarea("Donar espacio", () => { estadoQbit(); estadoMotor(); }); } catch (e) { aviso(e.message); }
-};
-$("#parar").onclick = () => api("/api/task/stop", {}).then(() => aviso(t("parando")));
-function sondearTarea(nombre, alAcabar) {
-  const caja = $("#log");
-  const tick = async () => {
-    const x = await api("/api/task").catch(() => null);
-    if (!x || !x.nombre || (nombre && x.nombre !== nombre)) return;
-    caja.classList.remove("oculto"); caja.textContent = `${trMsg(x.nombre)}${x.activa ? " (" + t("en_marcha") + ")" : ""}\n` + trLog(x.log); caja.scrollTop = 1e9;
-    if (x.activa) setTimeout(tick, 1500); else if (alAcabar) { alAcabar(x); alAcabar = null; }
-  };
-  tick();
-}
-async function estadoQbit() {
-  const m = await revisarMetodo();
-  const sobra = MOTOR_PROPIO && !(m && m.qbit_usado && m.qbit && m.qbit.ok);  // nada que enseñar de qBittorrent
-  $("#qbit").classList.toggle("oculto", sobra);
-  if (sobra) return;
-  try {
-    const q = await api("/api/qbit/status"), tr = q.transfer || {};
-    marcarQbit(true, q.version);
-    const ts = q.torrents.sort((a, b) => a.progress - b.progress);
-    $("#qbit").innerHTML = `<p class="peq gris">${esc(t("q.resumen", {v: q.version, d: humano(tr.dl_info_speed), u: humano(tr.up_info_speed), c: humano(tr.up_info_data)}))}</p>
-      ${ts.length ? `<table class="rayas fija t-qbit"><tr><th>${t("ficha.torrent")}</th><th>${t("q.progreso")}</th><th class="num">↓</th><th class="num">↑</th><th class="num">${t("q.compartido")}</th><th>${t("q.estado")}</th><th></th></tr>
-      ${ts.slice(0, 300).map(x => `<tr><td title="${esc(x.donado ? t("q.donado") + ": " + x.name : x.name)}">${x.donado ? "💚 " : ""}${esc(x.name)}</td><td><div class="barra-prog"><i style="width:${(x.progress * 100).toFixed(1)}%"></i></div><span class="peq gris">${esc(t("q.de", {p: (x.progress * 100).toFixed(1), t: humano(x.size)}))}${x.real > x.size * 1.05 ? ` · <span title="${esc(t("plan.piezas_ayuda"))}">${esc(t("q.real", {b: humano(x.real)}))}</span>` : ""}</span></td>
-        <td class="num">${humano(x.dlspeed)}/s</td><td class="num">${humano(x.upspeed)}/s</td><td class="num">${humano(x.uploaded)}</td><td>${esc(t("e." + x.state) === "e." + x.state ? x.state : t("e." + x.state))}</td>
-        <td><button class="btn chico" data-quitar-qbit="${esc(x.hash)}" data-nombre="${esc(x.name)}" title="${esc(t("q.quitar_tip"))}">${esc(t("q.quitar"))}</button></td></tr>`).join("")}</table>`
-      : vacioHtml("🧲", esc(t("q.vacio")))}`;
-  } catch (e) { marcarQbit(false); $("#qbit").innerHTML = `<div class="aviso">${t("q.error", {e: esc(e.message)})}</div>`; }
+$("#p-descargar").addEventListener("input", e => {
+  const x = e.target;
+  if (x.id === "d-gb") D.gb = x.value;
+  if (x.id === "d-max") { D.max = x.value; const fs = filasLibros(); $("#d-llamada").innerHTML = llamadaD(fs);
+    const s = seleccionD(fs.filter(f => f.e.k === "listo")), sel = $("#d-max-sel");
+    if (sel) sel.textContent = s.n ? t("d.primeros.sel", {n: miles(s.n), l: miles(s.libros), b: humanoE(s.bytes), t: miles(s.torrents)}) : ""; }
+});
+$("#p-descargar").addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "d-gb") { e.preventDefault(); D.gb = e.target.value; llenarD(); } });
+
+/* pares y velocidad en la cabecera, en todas las páginas (solo en tu equipo) */
+async function pintarVelCab() {
+  const e = $("#vel-cab"); if (!INFO.local) return e.classList.add("oculto");
+  let v; try { v = await api("/api/transfer"); } catch (_) { return e.classList.add("oculto"); }
+  e.innerHTML = `${ico("peers")}<span class="num">${miles(v.pares)}</span><span class="vc-vel">${vel(v.bajada, v.subida)}</span>`;
+  e.title = t("d.cab.tt", {p: miles(v.pares)}); e.setAttribute("aria-label", e.title); e.classList.remove("oculto");
 }

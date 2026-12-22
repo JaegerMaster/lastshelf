@@ -13,7 +13,7 @@ function traducirPagina() {
   document.querySelectorAll("[data-tp]").forEach(e => e.placeholder = t(e.dataset.tp));
   document.querySelectorAll("[data-tt]").forEach(e => e.title = t(e.dataset.tt));
   document.querySelectorAll("[data-tip]").forEach(e => { e.dataset.texto = t(e.dataset.tip); e.setAttribute("aria-label", e.dataset.texto); });
-  $("#idioma").value = LANG; paintUpdate();
+  $("#idioma").value = LANG; $("#idioma-cod").textContent = LANG.toUpperCase(); paintUpdate();
 }
 let NOMBRES_IDIOMA = null;
 function nombreIdioma(c) {
@@ -22,10 +22,16 @@ function nombreIdioma(c) {
   catch { return c; }
 }
 const nombreTipo = c => t("t." + (c || ""));
+// icono de cada tipo de contenido (el texto va aparte, en TXT)
+const ICO_TIPO = {book_nonfiction: "book", book_fiction: "book", book_unknown: "book", book_comic: "comic", magazine: "news",
+  standards_document: "doc", musical_score: "music", journal_article: "flask", audiobook: "audio", other: "dots"};
+const icoTipo = c => ico(ICO_TIPO[c] || "help");
 
 /* ================================================================ utilidades */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+/* icono del sprite: ico("check") o ico("alert", "c-ojo"); nombre y clase son fijos del código, nunca datos */
+const ico = (nombre, clase) => `<svg class="i${clase ? " " + clase : ""}" aria-hidden="true"><use href="#i-${nombre}"/></svg>`;
 const humano = n => { n = +n || 0; for (const u of ["B","KB","MB","GB","TB","PB"]) { if (n < 1024 || u === "PB") return (u === "B" ? n : n.toFixed(1)) + u; n /= 1024; } };
 const miles = n => (+n || 0).toLocaleString(LOCALES[LANG]);
 const norm = s => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -174,30 +180,166 @@ async function api(ruta, cuerpo) {
   const r = await fetch(ruta, cuerpo === undefined ? {} : {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(cuerpo)});
   const j = await r.json().catch(() => ({error: r.statusText || "?"}));
   if (!r.ok || j.error) throw new Error(trMsg(j.error || r.statusText));
-  return j;
+  return limpiarMd5(j);
 }
-/* estado vacío amigable: icono, texto (HTML ya escapado) y botones opcionales */
-const vacioHtml = (ico, html, botones) => `<div class="vacio"><div class="vacio-ico" aria-hidden="true">${ico}</div><div>${html}</div>${botones ? `<div class="botones">${botones}</div>` : ""}</div>`;
+/* Los md5 llegan del catálogo y van a enlaces y atributos (#book/<md5>, data-md5): si uno no es
+   un md5 de verdad (32 hex) se quita, para que nunca pueda colarse HTML por ahí. */
+const ES_MD5 = /^[0-9a-f]{32}$/;
+function limpiarMd5(o) {
+  if (Array.isArray(o)) { o.forEach(limpiarMd5); return o; }
+  if (o && typeof o === "object") for (const k in o) {
+    const v = o[k];
+    if (k === "md5" || k === "md5_calc") {  // de cualquier tipo: un md5 válido en minúsculas o ""
+      const m = typeof v === "string" ? v.toLowerCase() : ""; o[k] = ES_MD5.test(m) ? m : "";
+    }
+    else if (k === "identifiers_unified" && v && typeof v === "object" && !Array.isArray(v)) {
+      // aquí el md5 es una lista (solo se muestra filtrada): se queda como lista de md5 válidos
+      if ("md5" in v) v.md5 = (Array.isArray(v.md5) ? v.md5 : [v.md5]).map(m => String(m).toLowerCase()).filter(m => ES_MD5.test(m));
+      for (const j in v) if (j !== "md5" && v[j] && typeof v[j] === "object") limpiarMd5(v[j]);
+    }
+    else if (MAPAS_MD5.has(k) && v && typeof v === "object" && !Array.isArray(v)) o[k] = soloMd5(v);
+    else if (k === "libros_md5" && Array.isArray(v)) o[k] = v.map(m => String(m).toLowerCase()).filter(m => ES_MD5.test(m));
+    else if (v && typeof v === "object") limpiarMd5(v);
+  }
+  return o;
+}
+// listas {quiero, no_quiero} y plan.libros van con el md5 como clave
+const MAPAS_MD5 = new Set(["quiero", "no_quiero", "libros"]);
+const soloMd5 = o => { const r = {}; for (const [k, v] of Object.entries(o)) { const m = k.toLowerCase(); if (ES_MD5.test(m)) r[m] = v && typeof v === "object" ? limpiarMd5(v) : v; } return r; };
+/* estado vacío amigable: nombre de icono, texto (HTML ya escapado) y botones opcionales */
+const vacioHtml = (icono, html, botones) => `<div class="vacio"><div class="vacio-ico" aria-hidden="true">${ico(icono)}</div><div>${html}</div>${botones ? `<div class="botones">${botones}</div>` : ""}</div>`;
 const cargandoHtml = k => `<div class="vacio"><span class="girando" aria-hidden="true"></span>${esc(t(k))}</div>`;
 function aviso(s) { const e = $("#toast"); e.textContent = s; e.classList.add("ver"); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove("ver"), 2800); }
 
+/* ================================================================ kit
+   Piezas comunes de la interfaz (ver ../final/KIT.md):
+   ico(nombre, clase?)                         icono del sprite
+   estado(tipo, texto)                         etiqueta de estado: icono + texto (ok | baja | ojo | mal | gris)
+   tam(a, b) · vel(b, s)                       «452 MB / 1 GB · 44%» · «↓ 35 KB/s · ↑ 20 KB/s» (números con .num)
+   cabSeccion({id, icono, titulo, resumen, controles})   cabecera plegable de <section class="sec">
+   tablaOrdenable({id, cols, filas, clave, porDefecto, limite})   tabla con orden por columnas y «Ver todos»
+   aviso2(tipo, titulo, texto, acciones)       llamada: idle | todo | ready | warn (no es el toast aviso())
+   confirmar(texto) · pedir(texto, valor)     diálogos propios en vez de confirm()/prompt()
+   ================================================================ */
+const ESTADO_ICO = {ok: "check", baja: "down", ojo: "alert", mal: "alert", gris: "clock"};
+// el color solo dice el estado: verde = lo tienes o compartes, azul = bajando, ámbar = mirar, rojo = falló
+const estado = (tipo, texto) => `<span class="st st-${tipo}">${ico(ESTADO_ICO[tipo] || "clock")}${esc(texto)}</span>`;
+const pctDe = (a, b) => b ? Math.min(100, Math.round(100 * a / b)) : 0;
+const humanoE = n => humano(n).replace(/\.0(?=[A-Z])/, "").replace(/([\d.])([A-Z])/, "$1 $2");  // «452 MB», «1 GB»
+const tam = (a, b) => `<span class="num">${humanoE(a)} / ${humanoE(b)} · ${pctDe(a, b)}%</span>`;
+const velN = b => { const k = (+b || 0) / 1024; return k && k < 1 ? "<1" : miles(Math.round(k)); };
+const vel = (b, s) => `<span class="num"><span class="c-baja">↓ ${esc(velN(b))}</span> KB/s · <span class="c-ok">↑ ${esc(velN(s))}</span> KB/s</span>`;
+
+/* Secciones plegables: la cabecera (chevron, icono, h2, resumen gris, controles) recuerda si está plegada */
+// guardado: "1" plegada, "0" abierta; sin elegir: PLEGADAS_DEF dice (p. ej. secciones que aún no interesan)
+const PLEGADAS_DEF = new Set();
+const plegada = id => { let v = null; try { v = localStorage.getItem("sec_" + id); } catch (_) {} return v === "1" || (v !== "0" && PLEGADAS_DEF.has(id)); };
+function cabSeccion({id, icono, titulo, resumen, controles}) {
+  const cerrada = plegada(id);
+  return `<div class="sec-cab"><h2><button type="button" class="sec-boton" data-sec-plegar="${esc(id)}" aria-expanded="${!cerrada}">${ico("chev", "chev")}${icono ? ico(icono) : ""}${esc(titulo)}</button></h2>${resumen ? `<span class="sec-resumen">${resumen}</span>` : ""}${controles ? `<div class="sec-ctl">${controles}</div>` : ""}</div>`;
+}
+// tras pintar la sección: section.sec con data-sec y la cabecera dentro
+const aplicarPlegado = sec => sec && sec.classList.toggle("plegada", plegada(sec.dataset.sec));
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-sec-plegar]"); if (!b) return;
+  const id = b.dataset.secPlegar, sec = b.closest(".sec"), cerrar = !plegada(id);
+  try { localStorage.setItem("sec_" + id, cerrar ? "1" : "0"); } catch (_) {}
+  b.setAttribute("aria-expanded", !cerrar); if (sec) sec.classList.toggle("plegada", cerrar);
+});
+
+/* Cabeceras del kit en secciones fijas del HTML: <section class="sec" data-sec="id" data-cab="icono:clave">.
+   resumenes y controles: {id: html ya escapado}. Se puede llamar otra vez (cambio de idioma, datos nuevos). */
+function cabsFijas(raiz, resumenes = {}, controles = {}) {
+  raiz.querySelectorAll("section.sec[data-cab]").forEach(s => {
+    const [icono, clave] = s.dataset.cab.split(":"), id = s.dataset.sec;
+    ponerCab(s, {id, icono, titulo: t(clave), resumen: resumenes[id], controles: controles[id]});
+  });
+}
+/* pone (o cambia) la cabecera del kit al principio de la sección y le aplica el plegado guardado */
+function ponerCab(sec, op) {
+  const html = cabSeccion(op), vieja = sec.querySelector(":scope > .sec-cab");
+  if (vieja) vieja.outerHTML = html; else sec.insertAdjacentHTML("afterbegin", html);
+  aplicarPlegado(sec);
+}
+
+/* Tablas ordenables. cols: [{k, titulo, orden?: fila => valor, num?, clase?, html: fila => celda}].
+   Pinta en el elemento #id; cada tabla guarda su orden y si se ven todas las filas. */
+const TABLAS = {};
+/* El orden activo de una tabla (columna elegida o el de por defecto), para ordenar igual filas que van dentro
+   de otra (p. ej. los bloques de un grupo). cols opcional: columnas para esas filas, con las mismas claves. */
+function ordenDe(id, cols) {
+  const st = TABLAS[id] || {}, col = (cols || st.cols || []).find(c => c.k === st.k && c.orden);
+  return col ? (a, b) => { const x = col.orden(a), y = col.orden(b); return (x < y ? -1 : x > y ? 1 : 0) * st.dir; } : null;
+}
+function tablaOrdenable({id, cols, filas, clave, porDefecto, hijas, limite = 0, nombre = ""}) {
+  const st = TABLAS[id] = TABLAS[id] || {k: null, dir: 1, todas: false};
+  Object.assign(st, {cols, filas, clave, porDefecto, hijas, limite, nombre});
+  const col = cols.find(c => c.k === st.k && c.orden);
+  let xs = [...filas];
+  const cmp = ordenDe(id) || porDefecto; if (cmp) xs.sort(cmp);
+  const total = xs.length, corta = limite && total > limite && !st.todas;
+  if (corta) xs = xs.slice(0, limite);
+  const th = c => { const on = col && c.k === col.k, cls = [c.num ? "num" : "", c.clase || ""].filter(Boolean).join(" ");
+    if (!c.orden) return `<th${cls ? ` class="${cls}"` : ""}>${esc(c.titulo || "")}</th>`;
+    return `<th class="${cls}" aria-sort="${on ? (st.dir > 0 ? "ascending" : "descending") : "none"}"><button type="button" class="t-orden${on ? " on" : ""}" data-t-orden="${esc(c.k)}">${esc(c.titulo)}${ico(on && st.dir < 0 ? "sdown" : "sup", "caret")}</button></th>`; };
+  // en pantallas estrechas cada fila se apila: la primera columna con título arriba y el resto con su nombre (data-l)
+  const pri = (cols.find(c => c.titulo) || {}).k;
+  const td = (c, f) => { const cls = [c.num ? "num" : "", c.clase || "", c.k === pri ? "t-pri" : "", c.titulo ? "" : "t-sin"].filter(Boolean).join(" ");
+    return `<td${cls ? ` class="${cls}"` : ""}${c.titulo && c.k !== pri ? ` data-l="${esc(c.titulo)}"` : ""}>${c.html(f)}</td>`; };
+  const mas = limite && total > limite ? `<tr class="t-mas"><td colspan="${cols.length}"><button type="button" data-t-mas>${esc(st.todas ? t("kit.menos") : t("kit.todos", {n: miles(total), c: nombre}).trim())}</button></td></tr>` : "";
+  const nota = col ? `<div class="t-nota">${esc(t("kit.orden", {c: col.titulo}))} · <button type="button" class="enlace" data-t-defecto>${esc(t("kit.defecto"))}</button></div>` : "";
+  const ords = cols.filter(c => c.orden);
+  const movil = ords.length ? `<div class="t-orden-m"><label>${esc(t("kit.ordenar"))} <select data-t-sel>${[`<option value="">${esc(t("kit.normal"))}</option>`, ...ords.map(c => `<option value="${esc(c.k)}"${col && c.k === col.k ? " selected" : ""}>${esc(c.titulo)}</option>`)].join("")}</select></label>${col ? `<button type="button" class="ib" data-t-dir aria-label="${esc(t(st.dir > 0 ? "kit.asc" : "kit.desc"))}" title="${esc(t(st.dir > 0 ? "kit.asc" : "kit.desc"))}">${ico(st.dir < 0 ? "sdown" : "sup")}</button>` : ""}</div>` : "";
+  const fila = (f, hija = false) => `<tr${hija ? ' class="t-hija"' : clave ? ` data-clave="${esc(clave(f))}"` : ""}>${cols.map(c => td(c, f)).join("")}</tr>`;
+  const cuerpo = xs.map(f => fila(f) + (hijas ? hijas(f).map(h => fila(h, true)).join("") : "")).join("");
+  const el = document.getElementById(id); if (!el) return;
+  el.innerHTML = `${movil}<div class="t-marco"><table class="t-kit"><thead><tr>${cols.map(th).join("")}</tr></thead><tbody>${cuerpo}${mas}</tbody></table></div>${nota}`;
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-t-orden],[data-t-mas],[data-t-defecto],[data-t-dir]"); if (!b) return;
+  const caja = b.closest("[id]"), st = caja && TABLAS[caja.id]; if (!st) return;
+  if (b.hasAttribute("data-t-dir")) st.dir = -st.dir;
+  else if (b.dataset.tOrden) { const k = b.dataset.tOrden; st.dir = st.k === k ? -st.dir : 1; st.k = k; }
+  else if (b.hasAttribute("data-t-mas")) st.todas = !st.todas;
+  else { st.k = null; st.dir = 1; }
+  tablaOrdenable({id: caja.id, ...st});
+  const otra = document.querySelector(`#${CSS.escape(caja.id)} ${b.hasAttribute("data-t-dir") ? "[data-t-dir]" : `[data-t-orden="${CSS.escape(b.dataset.tOrden || "")}"]`}`); if (otra) otra.focus({preventScroll: true});
+});
+document.addEventListener("change", e => {
+  const s = e.target.closest("[data-t-sel]"); if (!s) return;
+  const caja = s.closest("[id]"), st = caja && TABLAS[caja.id]; if (!st) return;
+  st.k = s.value || null; st.dir = 1;
+  tablaOrdenable({id: caja.id, ...st});
+  const otra = document.querySelector(`#${CSS.escape(caja.id)} [data-t-sel]`); if (otra) otra.focus({preventScroll: true});
+});
+
+/* Llamada: mensaje a la izquierda y como mucho una acción principal a la derecha. titulo y texto se escapan; acciones es HTML del código.
+   op.icono: otro icono del sprite, o "girando" para la ruedita; op.html: texto ya es HTML (hecho con esc()). */
+const ICO_LLAMADA = {idle: "check", todo: "plus", ready: "check", warn: "alert"};
+const aviso2 = (tipo, titulo, texto, acciones, op = {}) => {
+  const i = op.icono === "girando" ? `<span class="girando" aria-hidden="true"></span>` : ico(op.icono || ICO_LLAMADA[tipo] || "check");
+  return `<div class="llamada ll-${tipo}" role="status"><div class="ll-msg">${i}<div>${titulo ? `<b>${esc(titulo)}</b>` : ""}${texto ? `<span class="gris">${op.html ? texto : esc(texto)}</span>` : ""}</div></div>${acciones ? `<div class="ll-acc">${acciones}</div>` : ""}</div>`;
+};
+
 /* ================================================================ navegación */
 // Direcciones en inglés (son las mismas para todo el mundo); por dentro las páginas conservan su nombre.
-const RUTAS = {search: "buscar", lists: "listas", rules: "reglas", download: "descargar", library: "mis", keeping: "guardo", settings: "ajustes", book: "libro"};
+const RUTAS = {search: "buscar", rules: "reglas", download: "descargar", library: "mis", keeping: "guardo", settings: "ajustes", book: "libro"};
 const VIEJAS = Object.fromEntries(Object.entries(RUTAS).map(([a, b]) => [b, a]));
 function ir() {
   const h = location.hash.slice(1) || "search";
   const [pag, arg] = h.split("/");
   const nombre = pag.split("?")[0];
+  if (nombre === "lists" || nombre === "listas") { location.replace("#download"); return; }  // «Mis listas» vive ahora en Descargas
   if (VIEJAS[nombre]) { location.replace("#" + VIEJAS[nombre] + h.slice(nombre.length)); return; }  // enlaces viejos
   const p = RUTAS[nombre] || "buscar";
   document.querySelectorAll("main > section").forEach(s => s.classList.add("oculto"));
   ($("#p-" + p) || $("#p-buscar")).classList.remove("oculto");
   document.querySelectorAll("nav a").forEach(a => a.classList.toggle("activo", a.dataset.p === p || (p === "libro" && a.dataset.p === "buscar")));
+  { const n = $("#nav"), a = n.querySelector("a.activo");  // en el móvil el menú se desliza: que se vea la página en la que estás
+    if (a && n.scrollWidth > n.clientWidth) n.scrollTo({left: Math.max(0, a.offsetLeft - n.offsetLeft - (n.clientWidth - a.offsetWidth) / 2)}); }
   clearInterval(tSondeo);
   if (p === "libro") verLibro(arg);
   if (p === "buscar" && !ultimaBusqueda) pintarInicio();
-  if (p === "listas") pintarListas();
   if (p === "reglas") cargarReglas();
   if (p === "descargar") abrirDescargar();
   if (p === "ajustes") { cargarAjustes(); pintarCuentaAjustes(); }
@@ -207,3 +349,35 @@ function ir() {
 }
 window.addEventListener("hashchange", ir);
 
+/* Ventana propia en vez de la del navegador (que se puede bloquear sin que te enteres) */
+function ventana(html, alCerrar) {
+  const v = document.createElement("div"); v.className = "modal"; v.setAttribute("role", "dialog"); v.setAttribute("aria-modal", "true");
+  v.innerHTML = `<div class="modal-caja">${html}</div>`;
+  const tecla = e => { if (e.key === "Escape") v.cerrar(); }, antes = document.activeElement;
+  v.cerrar = () => { v.remove(); document.removeEventListener("keydown", tecla); window.removeEventListener("hashchange", v.cerrar); if (antes && antes.isConnected) antes.focus(); if (alCerrar) { alCerrar(); alCerrar = null; } };
+  v.addEventListener("click", e => { if (e.target === v || e.target.closest("[data-cerrar]")) v.cerrar(); });
+  document.addEventListener("keydown", tecla); window.addEventListener("hashchange", v.cerrar);
+  document.body.appendChild(v); const f = v.querySelector(".btn.pri") || v.querySelector(".btn"); if (f) f.focus();
+  return v;
+}
+/* confirm() propio: promesa con true (Aceptar) o false (Cancelar, Esc, clic fuera). texto es texto plano. */
+function confirmar(texto) {
+  return new Promise(ok => {
+    let si = false;
+    const v = ventana(`<p class="dialogo-texto">${esc(texto)}</p>
+      <div class="modal-pie"><button class="btn" type="button" data-cerrar>${esc(t("kit.cancelar"))}</button><button class="btn pri" type="button" data-si>${esc(t("kit.aceptar"))}</button></div>`, () => ok(si));
+    v.querySelector("[data-si]").onclick = () => { si = true; v.cerrar(); };
+  });
+}
+/* prompt() propio: promesa con el texto escrito, o null si se cancela */
+function pedir(texto, valor = "") {
+  return new Promise(ok => {
+    let r = null;
+    const largo = String(valor).length > 60 || /\n/.test(valor);
+    const v = ventana(`<form data-pedir><label class="dialogo-texto" style="display:block" for="pedir-campo">${esc(texto)}</label>
+      ${largo ? `<textarea id="pedir-campo" rows="6" style="width:100%;font:inherit;padding:8px 10px;border-radius:8px;border:1px solid var(--campo-borde);background:var(--campo);color:inherit;resize:vertical"></textarea>` : `<input type="text" id="pedir-campo" autocomplete="off">`}
+      <div class="modal-pie" style="margin-top:14px"><button class="btn" type="button" data-cerrar>${esc(t("kit.cancelar"))}</button><button class="btn pri" type="submit">${esc(t("kit.aceptar"))}</button></div></form>`, () => ok(r));
+    const campo = v.querySelector("#pedir-campo"); campo.value = valor; campo.focus();
+    v.querySelector("[data-pedir]").onsubmit = e => { e.preventDefault(); r = campo.value; v.cerrar(); };
+  });
+}

@@ -2,11 +2,22 @@
 const CAMPOS = ["metodo_descarga","servidor","servidor_clave","qbit_url","qbit_usuario","qbit_clave","carpeta","categoria","carpeta_piezas"];
 const CASILLAS = ["nombres_legibles", "piezas", "extras", "estadisticas_anonimas", "check_updates"];
 async function cargarAjustes() {
+  cabsFijas($("#p-ajustes"));
   const c = await api("/api/config");
   CAMPOS.forEach(k => $("#c-" + k).value = c[k] || "");
+  $("#c-donar_gb").value = c.donar_gb || "";
   CASILLAS.forEach(k => $("#c-" + k).checked = c[k] !== false);
-  await revisarMetodo(); verSeccionQbit(); verFondo();
+  await revisarMetodo(); verSeccionQbit(); verFondo(); sucio(false);
 }
+// la barra de abajo avisa cuando hay cambios sin guardar
+const CAMPOS_AJ = () => [...CAMPOS, ...CASILLAS, "donar_gb"].map(k => "#c-" + k).join(",");
+function sucio(s) {
+  $("#aj-barra").classList.toggle("sucia", s); $("#c-descartar").disabled = !s;
+  if (s) $("#c-msg").textContent = t("aj.sin_guardar");
+}
+$("#p-ajustes").addEventListener("input", e => { if (e.target.matches(CAMPOS_AJ())) sucio(true); });
+$("#p-ajustes").addEventListener("change", e => { if (e.target.matches(CAMPOS_AJ())) sucio(true); });
+$("#c-descartar").onclick = async () => { await cargarAjustes(); $("#c-msg").textContent = ""; };
 // segundo plano y arranque con Windows
 async function verFondo() {
   const f = await api("/api/background").catch(() => null);
@@ -72,8 +83,11 @@ $("#c-metodo_descarga").onchange = verSeccionQbit;
 async function guardarAjustes() {
   const c = {}; CAMPOS.forEach(k => c[k] = /clave/.test(k) ? $("#c-" + k).value : $("#c-" + k).value.trim());
   CASILLAS.forEach(k => c[k] = $("#c-" + k).checked);
-  await api("/api/config", c); $("#c-msg").textContent = t("aj.guardado");
+  c.donar_gb = gbDonar();
+  await api("/api/config", c); sucio(false); $("#c-msg").textContent = t("aj.guardado");
 }
+// el límite de «Dona espacio» (donar_gb): número >= 0; vacío = 0 (sin fijar)
+const gbDonar = () => Math.max(0, +$("#c-donar_gb").value || 0);
 $("#c-guardar").onclick = async () => { try { await guardarAjustes(); iniciar(); } catch (e) { $("#c-msg").textContent = t("aj.no_guardado", {e: e.message}); } };
 $("#c-probar").onclick = async () => {
   $("#c-msg").textContent = t("aj.probando");

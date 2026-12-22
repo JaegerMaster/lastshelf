@@ -24,7 +24,7 @@ function pintarQbit() {
     q.setAttribute("aria-label", q.title); q.href = "#download";
     document.querySelectorAll(".pasos li.qb").forEach(li => li.classList.toggle("hecho", listo));
     $("#bv-qbit").innerHTML = m ? `<code style="overflow-wrap:anywhere">${esc(m.carpeta)}</code>` : "";
-    return;
+    return catalogoEnPastilla();
   }
   const ok = !!(QBIT && QBIT.ok), mal = !!(QBIT && !QBIT.ok), p = $("#estado-qbit");
   p.classList.toggle("ok", ok); p.classList.toggle("mal", mal);
@@ -33,7 +33,20 @@ function pintarQbit() {
   p.setAttribute("aria-label", p.title || t("qb.revisando"));
   p.href = ok ? "#download" : "#settings";
   document.querySelectorAll(".pasos li.qb").forEach(li => li.classList.toggle("hecho", ok));
-  $("#bv-qbit").innerHTML = ok ? `<span class="chip verde">✓ ${esc(t("qb.ok"))}</span>` : mal ? `<span class="chip rojo">${esc(t("qb.mal"))}</span>` : "";
+  $("#bv-qbit").innerHTML = ok ? `<span class="chip verde">${ico("check")} ${esc(t("qb.ok"))}</span>` : mal ? `<span class="chip rojo">${esc(t("qb.mal"))}</span>` : "";
+  catalogoEnPastilla();
+}
+/* En tu equipo la cabecera lleva un solo estado: la pastilla del motor o de qBittorrent también dice si hay
+   conexión con el catálogo (en el title; si no la hay, en rojo y con ese texto). Sin pastilla, queda #estado. */
+function catalogoEnPastilla() {
+  const p = $("#estado-qbit");
+  $("#estado").classList.toggle("oculto", !!INFO.local);
+  if (!INFO.local) return;
+  const sin = INFO.servidor_ok === false;
+  const cat = sin ? t("estado.sin") : INFO.registros ? t("estado.archivos", {n: miles(INFO.registros)}) : t("estado.conectando");
+  if (sin) { p.classList.remove("ok"); p.classList.add("mal"); p.querySelector(".txt").textContent = t("estado.sin.corto"); p.href = "#settings"; }
+  p.title = [cat, p.title].filter(Boolean).join(" · "); p.setAttribute("aria-label", p.title);
+  p.dataset.corto = t(p.classList.contains("mal") ? "estado.c.mal" : p.classList.contains("ok") ? "estado.c.ok" : "estado.c.rev");
 }
 function pedirApoyo(listos) {
   let visto = false; try { visto = localStorage.getItem("apoyo_pedido") === "1"; } catch (_) {}
@@ -41,7 +54,7 @@ function pedirApoyo(listos) {
   if (visto || listos < 20 || !(INFO.apoyo || []).length) { if (caja) caja.remove(); return; }
   if (caja) return;
   $("#mis-resumen").insertAdjacentHTML("afterend", `<div id="apoyo-mis" class="caja" style="margin:10px 0;padding:10px 14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
-    <span>💜 ${esc(t("apoyo.pedir", {n: miles(listos)}))}</span><span style="flex:1"></span>
+    <span>${ico("heart")} ${esc(t("apoyo.pedir", {n: miles(listos)}))}</span><span style="flex:1"></span>
     <button class="btn chico pri" id="apoyo-mis-si">${esc(t("apoyo.enlace"))}</button><button class="btn chico" id="apoyo-mis-no">${esc(t("apoyo.luego"))}</button></div>`);
   const cerrar = () => { try { localStorage.setItem("apoyo_pedido", "1"); } catch (_) {} $("#apoyo-mis")?.remove(); };
   $("#apoyo-mis-si").onclick = () => { cerrar(); pintarApoyo(); $("#apoyo").classList.remove("oculto"); };
@@ -82,7 +95,7 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#bienv
 /* ================================================================ inicio */
 $("#idioma").onchange = () => {
   LANG = $("#idioma").value; localStorage.setItem("idioma", LANG); NOMBRES_IDIOMA = null;
-  traducirPagina(); pintarEstado(); pintarQbit();
+  traducirPagina(); pintarEstado(); pintarQbit(); aplicarTema(); ajustarBarra();
   if (ultimaBusqueda) { pintarFacetas(ultimaBusqueda); pintarResultados(); }
   ir();
 };
@@ -90,11 +103,13 @@ function pintarEstado() {
   const ok = INFO.servidor_ok !== false;
   $("#estado").innerHTML = `<span class="punto ${ok ? "ok" : "mal"}"></span><span class="txt">` + esc(ok ? (INFO.registros ? t("estado.archivos", {n: miles(INFO.registros)}) : t("estado.conectando")) : t("estado.sin")) + "</span>";
   $("#estado").title = $("#estado").textContent; $("#estado").classList.toggle("mal", !ok);
+  pintarQbit();
 }
 async function iniciar() {
   try { INFO = await api("/api/info"); } catch (e) { INFO = {local:false, servidor_ok:false, servidor_error:e.message}; }
   pintarApoyo();
   document.querySelectorAll(".local").forEach(x => x.classList.toggle("oculto", !INFO.local));
+  ajustarBarra();
   document.title = INFO.nombre || "The Last Shelf";
   { const m = document.title.match(/^(.*?)\s*\((.+)\)$/);  // «Nombre (muestra)» -> nombre + etiqueta pequeña
     $("#nombre").innerHTML = m ? `${esc(m[1])}<small>${esc(m[2])}</small>` : esc(document.title); }
@@ -103,12 +118,21 @@ async function iniciar() {
   if (INFO.local) LISTAS = await api("/api/lists").catch(() => LISTAS);
   ir();
   if (INFO.local) {
+    pintarVelCab(); clearInterval(iniciar.tVel); iniciar.tVel = setInterval(pintarVelCab, 5000);  // iniciar() se vuelve a llamar al guardar Ajustes
     checkUpdate().catch(() => {});
-    if (location.hash.slice(1).split("/")[0] !== "download") await revisarQbit(); // en Descargar ya lo consulta estadoQbit
+    if (!enDescargas()) await revisarQbit(); // en Descargas ya lo consulta refrescarD
     else await revisarMetodo();
     if (!localStorage.getItem("bienvenida_vista")) abrirBienvenida();
   }
 }
+/* cabecera en una fila si cabe; si no, el menú pasa a una fila propia debajo (depende del idioma, la pastilla y la velocidad) */
+function ajustarBarra() {
+  const b = $(".barra"), l = $(".logo"), abajo = e => e.offsetTop >= l.offsetTop + l.offsetHeight;
+  b.classList.remove("dos");
+  if (abajo($("#nav")) || abajo($(".derecha"))) b.classList.add("dos");
+}
+{ const ro = new ResizeObserver(() => requestAnimationFrame(ajustarBarra)); ro.observe($(".derecha")); ro.observe($(".logo")); }
+addEventListener("resize", ajustarBarra);
 /* tema: auto (sigue al sistema) → oscuro → claro */
 const TEMAS = ["auto", "oscuro", "claro"];
 let TEMA = localStorage.getItem("tema") || "auto";
@@ -116,8 +140,8 @@ const mqOscuro = matchMedia("(prefers-color-scheme: dark)");
 function aplicarTema() {
   const oscuro = TEMA === "oscuro" || (TEMA === "auto" && mqOscuro.matches);
   document.documentElement.dataset.tema = oscuro ? "oscuro" : "claro";
-  $("#tema").textContent = TEMA === "auto" ? "◐" : oscuro ? "🌙" : "☀";
-  $("#tema").title = {auto: "Auto", oscuro: "🌙", claro: "☀"}[TEMA];
+  $("#tema").innerHTML = ico(TEMA === "auto" ? "auto" : oscuro ? "moon" : "sun");
+  $("#tema").title = t("tema." + TEMA);
 }
 $("#tema").onclick = () => { TEMA = TEMAS[(TEMAS.indexOf(TEMA) + 1) % 3]; localStorage.setItem("tema", TEMA); aplicarTema(); };
 mqOscuro.addEventListener("change", aplicarTema);
