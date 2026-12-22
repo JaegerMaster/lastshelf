@@ -61,7 +61,7 @@ CONFIG_DEF = {
     # ask our own site, at most every 12 hours, whether there is a newer version. It sends nothing about you.
     "check_updates": True,
 }
-VERSION = "1.4.4"
+VERSION = "1.4.5"
 DONADOS = "-donated"  # sufijo de la categoría de qBittorrent para lo que prestas
 
 
@@ -581,7 +581,149 @@ def reglas_finales():
     return r
 
 
-def tarea_plan(t, contenedores):
+def _plan_sent():
+    """Torrents of this same plan already sent to download, from the parts before. A plan too big for one answer
+    comes in parts, and this is how we ask for the next one."""
+    x = leer_json("plan_sent.json", {})
+    return x.get("torrents", []) if x.get("rules") == reglas_finales() else []
+
+
+def _mark_sent(hashes):
+    guardar_json("plan_sent.json", {"rules": reglas_finales(), "torrents": sorted(set(_plan_sent()) | set(hashes))})
+
+
+# --- plans too big for one go -------------------------------------------------
+# The server cuts them in parts (the torrents closest to disappearing first) and we follow them by ourselves: when a
+# part is nearly done we ask for the next one, until the plan ends or the disk is almost full. plan_auto.json keeps
+# where we are, so it goes on after closing the app.
+AUTO_LOCK = threading.RLock()
+
+
+def plan_auto(**changes):
+    with AUTO_LOCK:
+        a = leer_json("plan_auto.json", {})
+        if changes:
+            a.update(changes)
+            guardar_json("plan_auto.json", a)
+        return a
+
+
+def _free_for_books():
+    """Bytes we may still fill: what is free minus a margin and minus what is already on its way. None if unknown."""
+    folder = config().get("carpeta") or carpeta_piezas()
+    probe = folder
+    while probe and not os.path.isdir(probe) and os.path.dirname(probe) != probe:
+        probe = os.path.dirname(probe)
+    remote = metodo() == "qbittorrent" and urllib.parse.urlparse(config()["qbit_url"]).hostname not in ("127.0.0.1", "localhost", "::1")
+    try:
+        if remote or not os.path.isdir(probe):
+            raise OSError
+        d = shutil.disk_usage(probe)
+        free, margin = d.free, max(10 * 1024 ** 3, d.total // 20)
+    except OSError:  # qBittorrent on another machine: it knows how much is left there
+        qb = qbit_para_leer()
+        if not qb:
+            return None
+        free = json.loads(qb.get("/api/v2/sync/maindata")).get("server_state", {}).get("free_space_on_disk")
+        if free is None:
+            return None
+        margin = 20 * 1024 ** 3
+    return max(0, free - margin - sum(left for _, left in _unfinished()))
+
+
+def _unfinished():
+    """[(hash, bytes left)] of the torrents of this plan that are still downloading."""
+    sent, out = set(_plan_sent()), []
+    if not sent:
+        return out
+    m = _MOTOR["m"]
+    seen = set()
+    if m:
+        for x in m.estado()["torrents"]:
+            if x["btih"] in sent:
+                seen.add(x["btih"])
+                if x["listos"] < x["libros"] or not x["libros"]:
+                    out.append((x["btih"], max(0, x["quiero_bytes"] - x["tengo_bytes"])))
+    qb = qbit_para_leer()
+    if qb:
+        for x in json.loads(qb.get("/api/v2/torrents/info")):
+            h = x["hash"].lower()
+            if h in sent and h not in seen and x.get("progress", 0) < 1:
+                out.append((h, int(x.get("amount_left") or 0)))
+    return out
+
+
+def _that_fit(torrents):
+    """The first ones that fit in the disk."""
+    room = _free_for_books()
+    if room is None:
+        return [x["btih"].lower() for x in torrents]
+    out = []
+    for x in torrents:
+        need = max(x.get("bytes_piezas") or 0, x.get("bytes") or 0)
+        if need <= room:
+            room -= need
+            out.append(x["btih"].lower())
+    return out
+
+
+def seguir_plan(t):
+    """Sends what is left of the current part, or asks for the next one. Used by the button and by the loop."""
+    plan = leer_json("plan.json", None)
+    left = lambda p: [x for x in p["torrents"] if x.get("btih") and x["btih"].lower() not in set(_plan_sent())]
+    if not plan or plan.get("reglas") != reglas_finales():
+        plan_auto(on=False, state="changed")
+        raise RuntimeError("Tus reglas o listas cambiaron desde que calculaste el plan: vuelve a calcularlo.")
+    rest = left(plan)
+    if not rest and (plan.get("resumen") or {}).get("part"):
+        tarea_plan(t, bool(plan_auto().get("packages")), True)
+        rest = left(leer_json("plan.json", {"torrents": []}))
+    if not rest:
+        plan_auto(on=False, state="done")
+        return
+    now = _that_fit(rest)
+    if not now:
+        plan_auto(state="full", checked=time.time())
+        t.escribir("The disk is almost full: the plan goes on by itself when there is room.")
+        return
+    books = sum(x.get("archivos") or 0 for x in rest if x["btih"].lower() in set(now))
+    tarea_descargar(t, 0, set(now))
+    if t.parar.is_set():
+        plan_auto(on=False, state="stopped")
+        return
+    _mark_sent(now)
+    a = plan_auto()
+    plan_auto(state="downloading", books=(a.get("books") or 0) + books, current=now, left=None, moved=time.time(), checked=time.time())
+
+
+def _follow_plan():
+    """Every couple of minutes: is it time for the next part?"""
+    while True:
+        time.sleep(120)
+        try:
+            a = plan_auto()
+            if not a.get("on") or TAREA.activa:
+                continue
+            if a.get("state") == "full":
+                if time.time() - (a.get("checked") or 0) < 1800:
+                    continue
+            else:
+                pend = dict(_unfinished())
+                here, total = [h for h in a.get("current") or [] if h in pend], sum(pend.values())
+                if total != a.get("left"):
+                    a = plan_auto(left=total, moved=time.time())
+                # nearly done, or stuck for hours on torrents nobody shares now (they stay, in case someone comes back)
+                near = len(here) <= max(5, len(a.get("current") or []) // 10)
+                stuck = time.time() - (a.get("moved") or 0) > 3 * 3600 and len(pend) < 200
+                if not near and not stuck:
+                    continue
+            with contextlib.suppress(RuntimeError):  # another task started meanwhile
+                TAREA.empezar("Seguir el plan", seguir_plan)
+        except Exception as e:  # noqa: BLE001 - no network or no qBittorrent now: next time
+            plan_auto(note=str(e)[:200])
+
+
+def tarea_plan(t, contenedores, next_part=False):
     reglas = reglas_finales()
     if not any(reglas.values()):
         with contextlib.suppress(OSError):
@@ -590,7 +732,10 @@ def tarea_plan(t, contenedores):
     t.escribir("Enviando tus reglas al servidor...")
     import motor_piezas as mp
     piezas = bool(config().get("piezas", True)) and mp.disponible() and not contenedores
-    tid = remoto("/api/plan", {"reglas": reglas, "contenedores": contenedores, "piezas": piezas})["trabajo"]
+    pedido = {"reglas": reglas, "contenedores": contenedores, "piezas": piezas}
+    if next_part:
+        pedido["skip"] = _plan_sent()
+    tid, antes = remoto("/api/plan", pedido)["trabajo"], ""
     while True:
         r = remoto(f"/api/job/{tid}", timeout=600)
         if r["estado"] == "listo":
@@ -598,7 +743,10 @@ def tarea_plan(t, contenedores):
             break
         if r["estado"] == "error":
             raise RuntimeError(r.get("error"))
-        t.escribir(f"  {r['estado']}: {r['leidos']:,} registros revisados, {r['elegidos']:,} elegidos")
+        linea = f"  {r['estado']}: {r['leidos']:,} registros revisados, {r['elegidos']:,} elegidos"
+        if linea != antes:
+            t.escribir(linea)
+            antes = linea
         time.sleep(2)
     plan["reglas"] = reglas
     plan["metodo"] = config().get("metodo_descarga")  # los planes de versiones anteriores no lo llevan (ver qbit_usado)
@@ -608,14 +756,14 @@ def tarea_plan(t, contenedores):
     t.escribir(f"Plan listo: {res['archivos']:,} archivos, {fa.humano(res['bytes'])}, {res['torrents']:,} torrents.")
 
 
-def tarea_descargar(t, max_torrents):
+def tarea_descargar(t, max_torrents, only=None):
     plan = leer_json("plan.json", None)
     if not plan:
         raise RuntimeError("Primero calcula el plan.")
     if plan.get("reglas") != reglas_finales():
         raise RuntimeError("Tus reglas o listas cambiaron desde que calculaste el plan: vuelve a calcularlo.")
     c = config()
-    todos = plan["torrents"]
+    todos = plan["torrents"] if only is None else [x for x in plan["torrents"] if (x.get("btih") or "").lower() in only]
     if max_torrents:  # "start with the first N": the first N of the plan, packages included, wherever they go
         todos = [x for x in todos if x.get("btih")][:max_torrents]
     por_piezas = [x for x in todos if x.get("piezas") and x.get("libros")]
@@ -2049,7 +2197,15 @@ class Local(BaseHTTPRequestHandler):
     def autorizado(self):
         """Login básico del navegador, solo si se configuró usuario y clave."""
         if not ACCESO["clave"]:
-            return True
+            # Without a password we only answer on this computer, and only when called by one of its names: a website
+            # can point its own domain to 127.0.0.1 and use the app as if it were part of that site.
+            h = (self.headers.get("Host") or "").strip().lower()
+            h = h[1:].split("]")[0] if h.startswith("[") else h.rsplit(":", 1)[0]
+            if h in ("127.0.0.1", "localhost", "::1") or h in os.environ.get("LASTSHELF_ALLOWED_HOSTS", "").lower().split():
+                return True
+            self.close_connection = True
+            self.responder({"error": "open the app at http://127.0.0.1"}, 403)
+            return False
         import base64
         import hmac
         h = self.headers.get("Authorization") or ""
@@ -2132,6 +2288,7 @@ class Local(BaseHTTPRequestHandler):
                     return self.responder({})
                 viejo = plan.get("reglas") != reglas_finales()  # cambiaste reglas o listas después de calcularlo
                 return self.responder({"resumen": plan.get("resumen"), "creado": plan.get("creado"), "desactualizado": viejo,
+                                       "auto": {k: v for k, v in plan_auto().items() if k != "current"},
                                        "torrents": [{k: v for k, v in x.items() if k not in ("claves", "libros")}
                                                     for x in plan["torrents"][:200]]})
             if u.path == "/api/piezas":
@@ -2330,12 +2487,27 @@ class Local(BaseHTTPRequestHandler):
                 return self.responder({"ok": True, "carpeta": carpeta})
             if u.path == "/api/qbit/probar":
                 return self.responder({"version": qbit().version})
+            if u.path == "/api/plan/auto":
+                plan_auto(on=bool(b.get("on")), state="downloading" if b.get("on") else "stopped", moved=time.time())
+                return self.responder({"ok": True})
             if u.path == "/api/plan":
                 TAREA.empezar("Calcular plan", lambda t: tarea_plan(t, bool(b.get("contenedores"))))
                 return self.responder({"ok": True})
             if u.path == "/api/descargar":
                 nombre = "Enviar a qBittorrent" if metodo(True) == "qbittorrent" else "Descargar libros"
-                TAREA.empezar(nombre, lambda t: tarea_descargar(t, int(b.get("max_torrents") or 0)))
+                n = int(b.get("max_torrents") or 0)
+
+                def enviar(t):
+                    plan = leer_json("plan.json", {})
+                    part = (plan.get("resumen") or {}).get("part")
+                    if not part or n:  # it all fits in one go, or only the first N were asked for
+                        return tarea_descargar(t, n)
+                    if not plan_auto().get("on"):
+                        prev = (plan["resumen"].get("previous_parts") or {}).get("books") or 0
+                        plan_auto(on=True, state="downloading", books=prev, total=part["total_books"] + prev, note="",
+                                  packages=bool(plan["resumen"].get("paquetes_incluidos", {}).get("torrents")))
+                    seguir_plan(t)
+                TAREA.empezar(nombre, enviar)
                 return self.responder({"ok": True, "tarea": nombre})
             if u.path == "/api/donar":
                 TAREA.empezar("Donar espacio", lambda t: tarea_donar(t, float(b.get("gb") or 0)))
@@ -2587,6 +2759,7 @@ def main():
         return abrir_en_fondo()
     migrar_datos()
     threading.Thread(target=_latidos, daemon=True).start()
+    threading.Thread(target=_follow_plan, daemon=True).start()
     threading.Timer(4, lambda: _sin_error(lista_libros)).start()  # «Mis libros» lista antes de que entres
     iniciar(a.puerto, not (a.no_abrir or a.fondo), a.host, a.detached, a.updated)
 

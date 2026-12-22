@@ -887,6 +887,27 @@ Object.assign(TXT.pt, {"up.t": "Atualizações", "up.have": "Você tem a versão
 TXT.es["mis.guardar"] = "Guardar en este equipo";
 TXT.en["mis.guardar"] = "Save to this device";
 TXT.pt["mis.guardar"] = "Salvar neste aparelho";
+Object.assign(TXT.es, {"plan.part": "Tu plan es enorme: {t} libros ({b}). Abajo ves la parte de ahora, con {n}.",
+  "plan.part2": "Dale «Descargar» una sola vez: las demás partes siguen solas, empezando por los torrents más cerca de perderse.",
+  "plan.part_paq": "{n} libros van dentro de paquetes con demasiados libros elegidos para sacarlos uno por uno. Marca la casilla de paquetes si los quieres.",
+  "plan.confirm_big": "Son {n} libros en total ({b}).\n\nSe van bajando por partes, solos, hasta terminar o hasta que a tu disco le quede un 5 % libre. ¿Empezar?",
+  "auto.on": "Bajando tu plan, parte por parte", "auto.full": "Tu disco está casi lleno: el plan sigue solo en cuanto haya espacio",
+  "auto.done": "Ya se mandó a bajar todo tu plan", "auto.stopped": "Plan detenido: no se piden más partes",
+  "auto.n": "{n} de {t} libros enviados a descargar", "auto.stop": "No pedir más partes", "auto.go": "Seguir"});
+Object.assign(TXT.en, {"plan.part": "Your plan is huge: {t} books ({b}). Below is the current part, with {n}.",
+  "plan.part2": "Press “Download” just once: the other parts follow by themselves, starting with the torrents closest to disappearing.",
+  "plan.part_paq": "{n} books are inside packages with too many chosen books to take them one by one. Tick the packages box if you want them.",
+  "plan.confirm_big": "That's {n} books in total ({b}).\n\nThey download part by part, by themselves, until it's done or your disk is down to 5% free. Start?",
+  "auto.on": "Downloading your plan, part by part", "auto.full": "Your disk is almost full: the plan goes on by itself when there's room",
+  "auto.done": "Your whole plan has been sent to download", "auto.stopped": "Plan stopped: no more parts will be asked for",
+  "auto.n": "{n} of {t} books sent to download", "auto.stop": "Don't ask for more parts", "auto.go": "Go on"});
+Object.assign(TXT.pt, {"plan.part": "Seu plano é enorme: {t} livros ({b}). Abaixo está a parte atual, com {n}.",
+  "plan.part2": "Clique em “Baixar” uma vez só: as outras partes seguem sozinhas, começando pelos torrents mais perto de desaparecer.",
+  "plan.part_paq": "{n} livros estão em pacotes com livros escolhidos demais para tirar um por um. Marque a caixa de pacotes se você os quer.",
+  "plan.confirm_big": "São {n} livros no total ({b}).\n\nEles baixam em partes, sozinhos, até terminar ou até o disco ficar com 5% livre. Começar?",
+  "auto.on": "Baixando seu plano, parte por parte", "auto.full": "Seu disco está quase cheio: o plano continua sozinho quando houver espaço",
+  "auto.done": "Todo o seu plano já foi enviado para baixar", "auto.stopped": "Plano parado: não serão pedidas mais partes",
+  "auto.n": "{n} de {t} livros enviados para baixar", "auto.stop": "Não pedir mais partes", "auto.go": "Continuar"});
 TXT.es["gu.act"] = "Todavía estoy revisando tu qBittorrent: la lista se completa sola en unos minutos.";
 TXT.en["gu.act"] = "Still reading your qBittorrent: the list fills in by itself in a few minutes.";
 TXT.pt["gu.act"] = "Ainda estou lendo o seu qBittorrent: a lista se completa sozinha em alguns minutos.";
@@ -1186,6 +1207,7 @@ const MSG = [
   ["^qBittorrent rechazó el usuario/contraseña \\(o bloqueó tu IP por muchos intentos\\)\\.$", "qBittorrent rejected the username/password (or banned your IP after too many attempts).", "O qBittorrent recusou usuário/senha (ou bloqueou seu IP por muitas tentativas)."],
   ["^qBittorrent rechazó el usuario/contraseña\\.$", "qBittorrent rejected the username/password.", "O qBittorrent recusou usuário/senha."],
   ["^qBittorrent pide usuario y contraseña: (.*)$", "qBittorrent asks for a username and password: set them in Settings, or turn on “Bypass authentication for clients on localhost” in qBittorrent.", "O qBittorrent pede usuário e senha: coloque-os em Ajustes, ou ative «Ignorar autenticação para clientes no localhost» no qBittorrent."],
+  ["^Seguir el plan$", "Next part of the plan", "Próxima parte do plano"],
   ["^  (.+) · (.+) · (\\d+) seeders$", "  $1 · $2 · $3 seeders", "  $1 · $2 · $3 seeders"],
 ].map(([p, en, pt]) => [new RegExp(p), {en, pt}]);
 // Mensajes que ya llegan en inglés (servidor del catálogo): se traducen a es/pt. [regex, es, pt]
@@ -1859,7 +1881,11 @@ function pintarPlan(p) {
   const r = p.resumen;
   cargarAdoptar(r);
   const viejo = p.desactualizado ? `<div class="aviso" style="background:var(--rojo-claro);color:var(--rojo);font-weight:600">${esc(t("plan.viejo"))}</div>` : "";
-  $("#plan").innerHTML = viejo + `<div class="cifras">
+  const a = p.auto || {}, estados = {downloading: "auto.on", full: "auto.full", done: "auto.done", stopped: "auto.stopped"};
+  const auto = a.total && estados[a.state] && !p.desactualizado ? `<div class="aviso" id="plan-auto">${a.on ? "🔄 " : ""}<b>${esc(t(estados[a.state]))}</b>
+    <div>${esc(t("auto.n", {n: miles(a.books || 0), t: miles(a.total)}))}</div><div class="barra-prog" style="margin:8px 0"><i style="width:${Math.min(100, 100 * (a.books || 0) / a.total).toFixed(1)}%"></i></div>
+    ${a.state === "done" ? "" : `<button class="btn chico" id="auto-stop" type="button" data-on="${a.on ? "" : "1"}">${esc(t(a.on ? "auto.stop" : "auto.go"))}</button>`}</div>` : "";
+  $("#plan").innerHTML = viejo + auto + `<div class="cifras">
     <div class="caja"><div class="gris peq">${t("plan.archivos")}</div><div class="num-grande">${miles(r.archivos)}</div></div>
     <div class="caja" title="${esc(t("plan.piezas_ayuda"))}"><div class="gris peq">${t("plan.bajar")}</div><div class="num-grande">${r.bytes_piezas > r.bytes ? (r.piezas_exactas ? "" : "≤ ") + humano(r.bytes_piezas) : humano(r.bytes)}</div>${r.bytes_piezas > r.bytes ? `<div class="peq gris">${esc(t("plan.libros_pesan", {b: humano(r.bytes)}))}</div>` : ""}</div>
     <div class="caja"><div class="gris peq">${t("plan.torrents")}</div><div class="num-grande">${miles(r.torrents)}</div></div>
@@ -1868,11 +1894,18 @@ function pintarPlan(p) {
     ${r.paquetes_incluidos && r.paquetes_incluidos.torrents ? `<div class="aviso" style="background:var(--rojo-claro);color:var(--rojo);font-weight:600">${esc(t("plan.paq_incl", {t: r.paquetes_incluidos.torrents, b: humano(r.paquetes_incluidos.bytes), n: miles(r.paquetes_incluidos.archivos_elegidos)}))}</div>` : ""}
     ${r.piezas && r.piezas.archivos ? `<div class="aviso">🧩 ${esc(t("plan.piezas", {n: miles(r.piezas.archivos), b: humano(r.piezas.bytes)}))}</div>` : ""}
     ${r.sin_posicion && r.sin_posicion.archivos ? `<div class="aviso">${esc(t("plan.sin_pos", {n: miles(r.sin_posicion.archivos), b: humano(r.sin_posicion.bytes)}))}</div>` : ""}
+    ${r.part ? `<div class="aviso"><b>${esc(t("plan.part", {n: miles(r.archivos), t: miles(r.part.total_books), b: humano(r.part.total_bytes)}))}</b><br>${esc(t("plan.part2"))}
+      ${r.part.package_books ? `<br>${esc(t("plan.part_paq", {n: miles(r.part.package_books)}))}` : ""}
+      </div>` : ""}
     ${r.sin_torrent.archivos ? `<div class="aviso">${esc(t("plan.sin_t", {n: miles(r.sin_torrent.archivos)}))}</div>` : ""}
     <p class="gris peq">${esc(t("plan.del", {f: p.creado}))}</p>
     <table class="rayas"><tr><th>${t("plan.coleccion")}</th><th class="num">${t("plan.torrents")}</th><th class="num">${t("plan.archivos")}</th><th class="num">${t("tabla.tamano")}</th></tr>
     ${r.grupos.slice(0, 15).map(([g, nt, na, b]) => `<tr><td>${esc(g)}</td><td class="num">${miles(nt)}</td><td class="num">${miles(na)}</td><td class="num">${humano(b)}</td></tr>`).join("")}</table>`;
 }
+$("#plan").addEventListener("click", async e => {
+  if (e.target.id !== "auto-stop") return;
+  try { await api("/api/plan/auto", {on: !!e.target.dataset.on}); pintarPlan(await api("/api/plan")); } catch (x) { aviso(x.message); }
+});
 $("#calcular").onclick = async () => {
   const b = $("#calcular"), texto = b.textContent, t0 = Date.now();
   // que se note que está trabajando: botón ocupado + caja con el avance y los segundos
@@ -1895,10 +1928,13 @@ $("#enviar").onclick = async () => {
     const p = await api("/api/plan");
     if (!p.resumen) return aviso(t("plan.primero"));
     if (p.desactualizado) return aviso(t("plan.viejo"));
-    if (!confirm(t("plan.confirmar", {t: miles($("#max-t").value || p.resumen.torrents), b: humano(p.resumen.bytes)}))) return;
+    const part = p.resumen.part, solo = +$("#max-t").value || 0;
+    if (part && !solo) {
+      if (!confirm(t("plan.confirm_big", {n: miles(part.total_books), b: humano(part.total_bytes)}))) return;
+    } else if (!confirm(t("plan.confirmar", {t: miles($("#max-t").value || p.resumen.torrents), b: humano(p.resumen.bytes)}))) return;
     const pq = p.resumen.paquetes_incluidos;
     if (pq && pq.torrents && !confirm(t("plan.confirmar_paq", {b: humano(pq.bytes), t: pq.torrents}))) return;
-    const r = await api("/api/download", {max_torrents: +$("#max-t").value || 0}); sondearTarea(r.tarea || "Enviar a qBittorrent", () => { estadoQbit(); estadoMotor(); });
+    const r = await api("/api/download", {max_torrents: +$("#max-t").value || 0}); sondearTarea(r.tarea || "Enviar a qBittorrent", async () => { estadoQbit(); estadoMotor(); if (p.resumen.part) pintarPlan(await api("/api/plan")); });
   } catch (e) { aviso(e.message); }
 };
 $("#donar").onclick = async () => {
