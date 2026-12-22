@@ -1,0 +1,39 @@
+<!-- BUSCAR -->
+<section id="p-buscar">
+  <form class="busca" id="f-buscar">
+    <input type="search" id="q" data-tp="buscar.ph" autocomplete="off">
+    <button class="btn pri" data-t="buscar.boton">Buscar</button>
+  </form>
+  <div style="margin-top:6px"><button class="enlace" id="ver-avanzada" type="button" data-t="buscar.avanzada">Búsqueda avanzada</button></div>
+  <div class="avanzada oculto" id="avanzada">
+    <input type="text" id="a-autor" data-tp="campo.autor">
+    <input type="text" id="a-titulo" data-tp="campo.titulo">
+    <input type="text" id="a-serie" data-tp="campo.serie">
+    <input type="text" id="a-editorial" data-tp="campo.editorial">
+    <input type="text" id="a-isbn" data-tp="campo.isbn">
+  </div>
+  <div class="pestanas" id="pestanas">
+    <button type="button" data-pest="todo" class="activo" data-t="pest.todo">Todo</button>
+    <button type="button" data-pest="libros" data-t="pest.libros">Libros</button>
+    <button type="button" data-pest="articulos" data-t="pest.articulos">Artículos científicos</button>
+    <button type="button" data-pest="comics" data-t="pest.comics">Cómics y revistas</button>
+  </div>
+  <div class="rejilla">
+    <aside>
+      <h4 data-t="buscar.orden">Ordenar</h4>
+      <select id="orden">
+        <option value="relevancia" data-t="orden.relevancia">Más relevantes</option><option value="nuevos" data-t="orden.nuevos">Más nuevos</option>
+        <option value="antiguos" data-t="orden.antiguos">Más antiguos</option><option value="grandes" data-t="orden.grandes">Más grandes</option>
+        <option value="pequenos" data-t="orden.pequenos">Más pequeños</option></select>
+      <h4 data-t="buscar.vista">Mostrar</h4>
+      <select id="vista"><option value="lista" data-t="vista.lista">Lista</option><option value="tabla" data-t="vista.tabla">Tabla</option></select>
+      <div id="facetas"></div>
+    </aside>
+    <div>
+      <div class="cabres"><span id="cuenta" class="gris peq"></span></div>
+      <div id="resultados"></div>
+      <div class="paginas" id="paginas"></div>
+    </div>
+  </div>
+</section>
+

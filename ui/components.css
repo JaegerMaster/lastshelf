@@ -1,0 +1,62 @@
+/* otras páginas */
+.intro{margin:0 0 16px;max-width:760px}
+.seccion{margin-bottom:16px}
+.regla{border:1px solid var(--linea);border-radius:8px;padding:10px 12px;margin:8px 0;background:var(--raya)}
+.cond{display:grid;grid-template-columns:200px 1fr 30px;gap:6px;margin:5px 0}
+.x{border:0;background:none;color:var(--tenue);cursor:pointer;font-size:20px;line-height:1;border-radius:6px;padding:0 4px}
+.x:hover{color:var(--rojo);background:var(--rojo-claro)}
+.cols2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.num-grande{font-size:26px;font-weight:800;letter-spacing:-.5px}
+.cifras{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0}
+.cifras .caja{padding:12px 16px}
+.log{background:#111827;color:#d1d5db;font:12.5px/1.5 ui-monospace,Consolas,monospace;padding:10px 12px;border-radius:8px;max-height:260px;overflow:auto;white-space:pre-wrap;margin-top:12px}
+.update-bar{background:var(--ambar-claro);color:#78350f;padding:9px 16px;font-size:14px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:center}
+.update-bar.oculto,.update-bar .oculto{display:none}
+.update-bar a,.update-bar .enlace{color:inherit;text-decoration:underline}
+.aviso{background:var(--ambar-claro);color:#78350f;border-radius:8px;padding:10px 14px;font-size:14px;margin:10px 0}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(8px);background:#111827;color:#fff;padding:10px 18px;border-radius:999px;font-size:14px;z-index:60;opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.toast.ver{opacity:1;transform:translateX(-50%)}
+.vacio{padding:44px 16px;text-align:center;color:var(--suave)}
+.vacio-ico{font-size:40px;line-height:1;margin-bottom:12px}
+.vacio .botones{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:16px}
+.girando{display:inline-block;width:16px;height:16px;border:2px solid var(--linea);border-top-color:var(--azul);border-radius:50%;animation:gira .7s linear infinite;vertical-align:-3px;margin-right:8px}
+@keyframes gira{to{transform:rotate(360deg)}}
+.portada-inicio{text-align:center;padding:30px 8px 10px;color:var(--suave)}
+.portada-inicio b{display:block;font-size:24px;color:var(--tinta);margin-bottom:6px;letter-spacing:-.3px}
+.inicio-pasos{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:22px 0 6px;padding:0;list-style:none}
+.inicio-pasos li{display:inline-flex;align-items:center;gap:8px;background:var(--linea2);border-radius:999px;padding:5px 14px 5px 5px;font-weight:600;color:var(--tinta);font-size:14px}
+.inicio-pasos i{font-style:normal;width:24px;height:24px;border-radius:50%;background:#2563eb;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:12.5px;font-weight:700}
+.ejemplos{margin-top:18px;font-size:14px;display:flex;gap:6px;justify-content:center;align-items:center;flex-wrap:wrap}
+.ejemplos button{border:1px solid var(--linea);background:var(--papel);border-radius:999px;padding:3px 12px;cursor:pointer;color:var(--azul);font-weight:500}
+.ejemplos button:hover{background:var(--azul-claro);border-color:transparent}
+.torrs{display:grid;gap:10px}
+.torr{display:grid;grid-template-columns:1fr auto;gap:4px 18px;align-items:center;background:var(--papel);border:1px solid var(--linea);border-radius:var(--radio);padding:12px 16px}
+.torr-n{font-size:12.5px;overflow-wrap:anywhere}.torr-m{grid-column:1;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;color:var(--suave);font-size:13px}.torr-m .chip{margin:0}
+.torr-b{grid-column:2;grid-row:1/3}
+.btn-donar{background:var(--verde-claro);color:var(--verde);border-color:currentColor;white-space:nowrap;padding:9px 16px}.btn-donar:hover{background:var(--verde);color:var(--papel);border-color:var(--verde)}
+.torr-va{display:grid;gap:6px;font-size:13px;font-weight:600;color:var(--verde);text-decoration:none;max-width:210px}.torr-va .barra-prog{display:block}
+.sem-cifras{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}.sem-cifras div{background:var(--linea2);border-radius:10px;padding:12px 14px}.sem-cifras b{display:block;font-size:22px}.sem-cifras span{font-size:13px;color:var(--suave)}
+@media (max-width:640px){.torr{grid-template-columns:1fr}.torr-b{grid-column:1;grid-row:auto;margin-top:6px}.torr-b .btn{width:100%}.torr-va{max-width:none}}
+.dl dt{overflow-wrap:anywhere}
+/* bienvenida */
+.modal{position:fixed;inset:0;z-index:50;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:16px}
+.modal-caja{background:var(--papel);color:var(--tinta);border-radius:16px;max-width:580px;width:100%;max-height:calc(100vh - 32px);overflow:auto;padding:28px 28px 22px;position:relative;box-shadow:0 24px 60px rgba(0,0,0,.3);border:1px solid var(--linea)}
+.modal-x{position:absolute;top:12px;right:12px;font-size:24px}
+.modal-caja h2{font-size:22px;margin:12px 0 6px;letter-spacing:-.3px}
+.modal-caja .logo i{width:40px;height:40px}
+.pasos{list-style:none;padding:0;margin:20px 0;display:grid;gap:16px}
+.pasos li{display:flex;gap:14px;align-items:flex-start}
+.paso-n{flex:0 0 32px;height:32px;border-radius:50%;background:var(--azul-claro);color:var(--azul);font-weight:800;display:flex;align-items:center;justify-content:center}
+.pasos li.hecho .paso-n{background:var(--verde-claro);color:var(--verde);font-size:0}
+.pasos li.hecho .paso-n::after{content:"✓";font-size:16px}
+.pasos li>div>b{display:block}
+.pasos p{margin:2px 0 0;font-size:14px;color:var(--suave)}
+.pasos code{background:var(--linea2);padding:0 4px;border-radius:4px}
+#bv-qbit{display:block;margin-top:6px}
+#bv-qbit .chip{margin-left:0}
+.modal-pie{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:8px}
+/* ajustes */
+.campo{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:600;color:var(--suave);margin-bottom:12px}
+.botonera{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:18px;padding-top:16px;border-top:1px solid var(--linea)}
+.check{display:flex;gap:8px;align-items:flex-start;cursor:pointer;margin:6px 0 14px}
+.check input{margin-top:3px}

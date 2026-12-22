@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<!-- The Last Shelf · SPDX-License-Identifier: AGPL-3.0-or-later -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Last Shelf</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%20role%3D%22img%22%20aria-label%3D%22The%20Last%20Shelf%22%3E%20%3Ctitle%3EThe%20Last%20Shelf%3C/title%3E%20%3Crect%20x%3D%2242%22%20y%3D%2241%22%20width%3D%2217%22%20height%3D%228%22%20rx%3D%221.5%22%20fill%3D%22%2310b981%22/%3E%20%3Crect%20x%3D%2244%22%20y%3D%2243.5%22%20width%3D%2213%22%20height%3D%221.4%22%20fill%3D%22%23065f46%22%20opacity%3D%22.5%22/%3E%20%3Cg%20transform%3D%22rotate%28-20%2019%2049%29%22%3E%3Crect%20x%3D%2212%22%20y%3D%2223%22%20width%3D%2210%22%20height%3D%2226%22%20rx%3D%221.5%22%20fill%3D%22%233b82f6%22/%3E%20%3Crect%20x%3D%2214%22%20y%3D%2227%22%20width%3D%226%22%20height%3D%221.4%22%20fill%3D%22%231e3a8a%22%20opacity%3D%22.5%22/%3E%3C/g%3E%20%3Crect%20x%3D%2226%22%20y%3D%229%22%20width%3D%2213%22%20height%3D%2240%22%20rx%3D%221.8%22%20fill%3D%22%23f59e0b%22/%3E%20%3Crect%20x%3D%2228.5%22%20y%3D%2214%22%20width%3D%228%22%20height%3D%222%22%20fill%3D%22%2378350f%22%20opacity%3D%22.55%22/%3E%20%3Crect%20x%3D%2228.5%22%20y%3D%2241%22%20width%3D%228%22%20height%3D%222%22%20fill%3D%22%2378350f%22%20opacity%3D%22.55%22/%3E%20%3Crect%20x%3D%224%22%20y%3D%2249%22%20width%3D%2256%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%23a16207%22/%3E%20%3Crect%20x%3D%228%22%20y%3D%2255%22%20width%3D%224%22%20height%3D%225%22%20rx%3D%221%22%20fill%3D%22%23854d0e%22/%3E%20%3Crect%20x%3D%2252%22%20y%3D%2255%22%20width%3D%224%22%20height%3D%225%22%20rx%3D%221%22%20fill%3D%22%23854d0e%22/%3E%20%3C/svg%3E">
+<style>
+<!-- include: base.css -->
+<!-- include: search.css -->
+<!-- include: book.css -->
+<!-- include: components.css -->
+<!-- include: library.css -->
+<!-- include: reader.css -->
+<!-- include: theme.css -->
+<!-- include: download.css -->
+</style>
+</head>
+<body>
+<header><div class="barra">
+  <a class="logo" href="#search"><i></i><span id="nombre">The Last Shelf</span></a>
+  <nav id="nav">
+    <a href="#search" data-p="buscar" data-t="nav.buscar">Buscar</a>
+    <a href="#lists" data-p="listas" class="local" data-t="nav.listas">Mis listas</a>
+    <a href="#rules" data-p="reglas" class="local" data-t="nav.reglas">Reglas</a>
+    <a href="#download" data-p="descargar" class="local" data-t="nav.descargar">Descargar</a>
+    <a href="#library" data-p="mis" class="local" data-t="nav.mis">Mis libros</a>
+    <a href="#keeping" data-p="guardo" class="local" data-t="nav.guardo">Lo que guardo</a>
+    <a href="#settings" data-p="ajustes" class="local" data-t="nav.ajustes">Ajustes</a>
+  </nav>
+  <div class="derecha">
+    <div class="estado" id="estado"><span class="punto"></span>…</div>
+    <a class="pastilla local" id="estado-qbit" href="#settings"><span class="punto"></span><span class="txt" data-t="qb.revisando">qBittorrent…</span></a>
+    <button class="icono-btn local" id="ayuda" type="button" data-tt="bv.ayuda">?</button>
+    <button class="icono-btn" id="tema" type="button" title="Tema"></button>
+    <select id="idioma" title="Idioma / Language"><option value="es">Español</option><option value="en">English</option><option value="pt">Português</option></select>
+  </div>
+</div></header>
+<div class="update-bar oculto" id="update-bar" role="status"><span id="update-text"></span> <button class="btn pri" id="update-go" type="button"></button> <a id="update-page" target="_blank" rel="noopener" data-t="up.page"></a> <button class="enlace" id="update-later" type="button" data-t="up.later"></button></div>
+
+<main>
+<!-- include: search.html -->
+<!-- include: book.html -->
+<!-- include: lists.html -->
+<!-- include: rules.html -->
+<!-- include: download.html -->
+<!-- include: library.html -->
+<!-- include: reader.html -->
+<!-- include: keeping.html -->
+<!-- include: settings.html -->
+</main>
+<footer class="pie"><p data-th="pie.gracias"></p><p data-th="pie.aviso"></p><p class="oculto" id="pie-apoyo"><a href="#" id="abrir-apoyo">💜 <span data-t="apoyo.enlace">Apoya a Last Shelf</span></a></p></footer>
+
+<!-- APOYAR AL PROYECTO (dinero; aparte de «Dona espacio») -->
+<div id="apoyo" class="modal oculto" role="dialog" aria-modal="true" aria-labelledby="apoyo-titulo">
+  <div class="modal-caja">
+    <button class="x modal-x" id="apoyo-cerrar" type="button" data-tt="bv.cerrar">×</button>
+    <h2 id="apoyo-titulo">💜 <span data-t="apoyo.titulo">Apoya a Last Shelf</span></h2>
+    <p class="gris" data-t="apoyo.intro"></p>
+    <div id="apoyo-lista"></div>
+    <p class="gris peq" data-t="apoyo.nota"></p>
+  </div>
+</div>
+
+<!-- BIENVENIDA / GUÍA RÁPIDA -->
+<div id="bienvenida" class="modal oculto" role="dialog" aria-modal="true" aria-labelledby="bv-titulo">
+  <div class="modal-caja">
+    <button class="x modal-x" id="bv-cerrar" type="button" data-tt="bv.cerrar">×</button>
+    <span class="logo"><i></i></span>
+    <h2 id="bv-titulo" data-t="bv.titulo">¡Hola! Te damos la bienvenida</h2>
+    <p class="gris" style="margin:0" data-t="bv.intro"></p>
+    <ol class="pasos">
+      <li class="qb"><span class="paso-n">1</span><div><b data-t="bv.p1.t"></b><p data-th="bv.p1"></p></div></li>
+      <li class="qb"><span class="paso-n">2</span><div><b data-t="bv.p2.t"></b><p data-th="bv.p2"></p><span id="bv-qbit"></span></div></li>
+      <li><span class="paso-n">3</span><div><b data-t="bv.p3.t"></b><p data-th="bv.p3"></p></div></li>
+    </ol>
+    <div class="modal-pie">
+      <button class="btn" id="bv-ajustes" type="button" data-t="bv.ajustes">Ir a Ajustes</button>
+      <button class="btn pri" id="bv-buscar" type="button" data-t="bv.buscar">Empezar a buscar</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+<!-- include: translations.js -->
+<!-- include: shared.js -->
+<!-- include: search.js -->
+<!-- include: book.js -->
+<!-- include: community.js -->
+<!-- include: keeping.js -->
+<!-- include: account.js -->
+<!-- include: lists.js -->
+<!-- include: rules.js -->
+<!-- include: download.js -->
+
+<!-- include: library.js -->
+
+<!-- include: reader.js -->
+
+<!-- include: settings.js -->
+<!-- include: startup.js -->
+</script>
+</body>
+</html>

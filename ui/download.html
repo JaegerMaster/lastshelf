@@ -1,0 +1,39 @@
+<!-- DESCARGAR -->
+<section id="p-descargar" class="oculto">
+  <h1 data-t="nav.descargar">Descargar</h1>
+  <p class="gris intro" data-t="desc.intro"></p>
+  <div class="caja seccion">
+    <h2><span data-t="desc.paso1">1. Calcular qué hace falta</span><span class="info" tabindex="0" data-tip="tip.plan">?</span></h2>
+    <p class="gris peq" id="sel-resumen"></p>
+    <label class="peq check"><input type="checkbox" id="contenedores"> <span><span data-t="desc.contenedores"></span><span class="info" tabindex="0" data-tip="tip.paquete">?</span></span></label>
+    <button class="btn pri" id="calcular" data-t="desc.calcular">Calcular plan</button>
+    <div id="plan"></div>
+  </div>
+  <div class="caja seccion">
+    <h2><span data-t="desc.paso2">2. Enviar a qBittorrent</span><span class="info" tabindex="0" data-tip="tip.enviar">?</span></h2>
+    <p class="gris peq" data-th="desc.paso2.ayuda"></p>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <label class="peq"><span data-t="desc.primeros">Empezar solo con los primeros</span> <input type="number" id="max-t" min="0" style="width:90px"> <span data-t="desc.primeros2">torrents (vacío = todos)</span></label>
+      <button class="btn pri" id="enviar" data-t="desc.enviar">Enviar a qBittorrent</button>
+      <button class="btn" id="parar" data-t="desc.parar">Parar</button>
+    </div>
+    <div class="log oculto" id="log"></div>
+  </div>
+  <div class="caja seccion">
+    <h2><span data-t="desc.paso3">3. Descargando y compartiendo</span><span class="info" tabindex="0" data-tip="tip.compartir">?</span></h2>
+    <div id="qbit"><div class="gris peq">…</div></div>
+    <h3><span data-t="motor.t"></span><span class="info" tabindex="0" data-tip="tip.motor">?</span></h3>
+    <div id="motor"><div class="gris peq">…</div></div>
+  </div>
+  <!-- opcional: va después de lo tuyo, junto a «Dona espacio» -->
+  <div class="caja seccion" id="adoptar"></div>
+  <div class="caja">
+    <h2>💚 <span data-t="don.t">Dona espacio</span></h2>
+    <p class="gris peq" data-t="don.ayuda"></p>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <label class="peq"><span data-t="don.gb">GB</span> <input type="number" id="don-gb" min="1" value="100" style="width:110px"></label>
+      <button class="btn pri" id="donar" data-t="don.boton">Elegir y donar</button>
+    </div>
+  </div>
+</section>
+

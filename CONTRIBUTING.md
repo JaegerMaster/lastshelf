@@ -14,12 +14,12 @@ Thank you for wanting to help! There's work for every kind of person. *(En espa�
 
 ## Translating
 
-All the interface text lives in the `TXT` dictionary inside `ui.html`.
+The interface translation dictionary `TXT` lives in `ui/translations.js`.
 
 1. Copy the `es: { … }` block (and the `Object.assign(TXT.es, …)` and `TXT.es[...]` lines after it) under your
    language code, for example `fr`.
 2. Translate only the values, never the keys or the `{variables}`.
-3. Add the language to `LOCALES` and to the `#idioma` selector.
+3. Add the language to `LOCALES` in `ui/translations.js` and to the `#idioma` selector in `ui/index.html`.
 4. Open The Last Shelf, pick your language and check nothing overflows.
 
 The website (`sitio/`) and the forum (`sitio/community/`) have their own small dictionaries at the bottom of each page.
@@ -27,15 +27,18 @@ The website (`sitio/`) and the forum (`sitio/community/`) have their own small d
 ## Coding
 
 - The app is **Python with only the standard library** (plus `libtorrent` for the piece engine) and **a single page**
-  (`ui.html`, JavaScript with no dependencies and no build step). Let's keep it that easy to install.
+  (`ui/index.html`, JavaScript with no dependencies and no build step). Let's keep it that easy to install.
 - Files:
   - `lastshelf.py`: the local app (web server on 127.0.0.1, lists, reader, piece engine, qBittorrent, community).
   - `lastshelf_nucleo.py`: talking to qBittorrent, applying plans, rules, inventory.
+  - `lastshelf_library.py`: collects My Books entries from local folders and the built-in download engine.
+  - `lastshelf_reader.py`: detects book formats and prepares content for the reader.
   - `motor_piezas.py`: fetching single books from inside .tar/.zip packages, piece by piece.
-  - `ui.html`: the whole interface.
+  - `lastshelf_plans.py`: builds plans with the catalog and tracks multipart downloads.
+  - `ui/`: desktop markup, styles, and JavaScript by feature. See [the file map](ui/README.md).
   - `.forgejo/workflows/build.yml`: the public build of the Windows exe, the command-line package and the Docker image.
-- Before sending changes: `python -m pyflakes *.py` with no errors, the JS in `ui.html` passes `node --check`, and you
-  tried it with a real qBittorrent.
+- Run `python3 -m unittest discover -s tests` for the local checks. With Node installed, it also checks the assembled
+  JavaScript. Use a live qBittorrent or libtorrent instance when changing its integration.
 - No trackers, analytics or third-party services in the interface. Covers go through the local proxy.
 - Security: nothing inside a book may ever run code (the reader uses `sandbox` iframes and CSP). If you find a security
   bug, report it privately to **thelastshelf@qrypty.com**, not in a public issue.

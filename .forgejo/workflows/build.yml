@@ -21,7 +21,7 @@ jobs:
           cd src
           wine python -m pip install -q --disable-pip-version-check "pyinstaller==6.22.3" "libtorrent==2.1.3.0" "certifi==2026.11.20"
           wine python -m PyInstaller --noconfirm --clean --onefile --console --name LastShelf \
-            --icon assets/lastshelf.ico --add-data "ui.html;." --collect-all libtorrent lastshelf.py
+            --icon assets/lastshelf.ico --add-data "ui;ui" --collect-all libtorrent lastshelf.py
           cd dist && sha256sum LastShelf.exe | tee LastShelf.exe.sha256
 
       - name: Publish the release
@@ -51,7 +51,8 @@ jobs:
           git -c http.extraHeader="Authorization: token ${{ github.token }}" clone -q "${{ github.server_url }}/${{ github.repository }}.git" src
           cd src && git checkout -q "${{ github.sha }}"
           V="${{ github.ref_name }}"; N="lastshelf-$V"
-          mkdir -p "../$N" && cp lastshelf.py lastshelf_nucleo.py motor_piezas.py ui.html lastshelf.sh LastShelf.bat README.md README.es.md LICENSE "../$N/"
+          mkdir -p "../$N" && cp -R lastshelf.py lastshelf_nucleo.py lastshelf_library.py lastshelf_plans.py \
+            lastshelf_reader.py motor_piezas.py ui lastshelf.sh LastShelf.bat README.md README.es.md LICENSE "../$N/"
           cd .. && tar czf "$N.tar.gz" "$N" && zip -qr "$N.zip" "$N"
           sha256sum "$N.tar.gz" "$N.zip" | tee "$N.sha256"
 

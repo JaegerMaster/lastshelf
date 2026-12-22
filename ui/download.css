@@ -1,0 +1,16 @@
+.adoptar{margin-top:16px;padding:12px 14px;border:1px dashed var(--linea);border-radius:12px}
+.adoptar h3{margin:0 0 4px}.adop-item{margin-top:10px}.adop-item>.chip{margin-bottom:4px;display:inline-block}
+#motor table{margin-top:6px}
+#adoptar:empty{display:none}
+/* tablas de descargas: columnas fijas para que no bailen cuando cambian las velocidades */
+table.fija{table-layout:fixed;width:100%}
+table.fija td,table.fija th{font-variant-numeric:tabular-nums;vertical-align:top}
+/* y alto fijo: cada dato en UNA línea (lo que no cabe se corta con «…» y se ve entero al pasar el ratón) */
+table.fija td{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;height:44px}
+table.fija td>div,table.fija td>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+table.fija td.num,table.fija th.num{white-space:nowrap}
+table.fija th:nth-child(2){width:26%}
+table.fija th:nth-child(3),table.fija th:nth-child(4){width:9%}
+table.fija th:nth-child(5){width:10%}
+table.t-qbit th:nth-child(6){width:13%}
+table.t-motor th:nth-child(6){width:11%}
