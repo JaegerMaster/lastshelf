@@ -2,7 +2,7 @@
 
 <p align="center">
   <a href="https://git.thelastshelf.org/thelastshelf/lastshelf/releases/latest"><img alt="Latest version" src="https://img.shields.io/gitea/v/release/thelastshelf/lastshelf?gitea_url=https%3A%2F%2Fgit.thelastshelf.org&label=version&color=f59e0b"></a>
-  <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-3b82f6"></a>
+  <a href="https://git.thelastshelf.org/thelastshelf/lastshelf/src/branch/main/LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-3b82f6"></a>
   <img alt="Windows · Linux · macOS · Docker" src="https://img.shields.io/badge/runs%20on-Windows%20·%20Linux%20·%20macOS%20·%20Docker-555">
   <img alt="English · Español · Português" src="https://img.shields.io/badge/UI-EN%20·%20ES%20·%20PT-10b981">
 </p>
@@ -12,7 +12,7 @@
   <a href="https://thelastshelf.org"><b>🌐 Página</b></a> ·
   <a href="https://thelastshelf.org/community/"><b>💬 Comunidad</b></a> ·
   <a href="#-apoya-el-proyecto"><b>💜 Apoyar</b></a>
-  <br><sub><a href="README.md">English</a> · <b>Español</b></sub>
+  <br><sub><a href="https://git.thelastshelf.org/thelastshelf/lastshelf/src/branch/main/README.md">English</a> · <b>Español</b></sub>
 </p>
 
 ---

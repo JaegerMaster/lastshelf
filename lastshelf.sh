@@ -6,8 +6,11 @@ cd "$(dirname "$0")" || exit 1
 has_lt() { "$1" -c "import libtorrent" >/dev/null 2>&1; }
 new_enough() { "$1" -c "import sys; sys.exit(sys.version_info < (3, 9))" >/dev/null 2>&1; }
 
-if has_lt .venv/bin/python; then exec .venv/bin/python lastshelf.py "$@"; fi
-if has_lt python3; then exec python3 lastshelf.py "$@"; fi
+# certifi: the list of web certificates. The Python of python.org on macOS comes without one and cannot open any https
+certs() { "$1" -c "import certifi" >/dev/null 2>&1 || "$1" -m pip install -q --disable-pip-version-check certifi >/dev/null 2>&1; }
+
+if has_lt .venv/bin/python; then certs .venv/bin/python; exec .venv/bin/python lastshelf.py "$@"; fi
+if has_lt python3; then certs python3; exec python3 lastshelf.py "$@"; fi
 
 found=""
 # libtorrent takes a while to support each new Python: if the default one doesn't work, try the others you have
@@ -18,6 +21,7 @@ for py in python3 python3.13 python3.12 python3.11 python3.10 python3.9; do
   if "$py" -m venv .venv >/dev/null 2>&1 \
      && .venv/bin/python -m pip install -q --disable-pip-version-check --only-binary=:all: libtorrent >/dev/null 2>&1 \
      && has_lt .venv/bin/python; then
+    certs .venv/bin/python
     exec .venv/bin/python lastshelf.py "$@"
   fi
   rm -rf .venv
@@ -35,4 +39,5 @@ echo "  Debian / Ubuntu:  sudo apt install python3-venv"
 echo "  macOS:            brew install python@3.12"
 echo "Opening without it: you can search, but downloading needs libtorrent or qBittorrent."
 echo
+certs "$found"
 exec "$found" lastshelf.py "$@"

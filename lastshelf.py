@@ -63,8 +63,10 @@ CONFIG_DEF = {
     "apodo_en_mapa": False,
     # ask our own site, at most every 12 hours, whether there is a newer version. It sends nothing about you.
     "check_updates": True,
+    # share the books in the folders you added, from where they are. Off until you turn it on in My books.
+    "share_mine": False, "share_mine_folder": "",
 }
-VERSION = "1.4.6"
+VERSION = "1.4.7"
 DONADOS = "-donated"  # sufijo de la categoría de qBittorrent para lo que prestas
 
 
@@ -138,6 +140,8 @@ def config():
                 c[k] = os.environ[v]
                 break
     c.update(leer_json("config.json", {}))
+    if not str(c.get("servidor") or "").strip():  # left blank in Settings: use our own catalog
+        c["servidor"] = CONFIG_DEF["servidor"]
     return c
 
 
@@ -214,8 +218,12 @@ def _tls_context():
     downloads many of them only when a browser first needs one: on a PC that never met ISRG Root X2 (the
     root of our certificate) Python said "the secure connection failed" while the browser opened the site.
     So we trust both: the Windows store (it also has the roots of antivirus that inspect HTTPS) and the
-    certifi list bundled with the app."""
+    certifi list bundled with the app. The Python of python.org on macOS has no roots at all: there we also
+    read the file that comes with the system."""
     ctx = ssl.create_default_context()
+    if sys.platform == "darwin":
+        with contextlib.suppress(OSError):  # ssl.SSLError is an OSError too
+            ctx.load_verify_locations("/etc/ssl/cert.pem")
     with contextlib.suppress(Exception):
         import certifi
         ctx.load_verify_locations(certifi.where())
@@ -245,7 +253,7 @@ def _motivo_red(e):
     return str(r)
 
 
-def remoto(camino, cuerpo=None, timeout=120, cabeceras=None):
+def remoto(camino, cuerpo=None, timeout=120, cabeceras=None, crudo=False):
     """Llama al servidor del catálogo. En Ajustes puede haber varios (separados por espacios):
     si uno no responde se prueba el siguiente."""
     urls = [u.rstrip("/") for u in config()["servidor"].split() if u.strip()]
@@ -268,7 +276,7 @@ def remoto(camino, cuerpo=None, timeout=120, cabeceras=None):
                 if r.headers.get("Content-Encoding") == "gzip":
                     raw = gzip.decompress(raw)
                 _BUENO["url"] = base
-                return json.loads(raw)
+                return raw if crudo else json.loads(raw)
         except urllib.error.HTTPError as e:
             if e.code in (502, 503, 504, 530):  # caído o detrás de un túnel apagado: probar otro
                 ultimo = f"{base} respondió {e.code}"
@@ -726,6 +734,22 @@ def _follow_plan():
             plan_auto(note=str(e)[:200])
 
 
+def _ask_plan(t, pedido):
+    """Sends the rules to the catalog and waits for the plan."""
+    tid, antes = remoto("/api/plan", pedido)["trabajo"], ""
+    while True:
+        r = remoto(f"/api/job/{tid}", timeout=600)
+        if r["estado"] == "listo":
+            return r["resultado"]
+        if r["estado"] == "error":
+            raise RuntimeError(r.get("error"))
+        linea = f"  {r['estado']}: {r['leidos']:,} registros revisados, {r['elegidos']:,} elegidos"
+        if linea != antes:
+            t.escribir(linea)
+            antes = linea
+        time.sleep(2)
+
+
 def tarea_plan(t, contenedores, next_part=False):
     reglas = reglas_finales()
     if not any(reglas.values()):
@@ -738,19 +762,7 @@ def tarea_plan(t, contenedores, next_part=False):
     pedido = {"reglas": reglas, "contenedores": contenedores, "piezas": piezas}
     if next_part:
         pedido["skip"] = _plan_sent()
-    tid, antes = remoto("/api/plan", pedido)["trabajo"], ""
-    while True:
-        r = remoto(f"/api/job/{tid}", timeout=600)
-        if r["estado"] == "listo":
-            plan = r["resultado"]
-            break
-        if r["estado"] == "error":
-            raise RuntimeError(r.get("error"))
-        linea = f"  {r['estado']}: {r['leidos']:,} registros revisados, {r['elegidos']:,} elegidos"
-        if linea != antes:
-            t.escribir(linea)
-            antes = linea
-        time.sleep(2)
+    plan = _ask_plan(t, pedido)
     plan["reglas"] = reglas
     plan["metodo"] = config().get("metodo_descarga")  # los planes de versiones anteriores no lo llevan (ver qbit_usado)
     guardar_json("plan.json", plan)
@@ -853,6 +865,215 @@ def _descargar_con_motor(t, torrents):
                                          if esperan else ""))
     t.datos = {"listos": listos, "pendientes": len(esperan)}
     t.escribir("Se baja en segundo plano y después se sigue compartiendo mientras Last Shelf esté abierto.")
+
+
+# --- share the books you already have ---------------------------------------------
+# You add your folders in My books and turn this on. First a look ("scan") that shares nothing: which of your books are
+# in a torrent, how much of them can be shared as they are, and how much would have to be downloaded so that the rest
+# can be shared too (see share_mine.py). Then you decide. Once on, it looks again every day for new books.
+_MINE = {"m": None, "lock": threading.Lock()}
+
+
+def mine(create=False):
+    import motor_piezas as mp
+    with _MINE["lock"]:
+        c = config()
+        if _MINE["m"] is None and (create or c.get("share_mine")):
+            if not mp.disponible():
+                raise RuntimeError("Falta libtorrent: instala con «pip install libtorrent».")
+            import share_mine
+            folder = c.get("share_mine_folder")
+            if not folder:  # next to your downloads: the edges can take some GB
+                folder = os.path.join(c["carpeta"], "shared-edges") if c.get("carpeta") else ruta("mine")
+                guardar_json("config.json", dict(leer_json("config.json", {}), share_mine_folder=folder))
+            _MINE["m"] = share_mine.ShareMine(folder, int(c.get("puerto_piezas") or 6891) + 1, log=_log_motor)
+        return _MINE["m"]
+
+
+def _my_loose_books(t):
+    """{md5: path} of the books in your folders that nothing is sharing yet. Reads the new files to know their md5."""
+    m = mine()
+    shared = {os.path.normpath(p) for p in (m.paths() if m else ())}
+    taken = {x["ruta"] for x in _de_motor()}
+    with contextlib.suppress(Exception):
+        taken |= {x["ruta"] for x in _de_qbittorrent([])}
+    books, out, shown = _de_carpetas(taken, []), {}, 0
+    for i, b in enumerate(books):
+        if t.parar.is_set():
+            raise RuntimeError("stopped")
+        if time.time() - shown > 1:
+            t.datos, shown = {"mine": {"step": "read", "done": i, "of": len(books)}}, time.time()
+        md5 = md5_de_archivo(b["ruta"], b["_st"])
+        if md5 and os.path.normpath(b["ruta"]) not in shared:
+            out.setdefault(md5, b["ruta"])
+    return out, len(books), len(shared)
+
+
+def _my_torrents(t, md5s):
+    """The torrents where the catalog says those books are, as loose files."""
+    out, md5s = {}, sorted(md5s)
+    for i in range(0, len(md5s), 10_000):
+        skip = []
+        while not t.parar.is_set():
+            t.datos = {"mine": {"step": "find", "done": i, "of": len(md5s)}}
+            plan = _ask_plan(t, {"reglas": {"incluir": [], "excluir": [], "siempre": [{"md5": md5s[i:i + 10_000]}]},
+                                 "contenedores": False, "piezas": False, **({"skip": skip} if skip else {})})
+            for x in plan["torrents"]:
+                h = (x.get("btih") or "").lower()
+                if h and x.get("magnet") and not x.get("contenedor") and not x.get("piezas"):
+                    old = out.setdefault(h, dict(x, claves=[], nombres=[]))
+                    old["claves"] = sorted({*old["claves"], *(x.get("claves") or ())})
+                    old["nombres"] = sorted({*old["nombres"], *(x.get("nombres") or ())})
+            skip += [x["btih"] for x in plan["torrents"] if x.get("btih")]
+            if not plan["resumen"].get("part") or not plan["torrents"]:
+                break
+    return out
+
+
+def _my_files_in(ti, x, books, by_size):
+    """{index in the torrent: path of your file}. By the md5 in its name; if it has none, by its exact size, when only
+    one of your books has it. A wrong guess is harmless: libtorrent checks the content before sharing anything."""
+    keys, names, fs, out = {k.lower() for k in x["claves"]}, set(x["nombres"]), ti.files(), {}
+    for i in range(fs.num_files()):
+        name = fs.file_path(i).replace("\\", "/")
+        key = (fa.clave_de(name) or "").lower()
+        if key not in keys and os.path.basename(name) not in names:
+            continue
+        path = books.get(key) or (by_size[fs.file_size(i)][0] if len(by_size.get(fs.file_size(i), ())) == 1 else None)
+        if path:
+            out[i] = path
+    return out
+
+
+def _torrent_info(h):
+    """The data of a torrent, from the catalog. Kept while the scan is waiting for your decision."""
+    path = os.path.join(ruta("mine_scan"), h + ".info")
+    with contextlib.suppress(OSError):
+        with open(path, "rb") as fh:
+            return fh.read()
+    for wait in (5, 20, 60, 120, 200, 200, 0):  # the catalog gives 600 every 10 minutes: wait, do not leave it out
+        try:
+            info = remoto(f"/api/torrent-info?btih={h}", crudo=True)
+            break
+        except RuntimeError as e:
+            if "too many" not in str(e) or not wait:
+                return None
+            for _ in range(wait):
+                if TAREA.parar.is_set():
+                    return None
+                time.sleep(1)
+    os.makedirs(ruta("mine_scan"), exist_ok=True)
+    with open(path, "wb") as fh:
+        fh.write(info)
+    return info
+
+
+def task_scan_mine(t):
+    """What would happen if you shared your folders. It shares nothing and changes nothing."""
+    import share_mine as sm
+    if not leer_json("carpetas.json", []):
+        raise RuntimeError("Add a folder first.")
+    books, total, shared = _my_loose_books(t)
+    torrents = _my_torrents(t, books) if books else {}
+    by_size = {}
+    for path in books.values():
+        with contextlib.suppress(OSError):
+            by_size.setdefault(os.path.getsize(path), []).append(path)
+    pieces, hashes = {}, sorted(torrents)
+    for i in range(0, len(hashes), 5000):
+        pieces.update(remoto("/api/piece-sizes", {"torrents": hashes[i:i + 5000]}))
+    size = {m: os.path.getsize(p) for m, p in books.items() if os.path.exists(p)}
+    # the ones closest to disappearing first, then the ones where you have more. When there is no room for more, the
+    # rest are only counted: with a big library there are thousands, and their data is not small
+    hashes.sort(key=lambda h: (torrents[h].get("seeders") or 0, -sum(size.get(k.lower(), 0) for k in torrents[h]["claves"])))
+    room = max(0, sm.MAX_TORRENTS - (len(mine().jobs) if mine() else 0))
+    chosen, small, left_out = [], 0, 0
+    for n, h in enumerate(hashes):
+        if t.parar.is_set():
+            raise RuntimeError("stopped")
+        if len(chosen) >= room:
+            left_out += len(torrents[h]["claves"])
+            continue
+        t.datos = {"mine": {"step": "torrents", "done": n, "of": len(hashes)}}
+        x, plen = torrents[h], pieces.get(h)
+        sizes = [size[k.lower()] for k in x["claves"] if k.lower() in size]
+        if not plen:
+            continue
+        if plen > sm.SMALL_PIECE and sizes and max(sizes) * sm.MAX_RATIO < plen and sum(sizes) < plen:
+            small += len(sizes)  # not worth asking for its data: none of these books fills a piece
+            continue
+        info = _torrent_info(h)
+        if not info:
+            continue
+        ti = sm.torrent_from(info, h)
+        files = _my_files_in(ti, x, books, by_size)
+        whole, want = sm.edges(ti, set(files))
+        if not whole and not want:
+            small += len(files)
+            continue
+        chosen.append({"btih": h, "magnet": x["magnet"], "name": x["ruta"].rsplit("/", 1)[-1], "files": files,
+                       "now": sm.piece_bytes(ti, whole), "edges": sm.piece_bytes(ti, want), "seeders": x.get("seeders") or 0})
+    summary = {"step": "ready", "books": total, "shared": shared, "torrents": len(chosen),
+               "can": sum(len(x["files"]) for x in chosen), "now": sum(x["now"] for x in chosen),
+               "edges": sum(x["edges"] for x in chosen), "small": small, "left_out": left_out, "t": int(time.time())}
+    guardar_json("share_scan.json", {"summary": summary, "torrents": chosen})
+    t.datos = {"mine": summary}
+
+
+def task_start_mine(t):
+    """Shares what the last scan found."""
+    scan = leer_json("share_scan.json", {})
+    todo = scan.get("torrents") or []
+    if not todo:
+        raise RuntimeError("There is nothing to share in your folders.")
+    guardar_json("config.json", dict(leer_json("config.json", {}), share_mine=True))
+    m = mine(create=True)
+    _comprobar_carpeta(m.dir, sum(x["edges"] for x in todo))
+    for n, x in enumerate(todo):
+        t.datos = {"mine": {"step": "start", "done": n, "of": len(todo)}}
+        info = _torrent_info(x["btih"])
+        if info:
+            m.add(x["btih"], info, x["magnet"], x["files"], x["name"])
+    guardar_json("share_scan.json", {"summary": dict(scan["summary"], step="sharing")})
+    shutil.rmtree(ruta("mine_scan"), ignore_errors=True)
+    t.datos = {"mine": {"step": "sharing"}}
+
+
+def stop_mine():
+    """Stops sharing them. Your books stay where they are."""
+    m = mine()
+    guardar_json("config.json", dict(leer_json("config.json", {}), share_mine=False))
+    with _MINE["lock"]:
+        _MINE["m"] = None
+    if m:
+        m.remove_all()
+        m.close()
+    with contextlib.suppress(OSError):
+        os.remove(ruta("share_scan.json"))
+
+
+def mine_state():
+    m = mine()
+    s = m.status() if m else []
+    return {"on": bool(m), "scan": leer_json("share_scan.json", {}).get("summary"), "folders": len(leer_json("carpetas.json", [])),
+            "books": sum(x["books"] for x in s), "torrents": len(s), "shared": sum(x["shared"] for x in s),
+            "checking": sum(x["checking"] for x in s), "edges_left": sum(x["edges_left"] for x in s),
+            "up": sum(x["up"] for x in s), "down": sum(x["down"] for x in s), "uploaded": sum(x["uploaded"] for x in s),
+            "peers": sum(x["peers"] for x in s), "missing": sum(x["missing"] for x in s)}
+
+
+def _follow_mine():
+    """Once a day: new books in your folders?"""
+    while True:
+        time.sleep(600)
+        with contextlib.suppress(Exception):
+            last = (leer_json("share_scan.json", {}).get("summary") or {}).get("t") or 0
+            if config().get("share_mine") and time.time() - last > 86400 and not TAREA.activa:
+                def both(t):
+                    task_scan_mine(t)
+                    if leer_json("share_scan.json", {}).get("torrents"):
+                        task_start_mine(t)
+                TAREA.empezar("Share my folders", both)
 
 
 def _guardados():
@@ -2377,6 +2598,8 @@ class Local(BaseHTTPRequestHandler):
             if u.path == "/api/mis_piezas":
                 datos, updating = mis_piezas_ya()
                 return self.responder({"torrents": datos, "updating": updating})
+            if u.path == "/api/share-mine":
+                return self.responder(mine_state())
             if u.path == "/api/background":
                 puede = _puede_fondo()
                 return self.responder({"available": puede, "hidden": PROCESO["fondo"], "tray": bool(RUNTIME),
@@ -2465,6 +2688,12 @@ class Local(BaseHTTPRequestHandler):
                 inst = (leer_json("instalacion.json", {}) or {}).get("id")
                 if "apodo_en_mapa" in b and inst and c.get("estadisticas_anonimas", False):
                     threading.Thread(target=_sin_error, args=(_avisar_piezas, inst), daemon=True).start()
+                return self.responder({"ok": True})
+            if u.path == "/api/share-mine":  # {"action": "scan" | "start" | "stop"}
+                if b.get("action") == "stop":
+                    stop_mine()
+                else:
+                    TAREA.empezar("Share my folders", {"scan": task_scan_mine, "start": task_start_mine}[b["action"]])
                 return self.responder({"ok": True})
             if u.path == "/api/carpetas":
                 cs = leer_json("carpetas.json", [])
@@ -2811,7 +3040,12 @@ def iniciar(puerto=8765, abrir=True, host="127.0.0.1", fondo=False, updated=Fals
             motor()
         except Exception as e:  # noqa: BLE001
             print(f"Motor de piezas: {e}")
-    threading.Thread(target=_sin_error, args=(metodo,), daemon=True).start()  # ya sabido cuando abra la página
+    def warm_up():
+        _sin_error(metodo)  # ya sabido cuando abra la página
+        _sin_error(mine)  # keep sharing your folders, if it is on
+    # not before the server is listening: on Windows, loading libtorrent while another thread opens its first socket
+    # can leave both waiting for each other forever
+    threading.Thread(target=warm_up, daemon=True).start()
     threading.Thread(target=_remove_old_exe, daemon=True).start()
     closed = threading.Event()
     icon = _tray(url, closed, abrir or updated)
@@ -2822,6 +3056,8 @@ def iniciar(puerto=8765, abrir=True, host="127.0.0.1", fondo=False, updated=Fals
         srv.serve_forever()
     if _MOTOR["m"]:
         _MOTOR["m"].cerrar()
+    if _MINE["m"]:
+        _MINE["m"].close()
     closed.set()
     if icon:
         icon.close()
@@ -2868,6 +3104,7 @@ def main():
     migrar_datos()
     threading.Thread(target=_latidos, daemon=True).start()
     threading.Thread(target=_follow_plan, daemon=True).start()
+    threading.Thread(target=_follow_mine, daemon=True).start()
     threading.Timer(4, lambda: _sin_error(lista_libros)).start()  # «Mis libros» lista antes de que entres
     iniciar(a.puerto, not (a.no_abrir or a.fondo), a.host, a.detached, a.updated)
 
@@ -2876,7 +3113,8 @@ def _del_motor():
     """Lo que compartes con el motor propio: [(btih, libros, bytes)]. Con qBittorrent como método no se suman
     los paquetes ni los bloques: se sigue contando como siempre."""
     m = _MOTOR["m"]
-    return m.totales(solo_sueltos=metodo() == "qbittorrent") if m else []
+    own = [(x["btih"], x["books"], x["shared"]) for x in (_MINE["m"].status() if _MINE["m"] else ()) if x["shared"]]
+    return (m.totales(solo_sueltos=metodo() == "qbittorrent") if m else []) + own
 
 
 def _cuanto_comparto():
