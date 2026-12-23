@@ -1,5 +1,6 @@
 * text=auto eol=lf
 *.bat text eol=crlf
+motor_piezas.py text eol=crlf
 *.jpg binary
 *.png binary
 *.ico binary
