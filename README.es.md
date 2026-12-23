@@ -74,7 +74,8 @@ Eliges un apodo y te llevas un token: **sin correo ni contraseña.** Foro en
 <td valign="top">
 
 ### 🔒 Tuyo y privado
-Tus listas y ajustes se quedan en tu computadora. Sin cuentas, sin rastreo, sin anuncios. Las estadísticas
+Tus listas y ajustes se guardan en tu computadora: el catálogo recibe tus reglas y listas solo para armar un plan, y
+no las guarda. Sin cuentas, sin rastreo, sin anuncios. Las estadísticas
 anónimas vienen apagadas; tú decides si las enciendes en Ajustes. Para ponerles título y portada, el programa le pregunta
 al catálogo por tus archivos usando su huella.
 Español, English y Português; modo claro y oscuro.

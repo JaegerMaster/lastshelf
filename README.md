@@ -73,7 +73,8 @@ Pick a nickname and get a token: **no email, no password.** Forum at
 <td valign="top">
 
 ### 🔒 Yours, and private
-Your lists and settings stay on your computer. No accounts, no tracking, no ads. Anonymous stats are off
+Your lists and settings are kept on your computer: the catalog gets your rules and lists only to make a plan, and
+does not save them. No accounts, no tracking, no ads. Anonymous stats are off
 until you turn them on in Settings. To show titles and covers, the app asks the catalog about your files by hash.
 English, Español and Português; light and dark.
 
