@@ -255,7 +255,7 @@ function opciones(sel, lista, todos, actual, nombre) {
 function pintar() {
   const p = est(); document.body.classList.toggle("con", !!(p.get("q") || "").trim());
   if (!D) { $("#filtros").hidden = $("#paginas").hidden = true; $("#lista").innerHTML = ERR ? `<div class="vacio">${esc(t(ERR))}</div>` : ""; return; }
-  $("#filtros").hidden = false; $("#quitar").hidden = !(p.get("i") || p.get("f")); $("#cuantos").textContent = D.coincidencias > D.total ? t("n", {n: num(D.coincidencias) + (D.coincidencias >= 1e6 ? "+" : "")}) + " · " + t("pr", {n: num(D.total)}) : t(D.tope ? "nt" : "n", {n: num(D.total)});
+  $("#filtros").hidden = false; $("#quitar").hidden = !(p.get("i") || p.get("f")); $("#cuantos").textContent = D.coincidencias > D.total ? t("n", {n: num(D.coincidencias) + (D.more || D.coincidencias >= 1e6 ? "+" : "")}) + " · " + t("pr", {n: num(D.total)}) : t(D.tope ? "nt" : "n", {n: num(D.total)});
   const f = D.facetas || {}; opciones($("#idi"), f.idioma, t("idi"), p.get("i"), lengua); opciones($("#fmt"), f.formato, t("fmt"), p.get("f"), x => x.toUpperCase()); $("#ord").value = p.get("o") || "relevancia";
   $("#lista").innerHTML = D.resultados.length ? '<div class="rejilla">' + D.resultados.map(l => `<button class="res" data-md5="${esc(l.md5)}">${tapa(l)}<div class="d"><b>${esc(l.titulo || t("st"))}</b><span class="au">${esc(l.autor)}</span><span class="me">${datos(l).join(" · ")}</span>${l.en_torrent ? "" : `<span class="no">${esc(t("sin"))}</span>`}</div></button>`).join("") + "</div>" : `<div class="vacio">${esc(t("n0"))}</div>`;
   const a = D.pagina || 1, b = Math.max(1, Math.ceil(D.total / (D.por_pagina || 25)));
