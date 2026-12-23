@@ -132,11 +132,13 @@ Se abre en tu navegador en http://127.0.0.1:8765. Después:
 2. **Descargar** → *Calcular plan* → descargar.
 3. Lee y organiza todo en **Mis libros**.
 
-En Windows, **Ajustes → Segundo plano** lo deja compartiendo sin la ventana y puede abrirlo al
-encender la computadora (viene apagado).
+En Windows no tiene ventana, solo un icono junto al reloj: un clic abre la página, y clic derecho → **Cerrar** lo
+cierra. **Ajustes → Segundo plano** puede abrirlo al encender la computadora (viene apagado).
 
 **Actualizaciones.** Cuando hay una versión nueva te avisa. `LastShelf.exe` puede actualizarse solo: baja la nueva de
 Releases, compara su SHA-256 y se vuelve a abrir. Tus libros y ajustes se quedan. El aviso se apaga en **Ajustes**.
+Casi siempre cambia solo el programa de adentro, no `LastShelf.exe`, así que el que bajes puede ser de una versión
+anterior: la primera vez que lo abres se pone al día.
 
 ### 🐳 Docker
 
@@ -159,11 +161,14 @@ certutil -hashfile LastShelf.exe SHA256
 ```
 
 El programa no pide permisos de administrador, no instala servicios, solo habla con el catálogo, este
-repositorio (para ver si hay versión nueva), la red de torrents y tu qBittorrent si lo usas, y se quita borrando
-su carpeta.
+repositorio (para ver si hay versión nueva), la red de torrents y tu qBittorrent si lo usas. Para quitarlo, borra su
+carpeta y `%LOCALAPPDATA%\TheLastShelf`, donde el .exe desempaca sus archivos.
 
-**¿Tu antivirus se queja?** El .exe es Python empaquetado con PyInstaller y no está firmado, y algunos antivirus
-marcan ese tipo de archivo. Comprueba su SHA-256, o ábrelo desde el código: es el mismo programa.
+**¿Qué trae el .exe?** Un [lanzador pequeño](windows/launcher.c) y un zip común con Python, libtorrent y los archivos de
+este repositorio tal cual. Puedes abrirlo con 7-Zip y comparar. El mismo código siempre da el mismo .exe.
+
+**¿Tu antivirus se queja?** El .exe no está firmado, y algunos antivirus desconfían de cualquier programa nuevo sin
+firma. Comprueba su SHA-256, o ábrelo desde el código: es el mismo programa.
 
 ## 🗂️ El catálogo
 

@@ -12,31 +12,59 @@ jobs:
     steps:
       - name: Get the source of this commit
         run: |
-          apt-get update -qq && apt-get install -y -qq git ca-certificates curl jq >/dev/null
+          apt-get update -qq && apt-get install -y -qq git ca-certificates curl jq gcc-mingw-w64-x86-64 libz-mingw-w64-dev >/dev/null
           git -c http.extraHeader="Authorization: token ${{ github.token }}" clone -q "${{ github.server_url }}/${{ github.repository }}.git" src
           cd src && git checkout -q "${{ github.sha }}" && git log -1 --format="Building %H (%s)"
 
+      # LastShelf.exe is a small launcher in C (windows/launcher.c) that carries Python, libtorrent, certifi and the app
+      # exactly as their authors publish them. The same source always gives the same file, byte by byte.
       - name: Build LastShelf.exe
         run: |
-          cd src
-          wine python -m pip install -q --disable-pip-version-check "pyinstaller==6.22.3" "libtorrent==2.1.3.0" "certifi==2026.11.20"
-          wine python -m PyInstaller --noconfirm --clean --onefile --console --name LastShelf \
-            --icon assets/lastshelf.ico --add-data "ui.html;." --collect-all libtorrent lastshelf.py
-          cd dist && sha256sum LastShelf.exe | tee LastShelf.exe.sha256
+          set -e; cd src
+          wine python -m pip install -q --disable-pip-version-check "libtorrent==2.1.3.0" "certifi==2026.11.20"
+          wine python windows/prepare.py build
+          cd build
+          x86_64-w64-mingw32-windres launcher.rc -O coff -o launcher.res
+          x86_64-w64-mingw32-gcc -O2 -Wall -Wextra -municode -mwindows -static -s -Wl,--no-insert-timestamp \
+            -o LastShelf.exe ../windows/launcher.c launcher.res -lz -lshell32 -lole32
+          mkdir ../dist && mv LastShelf.exe LastShelf-app-*.zip ../dist/
+          cd ../dist && sha256sum LastShelf.exe LastShelf-app-*.zip
+
+      # If only the app changed since the last release, that release's LastShelf.exe is published again, untouched: it
+      # gets the newer app by itself the first time it opens. A file that does not change is one that people and
+      # antiviruses get to know.
+      - name: Keep the previous LastShelf.exe if it is still good
+        run: |
+          set -e; cd src/dist
+          API="${{ github.server_url }}/api/v1/repos/${{ github.repository }}"
+          APP=$(ls LastShelf-app-*.zip)
+          LAST=$(curl -s "$API/releases/latest")
+          OLD=$(echo "$LAST" | jq -r --arg a "$APP" 'select(any(.assets[]?; .name==$a)) | .tag_name')
+          if [ -n "$OLD" ]; then
+            URL="${{ github.server_url }}/${{ github.repository }}/releases/download/$OLD/LastShelf.exe"
+            curl -sfL -o previous.exe "$URL"
+            WANT=$(curl -sfL "$URL.sha256" | cut -d' ' -f1)
+            echo "$WANT  previous.exe" | sha256sum -c -
+            mv previous.exe LastShelf.exe
+            echo "$OLD" > ../same_exe_as
+            echo "Same LastShelf.exe as $OLD"
+          fi
+          for f in LastShelf.exe "$APP"; do sha256sum "$f" | tee "$f.sha256"; done
 
       - name: Publish the release
         if: startsWith(github.ref, 'refs/tags/')
         run: |
-          cd src/dist
+          set -e; cd src/dist
           API="${{ github.server_url }}/api/v1/repos/${{ github.repository }}"
           AUTH="Authorization: token ${{ github.token }}"
           TAG="${{ github.ref_name }}"
           SUMA=$(cut -d' ' -f1 LastShelf.exe.sha256)
-          NOTAS="Built by this repository's public workflow from commit ${{ github.sha }}.\n\nSHA-256 of LastShelf.exe:\n\`$SUMA\`\n\nCheck it on Windows: \`certutil -hashfile LastShelf.exe SHA256\`"
+          SAME=""; [ ! -f ../same_exe_as ] || SAME="\n\nIt is the same LastShelf.exe as in $(cat ../same_exe_as): only the app changed, and it updates its app by itself."
+          NOTAS="Built by this repository's public workflow from commit ${{ github.sha }}.\n\nSHA-256 of LastShelf.exe:\n\`$SUMA\`\n\nCheck it on Windows: \`certutil -hashfile LastShelf.exe SHA256\`$SAME"
           ID=$(curl -s -H "$AUTH" "$API/releases/tags/$TAG" | jq -r '.id // empty')
           [ -n "$ID" ] || ID=$(curl -s -H "$AUTH" -H "Content-Type: application/json" -X POST "$API/releases" \
             -d "{\"tag_name\":\"$TAG\",\"name\":\"The Last Shelf $TAG\",\"body\":\"$NOTAS\"}" | jq -r .id)
-          for f in LastShelf.exe LastShelf.exe.sha256; do
+          for f in LastShelf-app-*.zip LastShelf-app-*.zip.sha256 LastShelf.exe LastShelf.exe.sha256; do
             curl -sf -H "$AUTH" -F "attachment=@$f" "$API/releases/$ID/assets?name=$f" | jq -r '"uploaded " + .name'
           done
 

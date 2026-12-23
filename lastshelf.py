@@ -15,6 +15,7 @@ import contextlib
 import html
 import csv
 import gzip
+import io
 import json
 import ssl
 import socket
@@ -36,7 +37,9 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
 import lastshelf_nucleo as fa  # noqa: E402
 
-# Empaquetado como .exe (PyInstaller): los datos van junto al ejecutable, no en la carpeta temporal.
+# LastShelf.exe (see windows/): your data goes next to the exe. RUNTIME says which Python and libraries it carries;
+# it is None when the app runs from source, or in the .exe of 1.4.5 and older.
+RUNTIME = getattr(sys, "lastshelf_runtime", None)
 CASA = os.path.dirname(sys.executable) if getattr(sys, "frozen", False) else AQUI
 DATOS = os.environ.get("LASTSHELF_DATA") or os.environ.get("LASTSHELF_DATOS") or os.path.join(CASA, "data")
 _DATOS_VIEJA = os.path.join(CASA, "mis_datos")  # versiones hasta la 1.1: se renombra sola a data/
@@ -61,7 +64,7 @@ CONFIG_DEF = {
     # ask our own site, at most every 12 hours, whether there is a newer version. It sends nothing about you.
     "check_updates": True,
 }
-VERSION = "1.4.5"
+VERSION = "1.4.6"
 DONADOS = "-donated"  # sufijo de la categoría de qBittorrent para lo que prestas
 
 
@@ -1356,8 +1359,11 @@ _RESERVADO = {"con", "prn", "aux", "nul", *(f"com{i}" for i in range(1, 10)), *(
 def _limpio(t, maximo=150):
     t = _PROHIBIDO.sub(" ", t or "")
     t = re.sub(r"\s+", " ", t).strip(" .")
-    if len(t) > maximo:
-        t = t[:maximo].rsplit(" ", 1)[0].strip(" .")
+    # letters for Windows, bytes for the disks of a NAS or Linux: 255 at most, and a Chinese letter takes 3
+    corto = t[:maximo].encode("utf-8", "ignore")[:200].decode("utf-8", "ignore")
+    if len(corto) < len(t):
+        palabra = corto.rsplit(" ", 1)[0]
+        t = (palabra if len(palabra) > len(corto) // 2 else corto).strip(" .")
     return "" if t.lower() in _RESERVADO else t
 
 
@@ -2373,7 +2379,8 @@ class Local(BaseHTTPRequestHandler):
                 return self.responder({"torrents": datos, "updating": updating})
             if u.path == "/api/background":
                 puede = _puede_fondo()
-                return self.responder({"available": puede, "hidden": PROCESO["fondo"], "autostart": puede and arranca_solo()})
+                return self.responder({"available": puede, "hidden": PROCESO["fondo"], "tray": bool(RUNTIME),
+                                       "autostart": puede and arranca_solo()})
             if u.path == "/api/metodo":  # con qué se baja ahora mismo; nunca falla aunque no haya qBittorrent
                 import motor_piezas as mp
                 activo = metodo()
@@ -2437,7 +2444,7 @@ class Local(BaseHTTPRequestHandler):
                     raise RuntimeError("Solo en Windows y abierto en tu propia computadora.")
                 if "autostart" in b:
                     arranca_solo(bool(b["autostart"]))
-                if b.get("action") == "hide" and not PROCESO["fondo"]:
+                if b.get("action") == "hide" and not PROCESO["fondo"] and not RUNTIME:
                     abrir_en_fondo()
                     terminar()
                 elif b.get("action") == "quit":
@@ -2609,7 +2616,7 @@ def _can_install():
     return bool(getattr(sys, "frozen", False)) and sys.platform == "win32" and PROCESO["local"]
 
 
-def check_update(force=False):
+def check_update(force=False, timeout=30):
     """Is there a newer release? Asked to our own repository, at most every 12 hours."""
     if not force and not config().get("check_updates", True):
         return {"current": VERSION, "off": True}
@@ -2617,7 +2624,7 @@ def check_update(force=False):
         if force or not _UPDATE["data"] or time.time() - _UPDATE["t"] > 12 * 3600:
             host, _, path = REPO.partition("://")[2].partition("/")
             api = f"{REPO.partition('://')[0]}://{host}/api/v1/repos/{path}/releases/latest"
-            _UPDATE["data"] = json.loads(_get(api, 2 * 1024 ** 2))
+            _UPDATE["data"] = json.loads(_get(api, 2 * 1024 ** 2, timeout))
             _UPDATE["t"] = time.time()
         rel = _UPDATE["data"]
     latest = _version_key(rel.get("tag_name"))
@@ -2626,10 +2633,80 @@ def check_update(force=False):
             "can_install": newer and _can_install(), "page": REPO + "/releases/latest"}
 
 
-def install_update():
-    """Download the new LastShelf.exe, compare it with its published SHA-256, put it in place of this one and
-    open it. The old one is kept until the new one starts; your data folder is not touched."""
+def _app_update():
+    """The file with only the app of the latest release, if it is made for the Python and libraries that this
+    LastShelf.exe carries. If not, the whole exe has to be replaced."""
+    name = f"LastShelf-app-{RUNTIME}.zip"
+    return name if RUNTIME and any(a.get("name") == name for a in _UPDATE["data"].get("assets") or ()) else None
+
+
+def _download_release(name, timeout=120):
     import hashlib
+    url = f"{REPO}/releases/download/{_UPDATE['data']['tag_name']}/{name}"
+    expected = _get(url + ".sha256", 4096, min(timeout, 30)).decode("ascii", "replace").split()[:1]
+    data = _get(url, 200 * 1024 ** 2, timeout)
+    if not expected or hashlib.sha256(data).hexdigest() != expected[0].lower():
+        raise RuntimeError("The download does not match its published SHA-256. Nothing was changed.")
+    return data
+
+
+def _install_app(name, version, timeout=120):
+    """Puts the new app in its own folder. windows/start.py opens it the next time, and if it fails it goes back."""
+    data = _download_release(name, timeout)
+    folder = os.path.join(sys.lastshelf_updates, version)
+    tmp = f"{folder}.{os.getpid()}.tmp"
+    shutil.rmtree(tmp, ignore_errors=True)
+    os.makedirs(tmp)
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            info = json.loads(z.read("app.json"))
+            if info["version"] != version or info["runtime"] != RUNTIME or "lastshelf.py" not in info["files"]:
+                raise RuntimeError("The update is for another version. Nothing was changed.")
+            for n in ["app.json", *info["files"]]:
+                if os.path.basename(n) != n or n in ("", ".", ".."):
+                    raise RuntimeError("The update has an unexpected file. Nothing was changed.")
+                with open(os.path.join(tmp, n), "wb") as fh:
+                    fh.write(z.read(n))
+                    fh.flush()
+                    os.fsync(fh.fileno())
+        if os.path.isdir(folder):  # a previous attempt that did not open, or another LastShelf.exe already put it
+            shutil.rmtree(folder + ".old", ignore_errors=True)
+            try:
+                os.rename(folder, folder + ".old")
+            except PermissionError:
+                return  # it is open right now, so it works
+        os.rename(tmp, folder)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def _newest_first():
+    """LastShelf.exe seldom changes, so the one you just downloaded may carry an older app. The first time it is opened,
+    if there is a newer one, get it before opening. True = this copy has to close, the updated one is opening."""
+    import subprocess
+    if not RUNTIME or not getattr(sys, "lastshelf_built_in", False):
+        return False
+    mark = os.path.join(sys.lastshelf_folder, "opened")
+    if os.path.exists(mark):
+        return False
+    try:
+        open(mark, "w").close()  # before trying: whatever happens, only once
+        info = check_update(timeout=6)
+        name = info.get("newer") and _app_update()
+        if not name:
+            return False
+        _install_app(name, info["latest"], 20)
+        subprocess.Popen([sys.executable] + sys.argv[1:], cwd=os.getcwd())
+        return True
+    except Exception as e:  # noqa: BLE001 (no network, for example: open what there is)
+        print(f"Update: {e}")
+        return False
+
+
+def install_update():
+    """Download the new version, compare it with its published SHA-256 and open it. If only the app changed, the exe
+    stays as it is. If not, the new LastShelf.exe takes the place of this one, which is kept until the new one starts.
+    Your data folder is not touched."""
     import subprocess
     if not _can_install():
         raise RuntimeError("Only LastShelf.exe can update itself. Get the new version from " + REPO + "/releases/latest")
@@ -2643,11 +2720,16 @@ def install_update():
         info = check_update(force=True)
         if not info["newer"]:
             raise RuntimeError("You already have the latest version.")
-        base = f"{REPO}/releases/download/{_UPDATE['data']['tag_name']}/LastShelf.exe"
-        expected = _get(base + ".sha256", 4096).decode("ascii", "replace").split()[:1]
-        data = _get(base, 200 * 1024 ** 2, 120)
-        if not expected or hashlib.sha256(data).hexdigest() != expected[0].lower() or data[:2] != b"MZ":
-            raise RuntimeError("The download does not match its published SHA-256. Nothing was changed.")
+        app = _app_update()
+        if app:
+            _install_app(app, info["latest"])
+            subprocess.Popen(_orden_fondo() + ["--detached"] if PROCESO["fondo"] else
+                             [exe, "--port", str(PROCESO["puerto"]), "--no-browser", "--updated"], cwd=CASA)
+            terminar()
+            return {"ok": True, "version": info["latest"]}
+        data = _download_release("LastShelf.exe")
+        if data[:2] != b"MZ":
+            raise RuntimeError("The download is not a Windows program. Nothing was changed.")
         with open(new, "wb") as fh:
             fh.write(data)
             fh.flush()
@@ -2731,6 +2813,8 @@ def iniciar(puerto=8765, abrir=True, host="127.0.0.1", fondo=False, updated=Fals
             print(f"Motor de piezas: {e}")
     threading.Thread(target=_sin_error, args=(metodo,), daemon=True).start()  # ya sabido cuando abra la página
     threading.Thread(target=_remove_old_exe, daemon=True).start()
+    closed = threading.Event()
+    icon = _tray(url, closed, abrir or updated)
     print(f"Abierto en {url}  (cierra esta ventana para salir)")
     if abrir:
         threading.Timer(0.8, lambda: webbrowser.open(url)).start()
@@ -2738,6 +2822,26 @@ def iniciar(puerto=8765, abrir=True, host="127.0.0.1", fondo=False, updated=Fals
         srv.serve_forever()
     if _MOTOR["m"]:
         _MOTOR["m"].cerrar()
+    closed.set()
+    if icon:
+        icon.close()
+
+
+def _tray(url, closed, notice):
+    """LastShelf.exe has no window: an icon next to the clock opens the page and closes the app. The notice that says
+    so is shown only once."""
+    if not RUNTIME:
+        return None
+    try:
+        import tray
+        notice = notice and not leer_json("tray.json", {}).get("notice")
+        icon = tray.Tray(lambda: webbrowser.open(url), terminar, closed, notice)
+        if notice:
+            guardar_json("tray.json", {"notice": True})
+        return icon
+    except Exception as e:  # noqa: BLE001 (the app works the same without the icon)
+        print(f"Tray: {e}")
+        return None
 
 
 def main():
@@ -2754,6 +2858,10 @@ def main():
     a = ap.parse_args()
     if a.clave is not None:
         ACCESO["usuario"], ACCESO["clave"] = a.usuario or "lastshelf", a.clave
+    if RUNTIME:
+        a.detached = a.detached or a.fondo  # there is no window to get rid of
+        if _newest_first():
+            return
     if a.fondo and not a.detached and sys.platform == "win32":
         PROCESO["puerto"] = a.puerto
         return abrir_en_fondo()

@@ -130,11 +130,13 @@ It opens in your browser at http://127.0.0.1:8765. Then:
 2. **Download** → *Calculate plan* → download.
 3. Read and manage everything in **My books**.
 
-On Windows, **Settings → Background** keeps it sharing without the window, and can open it when the
-computer starts (off by default).
+On Windows it has no window, only an icon next to the clock: a click opens the page, and right click → **Quit** closes
+it. **Settings → Background** can open it when the computer starts (off by default).
 
 **Updates.** When there is a new version you get a notice. `LastShelf.exe` can update itself: it downloads the new
 one from Releases, compares its SHA-256 and reopens. Your books and settings stay. Turn the notice off in **Settings**.
+Most updates only replace the app inside, not `LastShelf.exe`, so the one you download may be from an earlier release:
+the first time you open it, it gets the newest app.
 
 ### 🐳 Docker
 
@@ -157,11 +159,14 @@ certutil -hashfile LastShelf.exe SHA256
 ```
 
 The app needs no admin rights, installs no services, only talks to the catalog, this repository (to see if
-there is a new version), the torrent network and your qBittorrent if you use it, and you remove it by deleting
-its folder.
+there is a new version), the torrent network and your qBittorrent if you use it. To remove it, delete its folder and
+`%LOCALAPPDATA%\TheLastShelf`, where the .exe unpacks its files.
 
-**Does your antivirus complain?** The .exe is Python packed with PyInstaller and it isn't signed, and some
-antivirus flag that kind of file. Check its SHA-256, or run it from source: it is the same program.
+**What is inside the .exe?** A [small launcher](windows/launcher.c) and an ordinary zip with Python, libtorrent and this
+repository's files as they are. You can open it with 7-Zip and compare. The same source always gives the same .exe.
+
+**Does your antivirus complain?** The .exe isn't signed, and some antivirus distrust any new unsigned program. Check its
+SHA-256, or run it from source: it is the same program.
 
 ## 🗂️ The catalog
 
