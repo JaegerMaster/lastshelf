@@ -1,0 +1,44 @@
+/* ================================================================ ficha */
+// una sección de la ficha: cabecera del kit y su contenido (HTML ya escapado)
+const secFicha = (id, icono, titulo, html, resumen) => `<section class="sec" data-sec="${id}">${cabSeccion({id, icono, titulo, resumen})}${html}</section>`;
+async function verLibro(md5) {
+  $("#ficha").innerHTML = cargandoHtml("cargando");
+  try {
+    const l = await api("/api/book/" + md5), d = l.detalles || {};
+    l.nombre_original = d.original_filename_best || "";
+    if (INFO.local && /^[0-9a-f]{32}$/.test(l.md5 || "")) l._local = "/api/my-cover/" + l.md5;  // si lo tienes: la portada grande del propio archivo
+    const fila = (k, v) => v && String(v).trim() ? `<dt>${esc(t(k))}</dt><dd>${v}</dd>` : "";
+    const lista = a => (a || []).filter(Boolean).map(esc).join("<br>");
+    const ids = Object.entries(d.identifiers_unified || {}).filter(([k]) => k !== "aacid" && k !== "md5")
+      .map(([k, v]) => `<dt>${esc(k)}</dt><dd class="mono peq">${v.slice(0, 8).map(esc).join(", ")}${v.length > 8 ? " …" : ""}</dd>`).join("");
+    const clas = Object.entries(d.classifications_unified || {}).filter(([k]) => !["torrent","collection"].includes(k))
+      .map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v.slice(0, 6).map(esc).join(", ")}</dd>`).join("");
+    const torr = (l.torrents || []).map(x => `<div class="torr" data-torr="${esc((x.btih || "").toLowerCase())}">
+        <div class="torr-n mono"><span class="corta" title="${esc(x.ruta)}">${esc(x.ruta.split("/").pop())}</span></div>
+        <div class="torr-m">${x.contenedor ? estado("ojo", t("ficha.paquete")) : ""}${x.obsoleto ? estado("mal", t("ficha.obsoleto")) : ""}${etiquetaAyuda(x.seeders)}<span class="num">${ico("peers")} ${x.seeders ?? "?"} ${esc(t("ficha.seeders")).toLowerCase()}</span><span class="num">${ico("disk")} ${x.tamano ? humanoE(x.tamano) : "?"}</span><span title="${esc(x.ruta)}">${ico("layers")} ${esc(x.ruta.split("/").slice(0, 2).join("/"))}</span></div>
+        <div class="torr-b">${INFO.local && x.magnet && !x.obsoleto ? `<button class="btn btn-donar" data-sembrar="${esc(x.btih || "")}" data-magnet="${esc(x.magnet)}" data-ruta="${esc(x.ruta)}" data-tam="${x.tamano || 0}" data-seeders="${x.seeders ?? ""}">${ico("heart")}${esc(t("sem.boton"))}</button>` : ""}</div></div>`).join("");
+    $("#ficha").innerHTML = `<p><a href="javascript:history.back()">${esc(t("ficha.volver"))}</a></p><div class="ficha"><div>
+        ${rutaOriginal(l)}
+        <h1>${esc(l.titulo || t("sin_titulo"))}</h1>
+        ${l.editorial || l.edicion ? `<div class="linea">${ico("building")} ${esc([l.editorial, l.edicion].filter(Boolean).join(", "))}</div>` : ""}
+        ${l.autor ? `<div class="linea"><a href="javascript:void 0" data-buscar-autor="${esc(l.autor)}">${ico("user")} ${esc(l.autor)}</a></div>` : ""}
+        <div class="abajo">${filaAbajo(l)} ${chips(l)}</div>
+        ${botones(l).replace('class="acc"', 'class="acc" style="flex-direction:row;flex-wrap:wrap"')}
+        ${d.stripped_description_best ? secFicha("f-desc", "doc", t("ficha.desc"), `<div class="textodesc">${esc(d.stripped_description_best)}</div>`) : ""}
+        ${secFicha("f-datos", "list", t("ficha.datos"), `<dl class="dl">
+          ${fila("ficha.otros_tit", lista((d.title_additional || []).slice(0, 6)))}${fila("ficha.otros_aut", lista((d.author_additional || []).slice(0, 6)))}
+          ${fila("ficha.nombre", esc(d.original_filename_best))}${fila("ficha.anadido", esc(d.added_date_best))}
+          ${fila("ficha.colecciones", esc(l.colecciones))}${fila("md5", `<code>${esc(l.md5)}</code>`)}
+          ${fila("ficha.problemas", lista((d.problems || []).map(p => p.type || JSON.stringify(p))))}
+        </dl>`)}
+        ${ids ? secFicha("f-ids", "key", t("ficha.ids"), `<dl class="dl">${ids}</dl>`) : ""}
+        ${clas ? secFicha("f-clas", "layers", t("ficha.clas"), `<dl class="dl">${clas}</dl>`) : ""}
+        ${secFicha("f-torr", "magnet", t("ficha.torrents"), torr ? `<div class="torrs">${torr}</div><p class="peq gris">${esc(t("sem.nota"))}</p>` : `<p class="gris">${esc(t("ficha.sin_t"))}</p>`,
+          (l.torrents || []).length > 1 ? esc(t("p.f.torrents.res", {n: miles(l.torrents.length)})) : "")}
+        <section class="sec comu" data-sec="f-com" id="comu"></section>
+      </div><div>${tapa(l)}</div></div>`;
+    document.querySelectorAll("#ficha .sec").forEach(aplicarPlegado);
+    pintarComunidad(l.md5); marcarSembrados();
+  } catch (e) { $("#ficha").innerHTML = `<div class="vacio">${esc(e.message)}</div>`; }
+}
+

@@ -35,7 +35,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
+import lastshelf_library as biblioteca  # noqa: E402
 import lastshelf_nucleo as fa  # noqa: E402
+from lastshelf_plans import Planes  # noqa: E402
+import lastshelf_reader as lector  # noqa: E402
 
 # LastShelf.exe (see windows/): your data goes next to the exe. RUNTIME says which Python and libraries it carries;
 # it is None when the app runs from source, or in the .exe of 1.4.5 and older.
@@ -65,6 +68,8 @@ CONFIG_DEF = {
     "check_updates": True,
     # share the books in the folders you added, from where they are. Off until you turn it on in My books.
     "share_mine": False, "share_mine_folder": "",
+    # GB que prestas con «Donar espacio»: se recuerda la última vez. 0 = nunca lo elegiste
+    "donar_gb": 0,
 }
 VERSION = "1.4.7"
 DONADOS = "-donated"  # sufijo de la categoría de qBittorrent para lo que prestas
@@ -80,7 +85,8 @@ ARCHIVOS = {"listas.json": "lists.json", "reglas.json": "rules.json", "fichas.js
 CLAVES = {
     "config.json": {"metodo_descarga": "download_method", "servidor": "server", "servidor_clave": "server_key", "qbit_usuario": "qbit_user", "qbit_clave": "qbit_password",
                     "carpeta": "folder", "categoria": "category", "nombres_legibles": "readable_names", "piezas": "pieces",
-                    "puerto_piezas": "pieces_port", "carpeta_piezas": "pieces_folder", "estadisticas_anonimas": "share_stats", "apodo_en_mapa": "nickname_on_map"},
+                    "puerto_piezas": "pieces_port", "carpeta_piezas": "pieces_folder", "estadisticas_anonimas": "share_stats", "apodo_en_mapa": "nickname_on_map",
+                    "donar_gb": "donate_gb"},
     "listas.json": {"quiero": "want", "no_quiero": "dont_want"},
     "reglas.json": {"incluir": "include", "excluir": "exclude", "siempre": "always"},
 }
@@ -129,7 +135,7 @@ def guardar_json(n, obj):
 ENTORNO = {"metodo_descarga": ("LASTSHELF_DOWNLOAD_METHOD",), "servidor": ("LASTSHELF_SERVER", "LASTSHELF_SERVIDOR"), "servidor_clave": ("LASTSHELF_SERVER_KEY", "LASTSHELF_SERVIDOR_CLAVE"),
            "qbit_url": ("QBIT_URL",), "qbit_usuario": ("QBIT_USER", "QBIT_USUARIO"), "qbit_clave": ("QBIT_PASSWORD", "QBIT_CLAVE"),
            "carpeta": ("LASTSHELF_FOLDER", "LASTSHELF_CARPETA"), "carpeta_piezas": ("LASTSHELF_PIECES_FOLDER", "LASTSHELF_CARPETA_PIEZAS"),
-           "puerto_piezas": ("LASTSHELF_PIECES_PORT", "LASTSHELF_PUERTO_PIEZAS")}
+           "puerto_piezas": ("LASTSHELF_PIECES_PORT", "LASTSHELF_PUERTO_PIEZAS"), "donar_gb": ("LASTSHELF_DONATE_GB",)}
 
 
 def config():
@@ -142,7 +148,26 @@ def config():
     c.update(leer_json("config.json", {}))
     if not str(c.get("servidor") or "").strip():  # left blank in Settings: use our own catalog
         c["servidor"] = CONFIG_DEF["servidor"]
+    try:  # de una variable de entorno llega como texto
+        c["donar_gb"] = gb_donar(c.get("donar_gb"))
+    except ValueError:
+        c["donar_gb"] = 0
     return c
+
+
+def gb_donar(v):
+    """Los GB a donar como número (entero si no lleva decimales). Falla si no es un número >= 0."""
+    if v is None or v == "":
+        return 0
+    if isinstance(v, bool) or not isinstance(v, (int, float, str)):
+        raise ValueError("donate_gb: un número de GB")
+    try:
+        g = float(v)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError("donate_gb: un número de GB") from None
+    if not 0 <= g < float("inf"):
+        raise ValueError("donate_gb: un número de GB")
+    return int(g) if g.is_integer() else g
 
 
 RUTAS_EN = [
@@ -170,6 +195,7 @@ RUTAS_EN = [
     ("/api/c/threads", "/api/c/hilos"),
     ("/api/c/notices", "/api/c/avisos"),
     ("/api/download", "/api/descargar"),
+    ("/api/transfer", "/api/transferencia"),
     ("/api/my-cover", "/api/tapa_md5"),
     ("/api/my-pieces", "/api/mis_piezas"),
     ("/api/c/delete", "/api/c/borrar"),
@@ -447,6 +473,67 @@ def qbit_para_leer():
 # ----------------------------------------------------------------------------- motor propio
 
 _MOTOR = {"m": None, "lock": threading.Lock(), "log": []}
+_TRANSFER = {"qb": None, "lock": threading.Lock(), "fallo": 0}  # qBittorrent con la sesión abierta: no entrar cada 5 s
+
+
+def transferencia():
+    """{bajada, subida, pares} ahora mismo (bytes/s), del motor más qBittorrent (solo tus categorías).
+    Barato: la interfaz lo pide cada 5 s. Sin catálogo; qBittorrent con 2 s como mucho y sin fallar."""
+    r = {"bajada": 0, "subida": 0, "pares": 0}
+    m = _MOTOR["m"]
+    if m:
+        with m.lock:
+            hds = list(m.handles.values())
+        for hd in hds:
+            with contextlib.suppress(Exception):  # un torrent que se está quitando no tumba la cabecera
+                if hd.is_valid():
+                    st = hd.status()
+                    r["bajada"] += st.download_rate
+                    r["subida"] += st.upload_rate
+                    r["pares"] += st.num_peers
+    cfg = config()
+    if not (cfg.get("metodo_descarga") == "qbittorrent" or qbit_usado()):
+        return r  # qBittorrent no se usa
+    if time.time() - _TRANSFER["fallo"] < 30 or not _TRANSFER["lock"].acquire(blocking=False):
+        return r  # falló hace poco, o la petición anterior aún no vuelve
+    try:
+        qb = _TRANSFER["qb"] or (qbit() if _HAY_QBIT["ok"] else None)  # entrar solo si ya se sabe que responde
+        if not qb:
+            return r
+        _TRANSFER["qb"] = qb
+        pide = urllib.request.Request(qb.url + "/api/v2/torrents/info?filter=active", headers={"Referer": qb.url})
+        with qb.op.open(pide, timeout=2) as resp:
+            activos = json.loads(resp.read().decode("utf-8"))
+        cat = cfg["categoria"] or "lastshelf"
+        q = {"bajada": 0, "subida": 0, "pares": 0}
+        for x in activos if isinstance(activos, list) else []:
+            if isinstance(x, dict) and (x.get("category") or "") in (cat, cat + DONADOS, cat + "-donado"):
+                q["bajada"] += int(x.get("dlspeed") or 0)
+                q["subida"] += int(x.get("upspeed") or 0)
+                q["pares"] += int(x.get("num_seeds") or 0) + int(x.get("num_leechs") or 0)
+    except Exception:  # noqa: BLE001 - cerrado, otra clave, lento o respuesta rara: esta vez sin qBittorrent
+        _TRANSFER.update(qb=None, fallo=time.time())
+        return r
+    finally:
+        _TRANSFER["lock"].release()
+    return {k: r[k] + q[k] for k in r}
+
+
+def md5_de_piezas(m):
+    """{btih: [md5]} de los libros que te bajas en cada torrent del motor (en minúsculas, sin los de
+    regalo ni los borrados). Vacío en los donados."""
+    es_md5 = re.compile(r"[0-9a-f]{32}").fullmatch
+    out = {}
+    with m.lock:
+        for h, t in m.trabajos.items():
+            ks = set()
+            if not t.get("donado"):
+                ks |= {k for k, lb in t["libros"].items() if not lb.get("regalo")}
+                ks |= {a.get("clave") for a in (t.get("archivos") or {}).values()
+                       if not a.get("extra") and a.get("estado") != "borrado"}
+                ks |= set((t.get("pedido") or {}).get("claves") or [])
+            out[h] = sorted({str(k).lower() for k in ks if k and es_md5(str(k).lower())})
+    return out
 
 
 def _log_motor(txt):
@@ -580,45 +667,6 @@ def motor(crear=True):
         return _MOTOR["m"]
 
 
-def reglas_finales():
-    """Las reglas del usuario + sus listas: 'quiero' va a 'siempre', 'no quiero' a 'excluir'."""
-    r = leer_json("reglas.json", {"incluir": [], "excluir": [], "siempre": []})
-    listas = leer_json("listas.json", {"quiero": {}, "no_quiero": {}})
-    r = {k: [x for x in (r.get(k) or []) if x] for k in ("incluir", "excluir", "siempre")}
-    if listas.get("quiero"):
-        r["siempre"].append({"md5": sorted(listas["quiero"])})
-    if listas.get("no_quiero"):
-        r["excluir"].append({"md5": sorted(listas["no_quiero"])})
-    return r
-
-
-def _plan_sent():
-    """Torrents of this same plan already sent to download, from the parts before. A plan too big for one answer
-    comes in parts, and this is how we ask for the next one."""
-    x = leer_json("plan_sent.json", {})
-    return x.get("torrents", []) if x.get("rules") == reglas_finales() else []
-
-
-def _mark_sent(hashes):
-    guardar_json("plan_sent.json", {"rules": reglas_finales(), "torrents": sorted(set(_plan_sent()) | set(hashes))})
-
-
-# --- plans too big for one go -------------------------------------------------
-# The server cuts them in parts (the torrents closest to disappearing first) and we follow them by ourselves: when a
-# part is nearly done we ask for the next one, until the plan ends or the disk is almost full. plan_auto.json keeps
-# where we are, so it goes on after closing the app.
-AUTO_LOCK = threading.RLock()
-
-
-def plan_auto(**changes):
-    with AUTO_LOCK:
-        a = leer_json("plan_auto.json", {})
-        if changes:
-            a.update(changes)
-            guardar_json("plan_auto.json", a)
-        return a
-
-
 def _free_for_books():
     """Bytes we may still fill: what is free minus a margin and minus what is already on its way. None if unknown."""
     folder = config().get("carpeta") or carpeta_piezas()
@@ -644,7 +692,7 @@ def _free_for_books():
 
 def _unfinished():
     """[(hash, bytes left)] of the torrents of this plan that are still downloading."""
-    sent, out = set(_plan_sent()), []
+    sent, out = set(PLANES.enviados()), []
     if not sent:
         return out
     m = _MOTOR["m"]
@@ -664,118 +712,11 @@ def _unfinished():
     return out
 
 
-def _that_fit(torrents):
-    """The first ones that fit in the disk."""
-    room = _free_for_books()
-    if room is None:
-        return [x["btih"].lower() for x in torrents]
-    out = []
-    for x in torrents:
-        need = max(x.get("bytes_piezas") or 0, x.get("bytes") or 0)
-        if need <= room:
-            room -= need
-            out.append(x["btih"].lower())
-    return out
-
-
-def seguir_plan(t):
-    """Sends what is left of the current part, or asks for the next one. Used by the button and by the loop."""
-    plan = leer_json("plan.json", None)
-    left = lambda p: [x for x in p["torrents"] if x.get("btih") and x["btih"].lower() not in set(_plan_sent())]
-    if not plan or plan.get("reglas") != reglas_finales():
-        plan_auto(on=False, state="changed")
-        raise RuntimeError("Tus reglas o listas cambiaron desde que calculaste el plan: vuelve a calcularlo.")
-    rest = left(plan)
-    if not rest and (plan.get("resumen") or {}).get("part"):
-        tarea_plan(t, bool(plan_auto().get("packages")), True)
-        rest = left(leer_json("plan.json", {"torrents": []}))
-    if not rest:
-        plan_auto(on=False, state="done")
-        return
-    now = _that_fit(rest)
-    if not now:
-        plan_auto(state="full", checked=time.time())
-        t.escribir("The disk is almost full: the plan goes on by itself when there is room.")
-        return
-    books = sum(x.get("archivos") or 0 for x in rest if x["btih"].lower() in set(now))
-    tarea_descargar(t, 0, set(now))
-    if t.parar.is_set():
-        plan_auto(on=False, state="stopped")
-        return
-    _mark_sent(now)
-    a = plan_auto()
-    plan_auto(state="downloading", books=(a.get("books") or 0) + books, current=now, left=None, moved=time.time(), checked=time.time())
-
-
-def _follow_plan():
-    """Every couple of minutes: is it time for the next part?"""
-    while True:
-        time.sleep(120)
-        try:
-            a = plan_auto()
-            if not a.get("on") or TAREA.activa:
-                continue
-            if a.get("state") == "full":
-                if time.time() - (a.get("checked") or 0) < 1800:
-                    continue
-            else:
-                pend = dict(_unfinished())
-                here, total = [h for h in a.get("current") or [] if h in pend], sum(pend.values())
-                if total != a.get("left"):
-                    a = plan_auto(left=total, moved=time.time())
-                # nearly done, or stuck for hours on torrents nobody shares now (they stay, in case someone comes back)
-                near = len(here) <= max(5, len(a.get("current") or []) // 10)
-                stuck = time.time() - (a.get("moved") or 0) > 3 * 3600 and len(pend) < 200
-                if not near and not stuck:
-                    continue
-            with contextlib.suppress(RuntimeError):  # another task started meanwhile
-                TAREA.empezar("Seguir el plan", seguir_plan)
-        except Exception as e:  # noqa: BLE001 - no network or no qBittorrent now: next time
-            plan_auto(note=str(e)[:200])
-
-
-def _ask_plan(t, pedido):
-    """Sends the rules to the catalog and waits for the plan."""
-    tid, antes = remoto("/api/plan", pedido)["trabajo"], ""
-    while True:
-        r = remoto(f"/api/job/{tid}", timeout=600)
-        if r["estado"] == "listo":
-            return r["resultado"]
-        if r["estado"] == "error":
-            raise RuntimeError(r.get("error"))
-        linea = f"  {r['estado']}: {r['leidos']:,} registros revisados, {r['elegidos']:,} elegidos"
-        if linea != antes:
-            t.escribir(linea)
-            antes = linea
-        time.sleep(2)
-
-
-def tarea_plan(t, contenedores, next_part=False):
-    reglas = reglas_finales()
-    if not any(reglas.values()):
-        with contextlib.suppress(OSError):
-            os.remove(ruta("plan.json"))  # no dejar a la vista un plan de antes
-        raise RuntimeError("No has elegido nada todavía: marca libros con «Quiero» o crea reglas.")
-    t.escribir("Enviando tus reglas al servidor...")
-    import motor_piezas as mp
-    piezas = bool(config().get("piezas", True)) and mp.disponible() and not contenedores
-    pedido = {"reglas": reglas, "contenedores": contenedores, "piezas": piezas}
-    if next_part:
-        pedido["skip"] = _plan_sent()
-    plan = _ask_plan(t, pedido)
-    plan["reglas"] = reglas
-    plan["metodo"] = config().get("metodo_descarga")  # los planes de versiones anteriores no lo llevan (ver qbit_usado)
-    guardar_json("plan.json", plan)
-    res = plan["resumen"]
-    t.datos = {"resumen": res, "torrents": [{k: v for k, v in x.items() if k not in ("claves", "libros")} for x in plan["torrents"][:200]]}
-    t.escribir(f"Plan listo: {res['archivos']:,} archivos, {fa.humano(res['bytes'])}, {res['torrents']:,} torrents.")
-
-
 def tarea_descargar(t, max_torrents, only=None):
     plan = leer_json("plan.json", None)
     if not plan:
         raise RuntimeError("Primero calcula el plan.")
-    if plan.get("reglas") != reglas_finales():
+    if plan.get("reglas") != PLANES.reglas_finales():
         raise RuntimeError("Tus reglas o listas cambiaron desde que calculaste el plan: vuelve a calcularlo.")
     c = config()
     todos = plan["torrents"] if only is None else [x for x in plan["torrents"] if (x.get("btih") or "").lower() in only]
@@ -811,6 +752,9 @@ def tarea_descargar(t, max_torrents, only=None):
         except Exception as e:  # noqa: BLE001 - no tumbar la descarga por esto
             t.escribir(f"No pude poner nombres legibles: {e}")
     t.escribir("qBittorrent bajará solo lo elegido y después lo seguirá compartiendo mientras esté abierto.")
+
+
+PLANES = Planes(leer_json, guardar_json, ruta, config, remoto, _free_for_books, _unfinished, tarea_descargar)
 
 
 def _repartir(t, torrents):
@@ -894,10 +838,10 @@ def _my_loose_books(t):
     """{md5: path} of the books in your folders that nothing is sharing yet. Reads the new files to know their md5."""
     m = mine()
     shared = {os.path.normpath(p) for p in (m.paths() if m else ())}
-    taken = {x["ruta"] for x in _de_motor()}
+    taken = {x["ruta"] for x in biblioteca.de_motor(_MOTOR["m"])}
     with contextlib.suppress(Exception):
         taken |= {x["ruta"] for x in _de_qbittorrent([])}
-    books, out, shown = _de_carpetas(taken, []), {}, 0
+    books, out, shown = biblioteca.de_carpetas(leer_json("carpetas.json", []), taken, []), {}, 0
     for i, b in enumerate(books):
         if t.parar.is_set():
             raise RuntimeError("stopped")
@@ -916,7 +860,7 @@ def _my_torrents(t, md5s):
         skip = []
         while not t.parar.is_set():
             t.datos = {"mine": {"step": "find", "done": i, "of": len(md5s)}}
-            plan = _ask_plan(t, {"reglas": {"incluir": [], "excluir": [], "siempre": [{"md5": md5s[i:i + 10_000]}]},
+            plan = PLANES.pedir(t, {"reglas": {"incluir": [], "excluir": [], "siempre": [{"md5": md5s[i:i + 10_000]}]},
                                  "contenedores": False, "piezas": False, **({"skip": skip} if skip else {})})
             for x in plan["torrents"]:
                 h = (x.get("btih") or "").lower()
@@ -1697,8 +1641,6 @@ def renombrar(escribir=print):
 
 # ----------------------------------------------------------------------------- mis libros
 
-LEIBLES = {"epub", "pdf", "mobi", "azw", "azw3", "djvu", "djv", "fb2", "cbz", "cbr", "cb7", "txt", "rtf",
-           "doc", "docx", "odt", "chm", "lit", "htm", "html", "kfx", "pdb", "lrf", "zip", "rar", "7z"}
 _MIS = {"rutas": set(), "meta": {}, "sin_ficha": {}, "servidor": None}
 
 
@@ -1799,31 +1741,6 @@ def forget_qb_files(h):
             _QB_CACHE["dirty"] = True
 
 
-def _stat_by_folder():
-    """(size, mtime) of many files, or None if missing: each folder is read once. On a network drive
-    asking file by file for tens of thousands of books takes minutes."""
-    seen = {}
-    fold = (lambda x: x.lower()) if os.name == "nt" else (lambda x: x)
-
-    def stat(path):
-        folder, name = os.path.split(path)
-        entries = seen.get(folder)
-        if entries is None:
-            entries = {}
-            try:
-                with os.scandir(folder) as it:
-                    for e in it:
-                        with contextlib.suppress(OSError):
-                            if e.is_file():
-                                x = e.stat()
-                                entries[fold(e.name)] = (x.st_size, x.st_mtime)
-            except OSError:
-                pass
-            seen[folder] = entries
-        return entries.get(fold(name))
-    return stat
-
-
 def _de_qbittorrent(avisos):
     """Archivos elegidos (prioridad > 0) de los torrents de nuestra categoría y de los donados."""
     try:
@@ -1845,7 +1762,7 @@ def _de_qbittorrent(avisos):
     extras = set(leer_json("extras_qbit.json", []))
     no_quiero = {k.lower() for k in leer_json("listas.json", {}).get("no_quiero", {})}
     sacar_extras = bool(c.get("extras", True))
-    stat = _stat_by_folder()
+    stat = biblioteca.stat_by_folder()
     for t in ts:
         try:
             fs = qb_files(qb, t)
@@ -1878,60 +1795,6 @@ def _de_qbittorrent(avisos):
                            "extra": f"{t['hash']}:{f.get('index')}" in extras})
     save_qb_cache()
     return libros
-
-
-def _de_carpetas(ya, avisos, maximo=200_000):
-    """Libros sueltos en las carpetas que el usuario añadió (su biblioteca de siempre)."""
-    libros = []
-    for carpeta in leer_json("carpetas.json", []):
-        if not os.path.isdir(carpeta):
-            avisos.append(f"No encuentro la carpeta {carpeta}")
-            continue
-        pendientes = [os.path.normpath(carpeta)]
-        while pendientes:
-            try:
-                entradas = list(os.scandir(pendientes.pop()))
-            except OSError:
-                continue
-            for e in entradas:
-                n = e.name
-                try:
-                    if e.is_dir(follow_symlinks=False):
-                        pendientes.append(e.path)
-                        continue
-                    if n.rsplit(".", 1)[-1].lower() not in LEIBLES or n.startswith(".") or e.path in ya:
-                        continue
-                    st = e.stat()  # en Windows ya viene con la lista: no cuesta otra lectura
-                except OSError:
-                    continue
-                ya.add(e.path)
-                libros.append({"clave": fa.clave_de(n), "archivo": n, "ruta": e.path, "origen": "carpeta",
-                               "carpeta": carpeta, "tamano": st.st_size, "progreso": 1, "existe": True,
-                               "_st": (st.st_size, st.st_mtime)})
-                if len(libros) >= maximo:
-                    avisos.append(f"Hay más de {maximo:,} archivos en tus carpetas; muestro los primeros.")
-                    return libros
-    return libros
-
-
-def _de_motor():
-    """Libros que bajó el motor propio: de dentro de paquetes, sueltos y de torrents completos."""
-    m = _MOTOR["m"]
-    if m is None:
-        return []
-    out = []
-    for lb in m.libros_listos():
-        r = lb["ruta_local"]
-        out.append({"clave": lb["md5"], "archivo": os.path.basename(r), "ruta": os.path.normpath(r),
-                    "origen": "piezas", "extra": bool(lb.get("regalo")), "tamano": lb.get("tam") or 0,
-                    "progreso": 1, "existe": os.path.exists(r)})
-    for a in m.archivos():
-        out.append({"clave": a["clave"], "archivo": os.path.basename(a["ruta"]), "ruta": a["ruta"],
-                    "origen": "donado" if a["donado"] else "motor", "hash": a["btih"], "indice": a["indice"],
-                    "nombre_torrent": a["nombre"], "tamano": a["tam"], "progreso": a["progreso"],
-                    "existe": os.path.exists(a["ruta"]), "torrent": a["torrent"],
-                    "estado": "uploading" if a["progreso"] >= 1 else "downloading", "subido": a["subido"], "extra": a["extra"]})
-    return out
 
 
 # ----------------------------------------------------------------------------- metadatos del propio archivo
@@ -2093,8 +1956,8 @@ def _mis_libros(rapido=False):
     sabe y cuenta lo que falta por revisar, para enseñar la lista enseguida aunque sean miles."""
     avisos, pend = [], 0
     libros = _de_qbittorrent(avisos)
-    libros += _de_motor()
-    libros += _de_carpetas({x["ruta"] for x in libros}, avisos)
+    libros += biblioteca.de_motor(_MOTOR["m"])
+    libros += biblioteca.de_carpetas(leer_json("carpetas.json", []), {x["ruta"] for x in libros}, avisos)
     # Archivos que no traen el md5 en el nombre (aacid de los paquetes, nombres legibles, tus carpetas):
     # se calcula del contenido, que es justo el md5 del catálogo. Se guarda para no repetirlo.
     if not rapido:
@@ -2213,16 +2076,7 @@ def lista_libros(fresca=False):
                                              ensure_ascii=False)[1:]).encode("utf-8")
 
 
-# ----------------------------------------------------------------------------- lector
-
-MIME = {"html": "text/html", "htm": "text/html", "xhtml": "application/xhtml+xml", "xml": "application/xml",
-        "css": "text/css", "jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png", "gif": "image/gif",
-        "webp": "image/webp", "svg": "image/svg+xml", "ttf": "font/ttf", "otf": "font/otf", "woff": "font/woff",
-        "woff2": "font/woff2", "pdf": "application/pdf", "txt": "text/plain; charset=utf-8", "ncx": "application/xml"}
-IMAGENES = ("jpg", "jpeg", "png", "gif", "webp")
-# Lo que viene dentro de un libro no puede ejecutar nada en esta página.
-CSP_LIBRO = "default-src 'self' data:; script-src 'none'; object-src 'none'; style-src 'self' 'unsafe-inline' data:; img-src 'self' data:; font-src 'self' data:"
-
+# ----------------------------------------------------------------------------- archivos locales
 
 def ruta_de_id(i):
     if i not in _MIS.get("por_id", {}):
@@ -2256,7 +2110,7 @@ def _formato_por_contenido(ruta):
         elif cab[:8] == b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1":
             f = "doc"
         else:
-            t = tipo_real(ruta)
+            t = lector.tipo_real(ruta)
             f = {"imagen": "jpg", "otro": ""}.get(t, t)
             if f == "" and cab[:2] == b"PK":
                 f = "zip"
@@ -2264,121 +2118,6 @@ def _formato_por_contenido(ruta):
         pass
     _FORMATOS[ruta] = f
     return f
-
-
-def tipo_real(ruta):
-    """Formato del archivo por su extensión o, si no tiene (los de libgen se llaman por md5), por su contenido."""
-    import zipfile
-    base = os.path.basename(ruta)
-    ext = base.rsplit(".", 1)[-1].lower() if "." in base else ""
-    if ext in ("jpg", "jpeg", "png", "gif", "webp"):
-        return "imagen"
-    if ext in ("htm", "html", "xhtml"):
-        return "html"
-    if ext in ("pdf", "txt", "epub", "cbz", "fb2"):
-        return ext
-    try:
-        with open(ruta, "rb") as fh:
-            cab = fh.read(512)
-    except OSError:
-        return "otro"
-    if cab.startswith(b"%PDF"):
-        return "pdf"
-    if cab[:3] == b"\xff\xd8\xff" or cab.startswith(b"\x89PNG") or cab[:4] in (b"GIF8",) or cab[8:12] == b"WEBP":
-        return "imagen"
-    if cab.startswith(b"PK"):
-        if b"mimetypeapplication/epub+zip" in cab:
-            return "epub"
-        try:
-            with zipfile.ZipFile(ruta) as z:
-                ns = z.namelist()
-            if "META-INF/container.xml" in ns:
-                return "epub"
-            if ns and sum(n.rsplit(".", 1)[-1].lower() in IMAGENES for n in ns) >= len(ns) * 0.6:
-                return "cbz"
-        except (zipfile.BadZipFile, OSError):
-            pass
-        return "otro"
-    if b"<FictionBook" in cab:
-        return "fb2"
-    if cab.lstrip()[:15].lower().startswith((b"<!doctype html", b"<html")):
-        return "html"
-    return "otro"
-
-
-def fb2_a_html(datos):
-    """FB2 (XML) a un HTML sencillo para leerlo."""
-    import html as H
-    import xml.etree.ElementTree as ET
-    raiz = ET.fromstring(datos)
-    partes = []
-
-    def texto(e):
-        return H.escape("".join(e.itertext()).strip())
-    for e in raiz.iter():
-        tag = e.tag.rsplit("}", 1)[-1]
-        if tag == "title":
-            partes.append(f"<h2>{texto(e)}</h2>")
-        elif tag == "p" and e is not None:
-            partes.append(f"<p>{texto(e)}</p>")
-        elif tag == "empty-line":
-            partes.append("<br>")
-    return ("<!doctype html><meta charset=utf-8><style>body{max-width:46em;margin:auto;padding:1.2em;"
-            "line-height:1.6;font-family:Georgia,serif}</style>" + "".join(partes)).encode("utf-8")
-
-
-def info_lector(i):
-    """Qué tipo de lector usar y, para EPUB/CBZ, la lista de capítulos o páginas."""
-    import zipfile
-    import xml.etree.ElementTree as ET
-    import posixpath
-    ruta = ruta_de_id(i)
-    ext = tipo_real(ruta)
-    if ext in ("pdf", "txt", "imagen", "html", "fb2"):
-        return {"tipo": ext}
-    if ext == "epub":
-        with zipfile.ZipFile(ruta) as z:
-            cont = ET.fromstring(z.read("META-INF/container.xml"))
-            opf = next(e.get("full-path") for e in cont.iter() if e.tag.endswith("rootfile"))
-            raiz = ET.fromstring(z.read(opf))
-            base = posixpath.dirname(opf)
-            manif = {e.get("id"): e.get("href") for e in raiz.iter() if e.tag.endswith("}item") or e.tag == "item"}
-            caps = []
-            for e in raiz.iter():
-                if e.tag.endswith("itemref") and e.get("idref") in manif:
-                    caps.append(posixpath.normpath(posixpath.join(base, urllib.parse.unquote(manif[e.get("idref")]))))
-        return {"tipo": "epub", "capitulos": caps}
-    if ext == "cbz":
-        with zipfile.ZipFile(ruta) as z:
-            pags = sorted((n for n in z.namelist() if n.rsplit(".", 1)[-1].lower() in IMAGENES), key=lambda n: [
-                int(x) if x.isdigit() else x.lower() for x in re.split(r"(\d+)", n)])
-        return {"tipo": "cbz", "paginas": pags}
-    return {"tipo": "otro"}
-
-
-def parte_de_libro(i, interno, tam_letra=100, oscuro=False):
-    """Un archivo de dentro de un EPUB/CBZ. A los HTML se les añade estilo (tamaño de letra, modo oscuro)."""
-    import zipfile
-    ruta = ruta_de_id(i)
-    with zipfile.ZipFile(ruta) as z:
-        try:
-            datos = z.read(interno)
-        except KeyError:
-            return None, None
-    ext = interno.rsplit(".", 1)[-1].lower()
-    tipo = MIME.get(ext, "application/octet-stream")
-    if ext in ("html", "htm", "xhtml"):
-        estilo = (f"<style>html{{font-size:{int(tam_letra)}% !important}}body{{max-width:46em;margin:0 auto !important;"
-                  "padding:1.2em 1.4em !important;line-height:1.6 !important;font-family:Georgia,'Times New Roman',serif}"
-                  "img,svg{max-width:100% !important;height:auto !important}"
-                  + ("html,body{background:#15171c !important;color:#dcdcdc !important}a{color:#8ab4f8 !important}"
-                     "*{background-color:transparent !important;color:inherit !important}" if oscuro else "") + "</style>")
-        texto = datos.decode("utf-8", "replace")
-        m = re.search(r"</head\s*>", texto, re.I)
-        texto = texto[:m.start()] + estilo + texto[m.start():] if m else estilo + texto
-        datos = texto.encode("utf-8")
-        tipo += "; charset=utf-8"
-    return datos, tipo
 
 
 def abrir_archivo(ruta, carpeta):
@@ -2390,7 +2129,7 @@ def abrir_archivo(ruta, carpeta):
             raise RuntimeError("Ese archivo no es de tus libros.")
     if not os.path.exists(ruta):
         raise RuntimeError("El archivo todavía no está en disco (¿sigue bajando?).")
-    if not carpeta and ruta.rsplit(".", 1)[-1].lower() not in LEIBLES:
+    if not carpeta and ruta.rsplit(".", 1)[-1].lower() not in biblioteca.LEIBLES:
         raise RuntimeError("Por seguridad solo abro formatos de libro; usa «Mostrar en carpeta».")
     import subprocess
     if sys.platform.startswith("win"):
@@ -2405,6 +2144,25 @@ def abrir_archivo(ruta, carpeta):
 
 
 # ----------------------------------------------------------------------------- HTTP local
+
+def pagina_ui():
+    directorio = os.path.join(AQUI, "ui")
+    if not os.path.isdir(directorio):  # LastShelf.exe carries the page already put together (windows/app_zip.py)
+        with open(os.path.join(AQUI, "ui.html"), "rb") as fh:
+            return fh.read()
+
+    def incluir(marca):
+        nombre = marca.group(1).decode("ascii")
+        with open(os.path.join(directorio, nombre), "rb") as fh:
+            return fh.read()
+
+    with open(os.path.join(directorio, "index.html"), "rb") as fh:
+        return re.sub(rb"^<!-- include: ([a-z][a-z0-9.-]*) -->\n", incluir, fh.read(), flags=re.M)
+
+
+# Lo que viene dentro de un libro no puede ejecutar nada en esta página.
+CSP_LIBRO = "default-src 'self' data:; script-src 'none'; object-src 'none'; style-src 'self' 'unsafe-inline' data:; img-src 'self' data:; font-src 'self' data:"
+
 
 class Local(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
@@ -2460,8 +2218,7 @@ class Local(BaseHTTPRequestHandler):
         u = urllib.parse.urlparse(self.path)
         try:
             if u.path in ("/", "/index.html"):
-                with open(os.path.join(AQUI, "ui.html"), "rb") as fh:
-                    return self.responder(fh.read(), tipo="text/html; charset=utf-8")
+                return self.responder(pagina_ui(), tipo="text/html; charset=utf-8")
             if u.path == "/api/info":
                 try:
                     info = remoto("/api/info", timeout=15)
@@ -2510,18 +2267,21 @@ class Local(BaseHTTPRequestHandler):
             if u.path == "/api/tarea":
                 return self.responder(TAREA.estado())
             if u.path == "/api/plan":
-                plan = leer_json("plan.json", None)
-                if not plan:
-                    return self.responder({})
-                viejo = plan.get("reglas") != reglas_finales()  # cambiaste reglas o listas después de calcularlo
-                return self.responder({"resumen": plan.get("resumen"), "creado": plan.get("creado"), "desactualizado": viejo,
-                                       "auto": {k: v for k, v in plan_auto().items() if k != "current"},
-                                       "torrents": [{k: v for k, v in x.items() if k not in ("claves", "libros")}
-                                                    for x in plan["torrents"][:200]]})
+                return self.responder(PLANES.resumen())
+            if u.path == "/api/transferencia":  # velocidad total para la cabecera; la interfaz lo pide cada 5 s
+                return self.responder(transferencia())
             if u.path == "/api/piezas":
                 import motor_piezas as mp
                 m = _MOTOR["m"]
                 e = m.estado() if m else {"torrents": [], "subido_total": 0}
+                md5s = md5_de_piezas(m) if m else {}
+                bloques = {}  # qué bloque de cuántos donas de cada torrent, para nombrarlo en la tabla
+                for k, v in _guardados().items():
+                    h, b = k.split(":")
+                    bloques.setdefault(h.lower(), []).append([int(b), v.get("de") or 1])
+                for x in e["torrents"]:
+                    x["libros_md5"] = md5s.get(x["btih"], [])
+                    x["bloques"] = sorted(bloques.get(x["btih"].lower(), []))
                 e.update(disponible=mp.disponible(), encendido=m is not None, log=_MOTOR["log"][-50:],
                          carpeta=carpeta_piezas())
                 return self.responder(e)
@@ -2544,7 +2304,8 @@ class Local(BaseHTTPRequestHandler):
                     return self.responder({"error": "sin portada"}, 404)
                 return self.responder(r[0], tipo=r[1])
             if u.path.startswith("/api/lector/"):
-                return self.responder(info_lector(u.path.split("/")[3]))
+                ruta = ruta_de_id(u.path.split("/")[3])
+                return self.responder(lector.info_lector(ruta))
             if u.path.startswith("/save/"):  # the book file as a download, for your own reader or from another device
                 ruta = ruta_de_id(u.path.split("/")[2])
                 nombre = os.path.basename(ruta)
@@ -2560,19 +2321,19 @@ class Local(BaseHTTPRequestHandler):
                 return
             if u.path.startswith("/archivo/"):
                 ruta = ruta_de_id(u.path.split("/")[2])
-                ext = tipo_real(ruta)
+                ext = lector.tipo_real(ruta)
                 if ext not in ("pdf", "txt", "imagen", "html", "fb2"):
                     return self.responder({"error": "formato no soportado"}, 415)
                 with open(ruta, "rb") as fh:
                     datos = fh.read()
                 if ext == "fb2":
-                    datos, tipo = fb2_a_html(datos), "text/html; charset=utf-8"
+                    datos, tipo = lector.fb2_a_html(datos), "text/html; charset=utf-8"
                 elif ext == "imagen":
                     tipo = {b"\x89P": "image/png", b"GI": "image/gif", b"RI": "image/webp"}.get(datos[:2], "image/jpeg")
                 elif ext == "html":
                     tipo = "text/html; charset=utf-8"
                 else:
-                    tipo = MIME[ext]
+                    tipo = lector.MIME[ext]
                 self.send_response(200)
                 self.send_header("Content-Type", tipo)
                 self.send_header("Content-Length", str(len(datos)))
@@ -2584,8 +2345,10 @@ class Local(BaseHTTPRequestHandler):
             if u.path.startswith("/libro/"):
                 _, _, i, interno = u.path.split("/", 3)
                 q = urllib.parse.parse_qs(u.query)
-                datos, tipo = parte_de_libro(i, urllib.parse.unquote(interno),
-                                             float((q.get("t") or ["100"])[0]), (q.get("o") or ["0"])[0] == "1")
+                tam = float((q.get("t") or ["100"])[0])
+                oscuro = (q.get("o") or ["0"])[0] == "1"
+                ruta = ruta_de_id(i)
+                datos, tipo = lector.parte_de_libro(ruta, urllib.parse.unquote(interno), tam, oscuro)
                 if datos is None:
                     return self.responder({"error": "no está en el libro"}, 404)
                 self.send_response(200)
@@ -2650,7 +2413,9 @@ class Local(BaseHTTPRequestHandler):
                 return self.responder(comunidad(u.path, b))
             if u.path == "/api/listas":
                 listas = leer_json("listas.json", {"quiero": {}, "no_quiero": {}})
-                md5, lista = b["md5"].lower(), b.get("lista")
+                md5, lista = str(b.get("md5") or "").lower(), b.get("lista")
+                if not re.fullmatch(r"[0-9a-f]{32}", md5):
+                    raise ValueError("md5: 32 caracteres hexadecimales")
                 for k in ("quiero", "no_quiero"):
                     listas.setdefault(k, {}).pop(md5, None)
                 if b.get("accion") != "quitar" and lista in ("quiero", "no_quiero"):
@@ -2679,12 +2444,14 @@ class Local(BaseHTTPRequestHandler):
                 c = config()
                 if b.get("metodo_descarga", "auto") not in METODOS:
                     raise ValueError("download_method: auto, engine, qbittorrent")
-                _HAY_QBIT["ok"] = None  # pudo cambiar la dirección o la clave
-                _MIS_PIEZAS["t"] = 0
                 for k in CONFIG_DEF:
                     if k in b and not (k in ("qbit_clave", "servidor_clave") and b[k] == "•••"):
                         c[k] = b[k]
+                c["donar_gb"] = gb_donar(c.get("donar_gb"))
                 guardar_json("config.json", c)
+                _HAY_QBIT["ok"] = None  # pudo cambiar la dirección o la clave
+                _MIS_PIEZAS["t"] = 0
+                _TRANSFER.update(qb=None, fallo=0)  # /api/transfer vuelve a entrar con lo nuevo
                 inst = (leer_json("instalacion.json", {}) or {}).get("id")
                 if "apodo_en_mapa" in b and inst and c.get("estadisticas_anonimas", False):
                     threading.Thread(target=_sin_error, args=(_avisar_piezas, inst), daemon=True).start()
@@ -2724,29 +2491,22 @@ class Local(BaseHTTPRequestHandler):
             if u.path == "/api/qbit/probar":
                 return self.responder({"version": qbit().version})
             if u.path == "/api/plan/auto":
-                plan_auto(on=bool(b.get("on")), state="downloading" if b.get("on") else "stopped", moved=time.time())
+                PLANES.auto(on=bool(b.get("on")), state="downloading" if b.get("on") else "stopped", moved=time.time())
                 return self.responder({"ok": True})
             if u.path == "/api/plan":
-                TAREA.empezar("Calcular plan", lambda t: tarea_plan(t, bool(b.get("contenedores"))))
+                TAREA.empezar("Calcular plan", lambda t: PLANES.calcular(t, bool(b.get("contenedores"))))
                 return self.responder({"ok": True})
             if u.path == "/api/descargar":
                 nombre = "Enviar a qBittorrent" if metodo(True) == "qbittorrent" else "Descargar libros"
                 n = int(b.get("max_torrents") or 0)
 
-                def enviar(t):
-                    plan = leer_json("plan.json", {})
-                    part = (plan.get("resumen") or {}).get("part")
-                    if not part or n:  # it all fits in one go, or only the first N were asked for
-                        return tarea_descargar(t, n)
-                    if not plan_auto().get("on"):
-                        prev = (plan["resumen"].get("previous_parts") or {}).get("books") or 0
-                        plan_auto(on=True, state="downloading", books=prev, total=part["total_books"] + prev, note="",
-                                  packages=bool(plan["resumen"].get("paquetes_incluidos", {}).get("torrents")))
-                    seguir_plan(t)
-                TAREA.empezar(nombre, enviar)
+                TAREA.empezar(nombre, lambda t: PLANES.enviar(t, n))
                 return self.responder({"ok": True, "tarea": nombre})
             if u.path == "/api/donar":
-                TAREA.empezar("Donar espacio", lambda t: tarea_donar(t, float(b.get("gb") or 0)))
+                gb = gb_donar(b.get("gb"))  # un número >= 0 o 400, antes de empezar nada
+                TAREA.empezar("Donar espacio", lambda t: tarea_donar(t, float(gb)))
+                with contextlib.suppress(OSError):  # se recuerda para la próxima vez; si no se puede, la donación sigue
+                    guardar_json("config.json", dict(leer_json("config.json", {}), donar_gb=gb))
                 return self.responder({"ok": True})
             if u.path == "/api/qbit/quitar":  # sin borrar archivos: deleteFiles=false, siempre
                 h = (b.get("hash") or "").lower()
@@ -3103,8 +2863,8 @@ def main():
         return abrir_en_fondo()
     migrar_datos()
     threading.Thread(target=_latidos, daemon=True).start()
-    threading.Thread(target=_follow_plan, daemon=True).start()
     threading.Thread(target=_follow_mine, daemon=True).start()
+    threading.Thread(target=PLANES.seguir_en_segundo_plano, args=(TAREA,), daemon=True).start()
     threading.Timer(4, lambda: _sin_error(lista_libros)).start()  # «Mis libros» lista antes de que entres
     iniciar(a.puerto, not (a.no_abrir or a.fondo), a.host, a.detached, a.updated)
 

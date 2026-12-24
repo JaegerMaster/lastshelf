@@ -11,7 +11,7 @@ import sys
 
 import prepare
 
-MORE = ("share_mine.py",)
+MORE = ("share_mine.py", "lastshelf_library.py", "lastshelf_plans.py", "lastshelf_reader.py")
 
 
 def main():

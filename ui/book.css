@@ -1,0 +1,28 @@
+/* ficha */
+.ficha{display:grid;grid-template-columns:1fr 220px;gap:28px}
+.comu{margin-top:26px;border-top:1px solid var(--linea, #ddd);padding-top:8px}
+.comu .insignias{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}
+.comu .insignias .chip{margin-left:0;font-size:12.5px;padding:3px 10px}
+.comu .reportar{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 16px}
+.comu .reportar .btn{padding:5px 11px;font-size:13px}
+.comu .reportar .btn.hecho{background:var(--rojo-claro);color:var(--rojo)}
+.comu .coment{padding:10px 0;border-bottom:1px solid var(--linea, #e5e5e5)}
+.comu .coment .quien{font-size:13px;opacity:.75;margin-bottom:3px}
+.comu .coment .quien b{opacity:1}
+.comu .coment .texto{white-space:pre-wrap;word-break:break-word}
+.comu .coment .acciones{display:flex;gap:12px;font-size:13px;margin-top:4px;align-items:center}
+.comu .coment .acciones a{cursor:pointer;opacity:.75}
+.comu .coment .acciones a.on{opacity:1;font-weight:700}
+.comu textarea{width:100%;min-height:76px;font:inherit;padding:8px 10px;border-radius:8px;border:1px solid var(--linea, #ccc);background:inherit;color:inherit;resize:vertical;box-sizing:border-box}
+.comu .unirse{border:1px dashed var(--linea, #ccc);border-radius:10px;padding:14px;margin:10px 0}
+.comu .unirse input{font:inherit;padding:7px 10px;border-radius:8px;border:1px solid var(--linea, #ccc);background:inherit;color:inherit}
+.comu .fila{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.ficha .tapa{flex:none;width:220px;height:330px;border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.18)}
+.ficha h1{font-size:28px;line-height:1.15;margin:4px 0 8px}
+.ficha .linea{font-size:15px;margin:2px 0}
+.ficha .abajo{font-weight:600;margin:10px 0}
+.dl{display:grid;grid-template-columns:180px 1fr;gap:4px 14px;font-size:13.5px}
+.dl dt{color:var(--suave)} .dl dd{margin:0;overflow-wrap:anywhere}
+.textodesc{white-space:pre-line;font-size:14.5px;color:#374151;max-height:280px;overflow:auto}
+.barra-prog{height:7px;background:#e5e7eb;border-radius:999px;overflow:hidden;min-width:90px}
+.barra-prog i{display:block;height:100%;background:var(--azul);border-radius:999px}

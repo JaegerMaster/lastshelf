@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<!-- The Last Shelf · SPDX-License-Identifier: AGPL-3.0-or-later -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Last Shelf</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%20role%3D%22img%22%20aria-label%3D%22The%20Last%20Shelf%22%3E%20%3Ctitle%3EThe%20Last%20Shelf%3C/title%3E%20%3Crect%20x%3D%2242%22%20y%3D%2241%22%20width%3D%2217%22%20height%3D%228%22%20rx%3D%221.5%22%20fill%3D%22%2310b981%22/%3E%20%3Crect%20x%3D%2244%22%20y%3D%2243.5%22%20width%3D%2213%22%20height%3D%221.4%22%20fill%3D%22%23065f46%22%20opacity%3D%22.5%22/%3E%20%3Cg%20transform%3D%22rotate%28-20%2019%2049%29%22%3E%3Crect%20x%3D%2212%22%20y%3D%2223%22%20width%3D%2210%22%20height%3D%2226%22%20rx%3D%221.5%22%20fill%3D%22%233b82f6%22/%3E%20%3Crect%20x%3D%2214%22%20y%3D%2227%22%20width%3D%226%22%20height%3D%221.4%22%20fill%3D%22%231e3a8a%22%20opacity%3D%22.5%22/%3E%3C/g%3E%20%3Crect%20x%3D%2226%22%20y%3D%229%22%20width%3D%2213%22%20height%3D%2240%22%20rx%3D%221.8%22%20fill%3D%22%23f59e0b%22/%3E%20%3Crect%20x%3D%2228.5%22%20y%3D%2214%22%20width%3D%228%22%20height%3D%222%22%20fill%3D%22%2378350f%22%20opacity%3D%22.55%22/%3E%20%3Crect%20x%3D%2228.5%22%20y%3D%2241%22%20width%3D%228%22%20height%3D%222%22%20fill%3D%22%2378350f%22%20opacity%3D%22.55%22/%3E%20%3Crect%20x%3D%224%22%20y%3D%2249%22%20width%3D%2256%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%23a16207%22/%3E%20%3Crect%20x%3D%228%22%20y%3D%2255%22%20width%3D%224%22%20height%3D%225%22%20rx%3D%221%22%20fill%3D%22%23854d0e%22/%3E%20%3Crect%20x%3D%2252%22%20y%3D%2255%22%20width%3D%224%22%20height%3D%225%22%20rx%3D%221%22%20fill%3D%22%23854d0e%22/%3E%20%3C/svg%3E">
+<style>
+<!-- include: base.css -->
+<!-- include: search.css -->
+<!-- include: book.css -->
+<!-- include: components.css -->
+<!-- include: library.css -->
+<!-- include: reader.css -->
+<!-- include: kit.css -->
+<!-- include: theme.css -->
+<!-- include: download.css -->
+</style>
+</head>
+<body>
+<!-- iconos: un solo trazo (1.8, puntas redondas), se usan con ico("nombre") o <svg class="i"><use href="#i-nombre"/></svg> -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/></symbol>
+  <symbol id="i-rules" viewBox="0 0 24 24"><path d="M4 6h10M4 12h6M4 18h12"/><circle cx="18" cy="6" r="2"/><circle cx="14" cy="12" r="2"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6.5A2.5 2.5 0 0 0 4 21.5v-2Z"/><path d="M19 17v4H6.5"/></symbol>
+  <symbol id="i-read" viewBox="0 0 24 24"><path d="M2 5h6a4 4 0 0 1 4 4v11a3 3 0 0 0-3-3H2V5Z"/><path d="M22 5h-6a4 4 0 0 0-4 4v11a3 3 0 0 1 3-3h7V5Z"/></symbol>
+  <symbol id="i-books" viewBox="0 0 24 24"><rect x="3" y="4" width="4" height="16" rx="1"/><rect x="9" y="4" width="4" height="16" rx="1"/><path d="m15 5.5 3.6-1 3 14.5-3.6 1Z"/></symbol>
+  <symbol id="i-comic" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 12h18M11 3v9M14 12v9"/></symbol>
+  <symbol id="i-news" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h10M7 12h10M7 16h6"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8l-5-5Z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8l-5-5Z"/><path d="M14 3v5h5"/></symbol>
+  <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></symbol>
+  <symbol id="i-flask" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3M7.5 14h9"/></symbol>
+  <symbol id="i-audio" viewBox="0 0 24 24"><path d="M4 18v-6a8 8 0 0 1 16 0v6"/><rect x="3" y="14" width="4" height="7" rx="1.5"/><rect x="17" y="14" width="4" height="7" rx="1.5"/></symbol>
+  <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.4M12 17h.01"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3Z"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></symbol>
+  <symbol id="i-disk" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 14h18M7 17h.01M11 17h.01"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6Z"/></symbol>
+  <symbol id="i-pkg" viewBox="0 0 24 24"><path d="m21 8-9-5-9 5v8l9 5 9-5V8Z"/><path d="m3 8 9 5 9-5M12 13v8"/></symbol>
+  <symbol id="i-puzzle" viewBox="0 0 24 24"><path d="M10 5a2 2 0 1 1 4 0v1h4v4h-1a2 2 0 1 0 0 4h1v4H6v-4h1a2 2 0 1 0 0-4H6V6h4V5Z"/></symbol>
+  <symbol id="i-magnet" viewBox="0 0 24 24"><path d="M5 4h4v7a3 3 0 0 0 6 0V4h4v7a7 7 0 0 1-14 0V4Z"/><path d="M5 8h4M15 8h4"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2 20h20L12 3Z"/><path d="M12 10v4M12 17h.01"/></symbol>
+  <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-4 2.5-5 .3 1.7 1 2.7 2 3 .5-3-.5-5.5.5-8Z"/></symbol>
+  <symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v12m0 0-5-5m5 5 5-5M5 20h14"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 20V8m0 0-5 5m5-5 5 5M5 4h14"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+  <symbol id="i-sup" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></symbol>
+  <symbol id="i-sdown" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3Z"/></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24"><path d="m9 4-6 2v14l6-2 6 2 6-2V4l-6 2-6-2Z"/><path d="M9 4v14M15 6v14"/></symbol>
+  <symbol id="i-open" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-eyeoff" viewBox="0 0 24 24"><path d="m3 3 18 18M10.6 5.1Q11.3 5 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/></symbol>
+  <symbol id="i-sprout" viewBox="0 0 24 24"><path d="M12 21v-9"/><path d="M12 12C12 8 9 5 4 5c0 4 3 7 8 7Z"/><path d="M12 14c0-4 3-7 8-7 0 4-3 7-8 7Z"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4V5Z"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+  <symbol id="i-peers" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.5a5 5 0 0 1 5 5.5"/></symbol>
+  <symbol id="i-building" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="1"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M10 21v-4h4v4"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M15 8l2 2"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/></symbol>
+  <symbol id="i-auto" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18a9 9 0 0 0 0-18Z" fill="currentColor"/></symbol>
+</svg>
+<header><div class="barra">
+  <a class="logo" href="#search"><i></i><span id="nombre">The Last Shelf</span></a>
+  <nav id="nav">
+    <a href="#search" data-p="buscar" data-t="nav.buscar">Buscar</a>
+    <a href="#download" data-p="descargar" class="local" data-t="nav.descargar">Descargas</a>
+    <a href="#rules" data-p="reglas" class="local" data-t="nav.reglas">Reglas</a>
+    <a href="#library" data-p="mis" class="local" data-t="nav.mis">Mis libros</a>
+    <a href="#keeping" data-p="guardo" class="local" data-t="nav.guardo">Lo que guardo</a>
+    <a href="#settings" data-p="ajustes" class="local" data-t="nav.ajustes">Ajustes</a>
+  </nav>
+  <div class="derecha">
+    <a class="vel-cab local oculto" id="vel-cab" href="#download"></a>
+    <div class="estado" id="estado"><span class="punto"></span>…</div>
+    <a class="pastilla local" id="estado-qbit" href="#settings"><span class="punto"></span><span class="txt" data-t="qb.revisando">qBittorrent…</span></a>
+    <button class="icono-btn local" id="ayuda" type="button" data-tt="bv.ayuda">?</button>
+    <button class="icono-btn" id="tema" type="button" title="Tema"></button>
+    <label class="idioma" title="Idioma / Language"><svg class="i" aria-hidden="true"><use href="#i-globe"/></svg><span id="idioma-cod" aria-hidden="true">ES</span><select id="idioma" aria-label="Idioma / Language"><option value="es">Español</option><option value="en">English</option><option value="pt">Português</option></select></label>
+  </div>
+</div></header>
+<div class="update-bar oculto" id="update-bar" role="status"><span id="update-text"></span> <button class="btn pri" id="update-go" type="button"></button> <a id="update-page" target="_blank" rel="noopener" data-t="up.page"></a> <button class="enlace" id="update-later" type="button" data-t="up.later"></button></div>
+
+<main>
+<!-- include: search.html -->
+<!-- include: book.html -->
+<!-- include: rules.html -->
+<!-- include: download.html -->
+<!-- include: library.html -->
+<!-- include: reader.html -->
+<!-- include: keeping.html -->
+<!-- include: settings.html -->
+</main>
+<footer class="pie"><p data-th="pie.gracias"></p><p data-th="pie.aviso"></p><p class="oculto" id="pie-apoyo"><a href="#" id="abrir-apoyo"><svg class="i" aria-hidden="true"><use href="#i-heart"/></svg> <span data-t="apoyo.enlace">Apoya a Last Shelf</span></a></p></footer>
+
+<!-- APOYAR AL PROYECTO (dinero; aparte de «Dona espacio») -->
+<div id="apoyo" class="modal oculto" role="dialog" aria-modal="true" aria-labelledby="apoyo-titulo">
+  <div class="modal-caja">
+    <button class="x modal-x" id="apoyo-cerrar" type="button" data-tt="bv.cerrar">×</button>
+    <h2 id="apoyo-titulo"><svg class="i" aria-hidden="true"><use href="#i-heart"/></svg> <span data-t="apoyo.titulo">Apoya a Last Shelf</span></h2>
+    <p class="gris" data-t="apoyo.intro"></p>
+    <div id="apoyo-lista"></div>
+    <p class="gris peq" data-t="apoyo.nota"></p>
+  </div>
+</div>
+
+<!-- BIENVENIDA / GUÍA RÁPIDA -->
+<div id="bienvenida" class="modal oculto" role="dialog" aria-modal="true" aria-labelledby="bv-titulo">
+  <div class="modal-caja">
+    <button class="x modal-x" id="bv-cerrar" type="button" data-tt="bv.cerrar">×</button>
+    <span class="logo"><i></i></span>
+    <h2 id="bv-titulo" data-t="bv.titulo">¡Hola! Te damos la bienvenida</h2>
+    <p class="gris" style="margin:0" data-t="bv.intro"></p>
+    <ol class="pasos">
+      <li class="qb"><span class="paso-n">1</span><div><b data-t="bv.p1.t"></b><p data-th="bv.p1"></p></div></li>
+      <li class="qb"><span class="paso-n">2</span><div><b data-t="bv.p2.t"></b><p data-th="bv.p2"></p><span id="bv-qbit"></span></div></li>
+      <li><span class="paso-n">3</span><div><b data-t="bv.p3.t"></b><p data-th="bv.p3"></p></div></li>
+    </ol>
+    <div class="modal-pie">
+      <button class="btn" id="bv-ajustes" type="button" data-t="bv.ajustes">Ir a Ajustes</button>
+      <button class="btn pri" id="bv-buscar" type="button" data-t="bv.buscar">Empezar a buscar</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+<!-- include: translations.js -->
+<!-- include: shared.js -->
+<!-- include: search.js -->
+<!-- include: book.js -->
+<!-- include: community.js -->
+<!-- include: keeping.js -->
+<!-- include: account.js -->
+<!-- include: rules.js -->
+<!-- include: download.js -->
+
+<!-- include: library.js -->
+
+<!-- include: reader.js -->
+
+<!-- include: settings.js -->
+<!-- include: startup.js -->
+</script>
+</body>
+</html>

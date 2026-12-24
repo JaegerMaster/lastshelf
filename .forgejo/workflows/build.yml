@@ -22,6 +22,7 @@ jobs:
         run: |
           set -e; cd src
           wine python -m pip install -q --disable-pip-version-check "libtorrent==2.1.3.0" "certifi==2026.11.20"
+          wine python windows/one_page.py   # ui.html: the page put together from ui/
           wine python windows/prepare.py build
           wine python windows/app_zip.py build
           cd build
@@ -82,7 +83,8 @@ jobs:
           git -c http.extraHeader="Authorization: token ${{ github.token }}" clone -q "${{ github.server_url }}/${{ github.repository }}.git" src
           cd src && git checkout -q "${{ github.sha }}"
           V="${{ github.ref_name }}"; N="lastshelf-$V"
-          mkdir -p "../$N" && cp lastshelf.py lastshelf_nucleo.py motor_piezas.py share_mine.py ui.html lastshelf.sh LastShelf.bat README.md README.es.md LICENSE "../$N/"
+          mkdir -p "../$N" && cp -R lastshelf.py lastshelf_nucleo.py lastshelf_library.py lastshelf_plans.py \
+            lastshelf_reader.py motor_piezas.py share_mine.py ui lastshelf.sh LastShelf.bat README.md README.es.md LICENSE "../$N/"
           cd .. && tar czf "$N.tar.gz" "$N" && zip -qr "$N.zip" "$N"
           sha256sum "$N.tar.gz" "$N.zip" | tee "$N.sha256"
 

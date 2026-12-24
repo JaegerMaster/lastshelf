@@ -1,0 +1,35 @@
+<!-- MIS LIBROS: todo lo que tienes, con lector -->
+<section id="p-mis" class="oculto">
+  <div class="mis-cab">
+    <h1 data-t="nav.mis">Mis libros</h1>
+    <input type="search" id="mis-filtro" data-tp="mis.filtro">
+    <select id="mis-origen"><option value="" data-t="mis.o.todo">Todo</option><option value="qbittorrent">qBittorrent</option><option value="motor" data-t="mis.o.motor">Motor propio</option><option value="piezas" data-t="mis.o.piezas">Por piezas</option><option value="donado" data-t="mis.o.donado">Donados</option><option value="carpeta" data-t="mis.o.carpetas">Mis carpetas</option></select>
+    <select id="mis-motivo"><option value="" data-t="mis.m.todo">¿Por qué lo tengo?</option><option value="quiero" data-t="mis.m.quiero">Los que quise</option><option value="reglas" data-t="mis.m.reglas">Por mis reglas</option><option value="extra" data-t="mis.m.extra">Extras</option><option value="donado" data-t="mis.m.donado">Donados</option><option value="carpeta" data-t="mis.m.carpeta">Mis carpetas</option></select>
+    <select id="mis-formato"></select>
+    <select id="mis-estado"><option value="" data-t="mis.e.todo">Cualquier estado</option><option value="listo" data-t="mis.e.listo">Listos</option><option value="bajando" data-t="mis.e.bajando">Bajando</option></select>
+    <div class="seg"><button type="button" data-vista-mis="estante" data-tt="mis.v.estante"><svg class="i" aria-hidden="true"><use href="#i-grid"/></svg></button><button type="button" data-vista-mis="lista" data-tt="mis.v.lista"><svg class="i" aria-hidden="true"><use href="#i-list"/></svg></button></div>
+  </div>
+  <div class="mis-bar">
+    <span class="gris peq" id="mis-resumen"></span>
+    <span style="margin-left:auto"></span>
+    <button class="btn chico" id="mis-carpetas-btn"><svg class="i" aria-hidden="true"><use href="#i-folder"/></svg><span data-t="mis.carpetas">Mis carpetas</span></button>
+    <button class="btn chico" id="mis-renombrar" data-t="mis.renombrar" data-tt="mis.renombrar.ayuda">Poner nombres legibles</button>
+    <button class="btn chico" id="mis-csv" data-t="mis.csv">Exportar CSV</button>
+    <button class="btn chico" id="mis-recargar" data-t="mis.actualizar">Actualizar</button>
+  </div>
+  <div class="gris peq mis-extras" id="mis-extras"></div>
+  <div class="caja oculto" id="mis-carpetas">
+    <p class="gris peq" style="margin-top:0" data-t="mis.carpetas.ayuda"></p>
+    <div id="mis-carpetas-lista"></div>
+    <div class="busca" style="margin-top:8px"><input type="text" id="mis-carpeta-nueva" data-tp="inv.ph"><button class="btn pri" id="mis-carpeta-add" data-t="mis.carpeta.add">Añadir</button></div>
+    <div id="share-mine" class="oculto" style="margin-top:16px;border-top:1px solid var(--linea);padding-top:14px">
+      <b><svg class="i" aria-hidden="true"><use href="#i-heart"/></svg> <span data-t="sm.t"></span></b>
+      <p class="gris peq" data-t="sm.p"></p>
+      <div id="sm-state" role="status"></div>
+      <div class="botonera" style="margin-top:10px"><button class="btn pri" id="sm-go" type="button"></button> <button class="btn" id="sm-scan" type="button"></button> <span id="sm-msg" class="peq gris"></span></div>
+    </div>
+  </div>
+  <div id="mis-avisos"></div>
+  <div id="mis-lista"></div>
+</section>
+

@@ -89,7 +89,7 @@ Español, English y Português; modo claro y oscuro.
 ```mermaid
 flowchart LR
     A["🔎 Buscar<br>157M registros"] --> B["✅ Elegir<br>libros o reglas"]
-    B --> C["🧮 Plan<br>qué torrents, qué archivos"]
+    B --> C["🧮 Buscar fuentes<br>qué torrents, qué archivos"]
     C --> D["⬇ Motor propio o qBittorrent<br>solo esos archivos"]
     C --> E["🧩 Motor de piezas<br>libros dentro de paquetes"]
     D --> F["📖 Leer<br>y seguir compartiendo"]
@@ -130,7 +130,7 @@ y el programa lo usará; tú eliges en **Ajustes**.
 Se abre en tu navegador en http://127.0.0.1:8765. Después:
 
 1. **Buscar** y marca libros con **Quiero**, o pon **Reglas**.
-2. **Descargar** → *Calcular plan* → descargar.
+2. **Descargas** → *Buscar fuentes* → *Bajar N libros*.
 3. Lee y organiza todo en **Mis libros**.
 
 En Windows no tiene ventana, solo un icono junto al reloj: un clic abre la página, y clic derecho → **Cerrar** lo

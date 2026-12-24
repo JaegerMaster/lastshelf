@@ -1,0 +1,100 @@
+/* ================================================================ reglas */
+const CONDS = {
+  tipo: "ficcion, no_ficcion, libro, comic, revista, norma, partitura, articulo, audiolibro, otro",
+  idioma: "es, en, fr…", formato: "epub, pdf, mobi…", autor: "Asimov, Le Guin", titulo: "", serie: "Discworld",
+  editorial: "", texto: "fundacion imperio", isbn: "978…", coleccion: "lgli, lgrs, zlib, upload, ia…", torrent: "libgen_li_comics",
+  anio_min: "", anio_max: "", tamano_min_mb: "", tamano_max_mb: "", md5: "",
+};
+const NUMERICAS = new Set(["anio_min","anio_max","tamano_min_mb","tamano_max_mb"]);
+async function cargarReglas() { REGLAS = await api("/api/rules"); pintarReglas(); cargarCoinciden(); }
+function pintarReglas() {
+  const nuevo = sec => `<button class="btn chico" type="button" data-add="${sec}">${esc(t("reglas.nueva"))}</button>`;
+  cabsFijas($("#p-reglas"), Object.fromEntries(["incluir","excluir","siempre"].map(s => ["r-" + s, esc(t("p.r.n", {n: (REGLAS[s] || []).length}))])),
+    {"r-incluir": nuevo("incluir"), "r-excluir": nuevo("excluir"), "r-siempre": nuevo("siempre")});
+  pintarCoinciden();
+  for (const sec of ["incluir","excluir","siempre"]) {
+    $("#r-" + sec).innerHTML = (REGLAS[sec] || []).map((r, i) => `<div class="regla" data-sec="${sec}" data-i="${i}">
+      ${Object.entries(r).map(([k, v]) => `<div class="cond">
+        <select data-campo>${Object.keys(CONDS).map(ck => `<option value="${ck}" ${ck === k ? "selected" : ""}>${esc(t("c." + ck))}</option>`).join("")}</select>
+        <input type="text" data-valor value="${esc(Array.isArray(v) ? v.join(", ") : v)}" placeholder="${esc(CONDS[k] ?? "")}">
+        <button class="ib" type="button" data-quitar-cond title="${esc(t("reglas.quitar_cond"))}">${ico("x")}</button></div>`).join("")}
+      <button class="btn chico" data-mas-cond>${esc(t("reglas.mas"))}</button> <button class="btn chico" data-quitar-regla>${esc(t("reglas.borrar"))}</button></div>`).join("")
+      || `<p class="gris peq">${esc(t("reglas.ninguna"))}</p>`;
+  }
+}
+function leerReglasDelFormulario() {
+  const out = {incluir:[], excluir:[], siempre:[]};
+  document.querySelectorAll("#p-reglas .regla").forEach(div => {
+    const r = {};
+    div.querySelectorAll(".cond").forEach(c => {
+      const k = c.querySelector("[data-campo]").value, v = c.querySelector("[data-valor]").value.trim();
+      r[k] = !v ? "" : NUMERICAS.has(k) ? +v : v.split(",").map(x => x.trim()).filter(Boolean);
+    });
+    out[div.dataset.sec].push(r);
+  });
+  return out;
+}
+$("#p-reglas").addEventListener("click", e => {
+  const add = e.target.closest("[data-add]");
+  if (add) { REGLAS = leerReglasDelFormulario(); REGLAS[add.dataset.add].push({autor: ""}); pintarReglas(); return; }
+  const div = e.target.closest(".regla"); if (!div) return;
+  REGLAS = leerReglasDelFormulario();
+  const r = REGLAS[div.dataset.sec][+div.dataset.i] || {};
+  if (e.target.closest("[data-quitar-regla]")) REGLAS[div.dataset.sec].splice(+div.dataset.i, 1);
+  else if (e.target.closest("[data-mas-cond]")) { const libre = Object.keys(CONDS).find(k => !(k in r)); if (libre) r[libre] = ""; }
+  else if (e.target.closest("[data-quitar-cond]")) delete r[e.target.closest(".cond").querySelector("[data-campo]").value];
+  else return;
+  pintarReglas();
+});
+$("#p-reglas").addEventListener("change", e => { if (e.target.matches("[data-campo]")) e.target.nextElementSibling.placeholder = CONDS[e.target.value] ?? ""; });
+/* Libros que encajan con tus reglas: los del plan (/api/plan «libros») que no están en «Quiero».
+   El título sale de Mis libros si ya lo tienes; si no, solo se sabe el md5. */
+let COINCIDEN = null;  // {plan, libreria: {md5: entrada de /api/library}}
+async function cargarCoinciden() {
+  const [plan, lib] = await Promise.all([api("/api/plan").catch(() => ({})), api("/api/library").catch(() => ({libros: []}))]);
+  const libreria = {};
+  for (const x of lib.libros || []) { const m = (x.libro?.md5 || x.md5_calc || "").toLowerCase(); if (m) libreria[m] = x; }
+  COINCIDEN = {plan, libreria}; pintarCoinciden();
+}
+function filasCoinciden() {
+  const {plan, libreria} = COINCIDEN, quiero = new Set(Object.keys(LISTAS.quiero).map(m => m.toLowerCase()));
+  const no = new Set(Object.keys(LISTAS.no_quiero).map(m => m.toLowerCase()));
+  return Object.entries(plan.libros || {}).filter(([m]) => !quiero.has(m) && !no.has(m)).map(([md5, p]) => {
+    const x = libreria[md5], l = x?.libro || {};
+    return {md5, p, x, titulo: l.titulo || (x ? x.archivo.replace(/\.[^.]+$/, "") : ""), autor: l.autor || "", bytes: p.bytes || x?.tamano || 0};
+  });
+}
+const rangoCoincide = f => f.x ? 3 : {listo: 2, paquete: 1}[f.p.estado] ?? 0;  // sin torrent primero, lo que tienes al final
+const estadoCoincide = f => f.x ? estado("ok", t("p.r.e.tengo")) : f.p.estado === "sin_torrent" ? estado("mal", t("p.r.e.sin"))
+  : estado("gris", t(f.p.estado === "paquete" ? "p.r.e.paquete" : "p.r.e.listo"));
+function pintarCoinciden() {
+  const sec = $("#r-libros"); if (!sec || !COINCIDEN) return;
+  const fs = filasCoinciden();
+  ponerCab(sec, {id: "r-libros", icono: "books", titulo: t("p.r.libros"), resumen: fs.length ? esc(t("p.r.libros.res", {n: miles(fs.length)})) : ""});
+  $("#r-libros-aviso").innerHTML = fs.length ? "" : aviso2("idle", t("p.r.vacio"), t("p.r.vacio.p"), `<a class="btn" href="#download">${ico("search")}${esc(t("p.r.ir"))}</a>`);
+  if (!fs.length) { $("#t-r-libros").innerHTML = ""; return; }
+  tablaOrdenable({id: "t-r-libros", nombre: t("p.libros"), limite: 10, clave: f => f.md5, filas: fs, porDefecto: (a, b) => rangoCoincide(a) - rangoCoincide(b),
+    cols: [
+      {k: "t", titulo: t("p.r.c.libro"), orden: f => norm(f.titulo || f.md5), html: f => `<a class="corta" href="#book/${esc(f.md5)}" title="${esc(f.titulo || f.md5)}">${f.titulo ? esc(f.titulo) : `<span class="mono peq">${esc(f.md5)}</span>`}</a>${f.autor ? `<div class="gris peq corta" title="${esc(f.autor)}">${esc(f.autor)}</div>` : ""}`},
+      {k: "c", titulo: t("p.r.c.de"), orden: f => norm(f.p.coleccion), html: f => f.p.coleccion ? `${esc(f.p.coleccion)}<div class="mono peq gris corta" title="${esc(f.p.ruta || "")}">${esc(nombreCorto(nombreArchivo(f.p.ruta)))}</div>` : ""},
+      {k: "b", titulo: t("tabla.tamano"), num: true, orden: f => f.bytes, html: f => f.bytes ? esc(humanoE(f.bytes)) : ""},
+      {k: "e", titulo: t("p.c.estado"), orden: rangoCoincide, html: estadoCoincide},
+      {k: "x", titulo: "", html: f => `<button class="ib" type="button" data-no-coincide="${esc(f.md5)}" title="${esc(t("p.no"))}" aria-label="${esc(t("p.no"))}">${ico("ban")}</button>`},
+    ]});
+}
+$("#t-r-libros").addEventListener("click", async e => {
+  const b = e.target.closest("[data-no-coincide]"); if (!b) return;
+  const f = filasCoinciden().find(x => x.md5 === b.dataset.noCoincide); if (!f) return;
+  b.disabled = true;
+  try { LISTAS = await api("/api/lists", {md5: f.md5, lista: "no_quiero", accion: "poner", desc: [f.titulo, f.autor].filter(Boolean).join(" — ").slice(0, 120) || f.md5}); }
+  catch (err) { b.disabled = false; return aviso(err.message); }
+  aviso(t("p.ok.no")); pintarCoinciden();
+});
+$("#guardar-reglas").onclick = async () => {
+  try {
+    const r = leerReglasDelFormulario();
+    for (const s in r) r[s] = r[s].map(x => Object.fromEntries(Object.entries(x).filter(([, v]) => v !== "" && !(Array.isArray(v) && !v.length)))).filter(x => Object.keys(x).length);
+    REGLAS = await api("/api/rules", r); pintarReglas(); $("#reglas-msg").textContent = t("reglas.guardadas"); aviso(t("reglas.guardadas"));
+  } catch (e) { $("#reglas-msg").textContent = e.message; }
+};
+
