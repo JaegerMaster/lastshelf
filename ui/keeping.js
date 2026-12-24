@@ -51,7 +51,7 @@ const SE_GU = {};  // btih -> seeders de hoy (null = no se sabe)
 let GU_XS = [];
 function pintarCabGuardo(xs, bytes) {
   const sec = $("#gu-sec");
-  ponerCab(sec, {id: "gu-torr", icono: "puzzle", titulo: t("p.gu.torrents"), resumen: xs.length ? esc(t("p.gu.res", {n: miles(xs.length), b: humanoE(bytes)})) : ""});
+  ponerCab(sec, {id: "gu-torr", icono: "puzzle", titulo: t("p.gu.torrents"), resumen: xs.length ? esc(tn("p.gu.res", xs.length, {b: humanoE(bytes)})) : ""});
 }
 // riesgo según los seeders de hoy: rojo = 1, ámbar = pocos, verde = bien
 const riesgoGuardo = se => se == null ? "" : estado(se <= 1 ? "mal" : se <= 3 ? "ojo" : "ok", t(se <= 1 ? "gu.se.raro" : se <= 3 ? "gu.se.pocos" : "gu.se.bien", {n: se}));

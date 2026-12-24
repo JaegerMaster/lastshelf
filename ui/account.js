@@ -12,9 +12,9 @@ async function pintarCuentaAjustes() {
     <p class="gris peq" style="margin:0 0 12px">${esc(t("com.unirse.p"))}</p>
     <div class="co-dos">
       <div class="co-op"><b>${esc(t("co.nuevo"))}</b><span class="gris peq">${esc(t("co.nuevo.p"))}</span>
-        <div class="fila"><input id="aj-com-apodo" maxlength="24" placeholder="${esc(t("com.apodo"))}" style="flex:1;min-width:0"><button class="btn pri" id="aj-com-crear">${esc(t("com.crear"))}</button></div></div>
+        <div class="fila"><input type="text" id="aj-com-apodo" maxlength="24" placeholder="${esc(t("com.apodo"))}" style="flex:1;min-width:0"><button class="btn pri" id="aj-com-crear">${esc(t("com.crear"))}</button></div></div>
       <div class="co-op"><b>${esc(t("co.ya"))}</b><span class="gris peq">${esc(t("co.ya.p"))}</span>
-        <div class="fila"><input id="aj-com-token" placeholder="tls_…" style="flex:1;min-width:0" class="mono"><button class="btn" id="aj-com-usar">${esc(t("com.usar"))}</button></div></div>
+        <div class="fila"><input type="text" id="aj-com-token" placeholder="tls_…" style="flex:1;min-width:0" class="mono"><button class="btn" id="aj-com-usar">${esc(t("com.usar"))}</button></div></div>
     </div>
     <p class="gris peq" style="margin:12px 0 0">${ico("lock")} ${esc(t("co.privado"))}</p>` : `
     <div class="co-yo"><span class="co-av">${esc((yo.apodo || "?").slice(0, 1).toUpperCase())}</span>

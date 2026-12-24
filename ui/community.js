@@ -21,8 +21,8 @@ async function pintarComunidad(md5) {
         ${c.mio ? `<a data-com-editar>${esc(t("com.editar"))}</a><a data-com-borrar>${esc(t("com.borrar"))}</a>` : (cuenta ? `<a data-com-marcar>${esc(t("com.marcar"))}</a>` : "")}
       </div></div>`).join("");
   const unirse = `<div class="unirse"><b>${esc(t("com.unirse.t"))}</b><p class="gris" style="margin:4px 0 0">${esc(t("com.unirse.p"))}</p>
-      <div class="fila"><input id="com-apodo" maxlength="24" placeholder="${esc(t("com.apodo"))}"><button class="btn pri" id="com-crear">${esc(t("com.crear"))}</button></div>
-      <div class="fila"><input id="com-token" placeholder="tls_…" style="flex:1;min-width:200px"><button class="btn" id="com-usar">${esc(t("com.usar"))}</button></div></div>`;
+      <div class="fila"><input type="text" id="com-apodo" maxlength="24" placeholder="${esc(t("com.apodo"))}" style="flex:1;min-width:0;max-width:320px"><button class="btn pri" id="com-crear">${esc(t("com.crear"))}</button></div>
+      <div class="fila"><input type="text" id="com-token" placeholder="tls_…" style="flex:1;min-width:200px"><button class="btn" id="com-usar">${esc(t("com.usar"))}</button></div></div>`;
   caja.innerHTML = `${cabSeccion({id: "f-com", icono: "chat", titulo: t("com.titulo")})}
     ${insig ? `<div class="insignias">${insig}</div>` : ""}
     <div class="gris" style="font-size:14px">${esc(t("com.algo_mal"))}</div>

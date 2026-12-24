@@ -2027,6 +2027,10 @@ def _mis_libros(rapido=False):
         _guardar_cada(_META_ARCHIVO, "metas_archivo.json", 0)
     _MIS["rutas"] = {x["ruta"] for x in libros}
     _MIS["por_id"] = {x["id"]: x["ruta"] for x in libros}
+    # the id comes from the path, and a finished book gets a readable name: remember which one each id was
+    archivo = {(x["hash"], x["indice"]): x["ruta"] for x in libros if x.get("hash") and x.get("indice") is not None}
+    _MIS.setdefault("archivo_id", {}).update({_id_ruta(r): k for k, r in archivo.items()})
+    _MIS["por_archivo"] = archivo
     libros.sort(key=lambda x: ((x["libro"] or {}).get("titulo") or x["archivo"]).lower())
     return libros, avisos, pend
 
@@ -2078,10 +2082,17 @@ def lista_libros(fresca=False):
 
 # ----------------------------------------------------------------------------- archivos locales
 
+_BUSCA_ID = {"lock": threading.Lock(), "t": 0}
+
+
 def ruta_de_id(i):
-    if i not in _MIS.get("por_id", {}):
-        _mis_libros(rapido=True)
     ruta = _MIS.get("por_id", {}).get(i)
+    if not ruta or not os.path.exists(ruta):
+        with _BUSCA_ID["lock"]:  # many covers ask at once: look again only once
+            if time.time() - _BUSCA_ID["t"] > 3 or not _MIS.get("por_id"):
+                _mis_libros(rapido=True)
+                _BUSCA_ID["t"] = time.time()
+        ruta = _MIS["por_id"].get(i) or _MIS["por_archivo"].get(_MIS["archivo_id"].get(i))
     if not ruta or not os.path.exists(ruta):
         raise RuntimeError("Ese libro no está (¿sigue bajando o lo moviste?).")
     return ruta

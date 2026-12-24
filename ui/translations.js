@@ -248,9 +248,9 @@ Object.assign(TXT.es, {"mis.m.todo":"¿Por qué lo tengo? (todo)","mis.m.quiero"
 Object.assign(TXT.en, {"mis.m.todo":"Why do I have it? (all)","mis.m.quiero":"The ones I wanted","mis.m.reglas":"From my rules","mis.m.extra":"Extras (came in the pieces)","mis.m.donado":"Donated (whole torrents)","mis.m.carpeta":"My folders"});
 Object.assign(TXT.pt, {"mis.m.todo":"Por que eu tenho? (tudo)","mis.m.quiero":"Os que eu quis","mis.m.reglas":"Pelas minhas regras","mis.m.extra":"Extras (vieram nas peças)","mis.m.donado":"Doados (torrents inteiros)","mis.m.carpeta":"Minhas pastas"});
 TXT.es["pie.gracias"] = "<b>Gracias</b> a Anna's Archive, Library Genesis, Z-Library, Sci-Hub y a toda la gente que siembra: su trabajo y los datos que hicieron públicos hacen posible Last Shelf.";
-Object.assign(TXT.en, {"sm.t": "Share these books", "sm.p": "Last Shelf can share the books in your folders from where they are, without downloading them again. It only reads your files: it never changes, moves or deletes them. Everyone who looks for those books will be able to download them from you.", "sm.scan": "See what can be shared", "sm.again": "Look again", "sm.start": "Start sharing", "sm.stop": "Stop sharing", "sm.read": "Reading your books… {n} of {m}", "sm.find": "Looking for your books in the catalog…", "sm.torrents": "Checking torrents… {n} of {m}", "sm.start_": "Starting… {n} of {m}", "sm.ready": "{c} of your {b} books can be shared.", "sm.edges": "To share them whole, {x} will be downloaded: pieces that your books share with others. It is kept apart, not in your folders.", "sm.noedges": "Nothing has to be downloaded.", "sm.none": "None of your {b} books can be shared this way for now.", "sm.small": "{n} more are in torrents with pieces much bigger than the book, so they are not worth it.", "sm.left": "{n} more are left for later: up to 500 torrents are shared at the same time, starting with the ones closest to disappearing.", "sm.on": "Sharing {b} books from your folders ({s}) in {t} torrents.", "sm.checking": "Checking your files in {n} torrents…", "sm.left_": "Still to download: {x}.", "sm.up": "Uploading {u}/s · {p} people connected", "sm.missing": "{n} files are no longer there: put them back or they will not be shared.", "sm.stopq": "Stop sharing the books in your folders?\n\nYour books stay as they are. Only the pieces that were downloaded to complete them are deleted.", "sm.folder": "Add a folder first."});
-Object.assign(TXT.es, {"sm.t": "Comparte estos libros", "sm.p": "Last Shelf puede compartir los libros de tus carpetas desde donde están, sin volver a bajarlos. Solo lee tus archivos: nunca los cambia, mueve ni borra. Cualquiera que busque esos libros podrá bajarlos de ti.", "sm.scan": "Ver cuáles se pueden compartir", "sm.again": "Buscar otra vez", "sm.start": "Empezar a compartir", "sm.stop": "Dejar de compartir", "sm.read": "Leyendo tus libros… {n} de {m}", "sm.find": "Buscando tus libros en el catálogo…", "sm.torrents": "Revisando torrents… {n} de {m}", "sm.start_": "Empezando… {n} de {m}", "sm.ready": "Se pueden compartir {c} de tus {b} libros.", "sm.edges": "Para compartirlos completos se van a bajar {x}: pedazos que tus libros comparten con otros. Se guardan aparte, no en tus carpetas.", "sm.noedges": "No hay que bajar nada.", "sm.none": "Por ahora ninguno de tus {b} libros se puede compartir así.", "sm.small": "Otros {n} están en torrents con pedazos mucho más grandes que el libro, así que no vale la pena.", "sm.left": "Otros {n} quedan para después: se comparten hasta 500 torrents a la vez, empezando por los que están más cerca de perderse.", "sm.on": "Compartes {b} libros de tus carpetas ({s}) en {t} torrents.", "sm.checking": "Comprobando tus archivos en {n} torrents…", "sm.left_": "Falta por bajar: {x}.", "sm.up": "Subiendo {u}/s · {p} personas conectadas", "sm.missing": "{n} archivos ya no están: regrésalos o no se compartirán.", "sm.stopq": "¿Dejar de compartir los libros de tus carpetas?\n\nTus libros se quedan como están. Solo se borran los pedazos que se bajaron para completarlos.", "sm.folder": "Primero añade una carpeta."});
-Object.assign(TXT.pt, {"sm.t": "Compartilhe estes livros", "sm.p": "O Last Shelf pode compartilhar os livros das suas pastas de onde eles estão, sem baixá-los de novo. Ele só lê seus arquivos: nunca os altera, move ou apaga. Quem procurar esses livros poderá baixá-los de você.", "sm.scan": "Ver quais podem ser compartilhados", "sm.again": "Procurar de novo", "sm.start": "Começar a compartilhar", "sm.stop": "Parar de compartilhar", "sm.read": "Lendo seus livros… {n} de {m}", "sm.find": "Procurando seus livros no catálogo…", "sm.torrents": "Verificando torrents… {n} de {m}", "sm.start_": "Começando… {n} de {m}", "sm.ready": "{c} dos seus {b} livros podem ser compartilhados.", "sm.edges": "Para compartilhá-los inteiros serão baixados {x}: pedaços que seus livros dividem com outros. Ficam à parte, não nas suas pastas.", "sm.noedges": "Não é preciso baixar nada.", "sm.none": "Por enquanto nenhum dos seus {b} livros pode ser compartilhado assim.", "sm.small": "Outros {n} estão em torrents com pedaços muito maiores que o livro, então não vale a pena.", "sm.left": "Outros {n} ficam para depois: até 500 torrents são compartilhados ao mesmo tempo, começando pelos mais perto de sumir.", "sm.on": "Você compartilha {b} livros das suas pastas ({s}) em {t} torrents.", "sm.checking": "Verificando seus arquivos em {n} torrents…", "sm.left_": "Falta baixar: {x}.", "sm.up": "Enviando {u}/s · {p} pessoas conectadas", "sm.missing": "{n} arquivos não estão mais lá: devolva-os ou não serão compartilhados.", "sm.stopq": "Parar de compartilhar os livros das suas pastas?\n\nSeus livros ficam como estão. Só são apagados os pedaços baixados para completá-los.", "sm.folder": "Primeiro adicione uma pasta."});
+Object.assign(TXT.en, {"sm.t": "Share these books", "sm.p": "Last Shelf can share the books in your folders from where they are, without downloading them again. It only reads your files: it never changes, moves or deletes them. Everyone who looks for those books will be able to download them from you.", "sm.scan": "See what can be shared", "sm.again": "Look again", "sm.start": "Start sharing", "sm.stop": "Stop sharing", "sm.read": "Reading your books… {n} of {m}", "sm.find": "Looking for your books in the catalog…", "sm.torrents": "Checking torrents… {n} of {m}", "sm.start_": "Starting… {n} of {m}", "sm.ready": "{c} of your {b} books can be shared.", "sm.edges": "To share them whole, {x} will be downloaded: pieces that your books share with others. It is kept apart, not in your folders.", "sm.noedges": "Nothing has to be downloaded.", "sm.none": "None of your {b} books can be shared this way for now.", "sm.small": "{n} more are in torrents with pieces much bigger than the book, so they are not worth it.", "sm.left": "{n} more are left for later: up to 500 torrents are shared at the same time, starting with the ones closest to disappearing.", "sm.on": "Sharing {b} books from your folders ({s}) · torrents: {t}.", "sm.checking": "Checking your files in {n} torrents…", "sm.left_": "Still to download: {x}.", "sm.up": "Uploading {u}/s · people connected: {p}", "sm.missing": "{n} files are no longer there: put them back or they will not be shared.", "sm.stopq": "Stop sharing the books in your folders?\n\nYour books stay as they are. Only the pieces that were downloaded to complete them are deleted.", "sm.folder": "Add a folder first."});
+Object.assign(TXT.es, {"sm.t": "Comparte estos libros", "sm.p": "Last Shelf puede compartir los libros de tus carpetas desde donde están, sin volver a bajarlos. Solo lee tus archivos: nunca los cambia, mueve ni borra. Cualquiera que busque esos libros podrá bajarlos de ti.", "sm.scan": "Ver cuáles se pueden compartir", "sm.again": "Buscar otra vez", "sm.start": "Empezar a compartir", "sm.stop": "Dejar de compartir", "sm.read": "Leyendo tus libros… {n} de {m}", "sm.find": "Buscando tus libros en el catálogo…", "sm.torrents": "Revisando torrents… {n} de {m}", "sm.start_": "Empezando… {n} de {m}", "sm.ready": "Se pueden compartir {c} de tus {b} libros.", "sm.edges": "Para compartirlos completos se van a bajar {x}: pedazos que tus libros comparten con otros. Se guardan aparte, no en tus carpetas.", "sm.noedges": "No hay que bajar nada.", "sm.none": "Por ahora ninguno de tus {b} libros se puede compartir así.", "sm.small": "Otros {n} están en torrents con pedazos mucho más grandes que el libro, así que no vale la pena.", "sm.left": "Otros {n} quedan para después: se comparten hasta 500 torrents a la vez, empezando por los que están más cerca de perderse.", "sm.on": "Compartes {b} libros de tus carpetas ({s}) · torrents: {t}.", "sm.checking": "Comprobando tus archivos en {n} torrents…", "sm.left_": "Falta por bajar: {x}.", "sm.up": "Subiendo {u}/s · personas conectadas: {p}", "sm.missing": "{n} archivos ya no están: regrésalos o no se compartirán.", "sm.stopq": "¿Dejar de compartir los libros de tus carpetas?\n\nTus libros se quedan como están. Solo se borran los pedazos que se bajaron para completarlos.", "sm.folder": "Primero añade una carpeta."});
+Object.assign(TXT.pt, {"sm.t": "Compartilhe estes livros", "sm.p": "O Last Shelf pode compartilhar os livros das suas pastas de onde eles estão, sem baixá-los de novo. Ele só lê seus arquivos: nunca os altera, move ou apaga. Quem procurar esses livros poderá baixá-los de você.", "sm.scan": "Ver quais podem ser compartilhados", "sm.again": "Procurar de novo", "sm.start": "Começar a compartilhar", "sm.stop": "Parar de compartilhar", "sm.read": "Lendo seus livros… {n} de {m}", "sm.find": "Procurando seus livros no catálogo…", "sm.torrents": "Verificando torrents… {n} de {m}", "sm.start_": "Começando… {n} de {m}", "sm.ready": "{c} dos seus {b} livros podem ser compartilhados.", "sm.edges": "Para compartilhá-los inteiros serão baixados {x}: pedaços que seus livros dividem com outros. Ficam à parte, não nas suas pastas.", "sm.noedges": "Não é preciso baixar nada.", "sm.none": "Por enquanto nenhum dos seus {b} livros pode ser compartilhado assim.", "sm.small": "Outros {n} estão em torrents com pedaços muito maiores que o livro, então não vale a pena.", "sm.left": "Outros {n} ficam para depois: até 500 torrents são compartilhados ao mesmo tempo, começando pelos mais perto de sumir.", "sm.on": "Você compartilha {b} livros das suas pastas ({s}) · torrents: {t}.", "sm.checking": "Verificando seus arquivos em {n} torrents…", "sm.left_": "Falta baixar: {x}.", "sm.up": "Enviando {u}/s · pessoas conectadas: {p}", "sm.missing": "{n} arquivos não estão mais lá: devolva-os ou não serão compartilhados.", "sm.stopq": "Parar de compartilhar os livros das suas pastas?\n\nSeus livros ficam como estão. Só são apagados os pedaços baixados para completá-los.", "sm.folder": "Primeiro adicione uma pasta."});
 Object.assign(TXT.es, {"up.t": "Actualizaciones", "up.have": "Tienes la versión {v}.", "up.auto": "Avisarme cuando haya una versión nueva (solo se le pregunta a nuestro sitio, sin datos tuyos)", "up.check": "Buscar ahora", "up.latest": "Ya tienes la más nueva.", "up.new": "Hay una versión nueva: {v} (tienes la {c}).", "up.go": "Actualizar", "up.page": "Ver qué cambia", "up.get": "Descargarla", "up.later": "Ahora no", "up.doing": "Actualizando… el programa se cierra y se abre solo. No cierres esta página.", "up.fail": "No se pudo actualizar: {e}", "fon.tray": "No tiene ventana: es el icono junto al reloj de Windows. Un clic abre esta página; clic derecho, Cerrar.", "up.slow": "Está tardando. Abre LastShelf.exe otra vez y recarga esta página.", "up.busy": "Primero deja que termine la tarea de Descargar."});
 Object.assign(TXT.en, {"up.t": "Updates", "up.have": "You have version {v}.", "up.auto": "Tell me when there is a new version (it only asks our own site, with no data about you)", "up.check": "Check now", "up.latest": "You have the latest version.", "up.new": "There is a new version: {v} (you have {c}).", "up.go": "Update", "up.page": "See what changes", "up.get": "Download it", "up.later": "Not now", "up.doing": "Updating… the app closes and opens again by itself. Keep this page open.", "up.fail": "Could not update: {e}", "fon.tray": "It has no window: it is the icon next to the Windows clock. A click opens this page; right click, Quit.", "up.slow": "It is taking long. Open LastShelf.exe again and reload this page.", "up.busy": "Let the Download task finish first."});
 Object.assign(TXT.pt, {"up.t": "Atualizações", "up.have": "Você tem a versão {v}.", "up.auto": "Avisar quando houver uma versão nova (só pergunta ao nosso site, sem dados seus)", "up.check": "Procurar agora", "up.latest": "Você já tem a mais nova.", "up.new": "Há uma versão nova: {v} (você tem a {c}).", "up.go": "Atualizar", "up.page": "Ver o que muda", "up.get": "Baixar", "up.later": "Agora não", "up.doing": "Atualizando… o programa fecha e abre sozinho. Não feche esta página.", "up.fail": "Não foi possível atualizar: {e}", "fon.tray": "Não tem janela: é o ícone ao lado do relógio do Windows. Um clique abre esta página; botão direito, Fechar.", "up.slow": "Está demorando. Abra o LastShelf.exe de novo e recarregue esta página.", "up.busy": "Espere a tarefa de Baixar terminar."});
@@ -433,7 +433,8 @@ Object.assign(TXT.es, {
   "d.e.paquete": "Listo · de un paquete",
   "d.e.sin": "No está en ningún torrent",
   "d.e.comparte": "Compartiendo · {n} pares",
-  "d.e.solo": "Nadie con quien compartir",
+  "d.e.empieza": "Empezando…",
+  "d.e.solo": "En tu disco · nadie conectado ahora",
   "d.e.disco": "En tu disco",
   "d.e.fallo": "Falló: {e}",
   "d.e.no": "No se bajará",
@@ -453,7 +454,9 @@ Object.assign(TXT.es, {
   "d.ll.nuevos.t": "{n} libros sin empezar",
   "d.ll.nuevos.t.1": "1 libro sin empezar",
   "d.ll.nuevos.p": "Aún no se baja nada para ellos. «Buscar fuentes» mira qué torrents los tienen; nada se baja hasta que lo eliges.",
-  "d.ll.cambio.t": "Cambiaste tus reglas",
+  "d.ll.empieza.t": "Empezando",
+  "d.ll.empieza.p": "Pidiendo la lista de archivos a quien los comparte. Puede tardar unos minutos.",
+  "d.ll.cambio.t": "Cambiaste tu lista o tus reglas",
   "d.ll.cambio.p": "Busca fuentes otra vez para ver qué libros encajan ahora.",
   "d.ll.buscando.t": "Buscando fuentes para {n} libros…",
   "d.ll.buscando.t.1": "Buscando fuentes para 1 libro…",
@@ -542,7 +545,8 @@ Object.assign(TXT.en, {
   "d.e.paquete": "Ready · from a package",
   "d.e.sin": "Not in any torrent",
   "d.e.comparte": "Seeding · {n} peers",
-  "d.e.solo": "No one to share with",
+  "d.e.empieza": "Starting…",
+  "d.e.solo": "On disk · no peers right now",
   "d.e.disco": "On disk",
   "d.e.fallo": "Failed: {e}",
   "d.e.no": "Won't download",
@@ -562,7 +566,9 @@ Object.assign(TXT.en, {
   "d.ll.nuevos.t": "{n} books not started",
   "d.ll.nuevos.t.1": "1 book not started",
   "d.ll.nuevos.p": "Nothing is downloading for them yet. Check sources finds which torrents have them. Nothing downloads until you choose.",
-  "d.ll.cambio.t": "Your rules changed",
+  "d.ll.empieza.t": "Starting",
+  "d.ll.empieza.p": "Asking the people who share them for the file list. It can take a few minutes.",
+  "d.ll.cambio.t": "Your list or your rules changed",
   "d.ll.cambio.p": "Check sources again to see which books match now.",
   "d.ll.buscando.t": "Checking sources for {n} books…",
   "d.ll.buscando.t.1": "Checking sources for 1 book…",
@@ -651,7 +657,8 @@ Object.assign(TXT.pt, {
   "d.e.paquete": "Pronto · de um pacote",
   "d.e.sin": "Não está em nenhum torrent",
   "d.e.comparte": "Semeando · {n} pares",
-  "d.e.solo": "Ninguém com quem compartilhar",
+  "d.e.empieza": "Começando…",
+  "d.e.solo": "No seu disco · ninguém conectado agora",
   "d.e.disco": "No seu disco",
   "d.e.fallo": "Falhou: {e}",
   "d.e.no": "Não será baixado",
@@ -671,7 +678,9 @@ Object.assign(TXT.pt, {
   "d.ll.nuevos.t": "{n} livros não iniciados",
   "d.ll.nuevos.t.1": "1 livro não iniciado",
   "d.ll.nuevos.p": "Ainda não se baixa nada para eles. «Buscar fontes» vê quais torrents os têm; nada é baixado até você escolher.",
-  "d.ll.cambio.t": "Você mudou suas regras",
+  "d.ll.empieza.t": "Começando",
+  "d.ll.empieza.p": "Pedindo a lista de arquivos a quem compartilha. Pode levar alguns minutos.",
+  "d.ll.cambio.t": "Você mudou sua lista ou suas regras",
   "d.ll.cambio.p": "Busque fontes de novo para ver quais livros se encaixam agora.",
   "d.ll.buscando.t": "Buscando fontes para {n} livros…",
   "d.ll.buscando.t.1": "Buscando fontes para 1 livro…",
@@ -731,30 +740,30 @@ Object.assign(TXT.pt, {
 /* TXT · paginas */
 // fase 2: claves de Buscar, ficha, Reglas, Mis libros, Lo que guardo y Ajustes, solo dentro de este bloque
 Object.assign(TXT.es, {"p.descargas":"Descargas","p.ok.quiero":"Añadido. Aún no empezado","p.ok.no":"Marcado «No»: no se bajará aunque una regla o las piezas de otro libro lo traigan.","p.b.limpiar":"Quitar filtros",
-  "p.f.torrents.res":"{n} torrents","p.r.n":"{n} reglas","p.r.libros":"Libros que encajan","p.r.libros.res":"{n} libros por tus reglas","p.r.vacio":"Aún no hay libros que encajen",
+  "p.f.torrents.res":"{n} torrents","p.f.torrents.res.1":"1 torrent","p.r.n":"{n} reglas","p.r.n.1":"1 regla","p.r.libros":"Libros que encajan","p.r.libros.res":"{n} libros por tus reglas","p.r.vacio":"Aún no hay libros que encajen",
   "p.r.vacio.p":"Guarda tus reglas y pulsa «Buscar fuentes» en Descargas para ver qué libros encajan.","p.r.ir":"Ir a Descargas","p.r.c.libro":"Libro","p.r.c.de":"De dónde viene","p.c.estado":"Estado",
   "p.r.e.tengo":"En tu disco","p.r.e.listo":"Listo","p.r.e.paquete":"Listo · de un paquete","p.r.e.sin":"No está en ningún torrent","p.no":"No lo quiero","p.libros":"libros",
   "p.m.c.origen":"Origen","p.m.c.motivo":"Por qué","p.m.quiero":"Lo quise","p.m.reglas":"Regla","p.m.extra":"Extra","p.m.donado":"Donado","p.m.carpeta":"Mi carpeta",
   "p.m.extras":"archivos vecinos llegaron en las mismas piezas que tus libros (Extras). Siguen en tu disco.",
   "p.m.no.conf":"«{n}» se queda en tu disco: no se borra nada. Marcarlo «No lo quiero» evita que vuelva con próximas descargas. ¿Seguir?",
-  "p.gu.torrents":"Torrents que guardas","p.gu.res":"{n} torrents · {b}","p.gu.subido":"Subido","p.aj.bajar":"Descarga","p.aj.donar":"Dona espacio",
+  "p.gu.torrents":"Torrents que guardas","p.gu.res":"{n} torrents · {b}","p.gu.res.1":"1 torrent · {b}","p.gu.subido":"Subido","p.aj.bajar":"Descarga","p.aj.donar":"Dona espacio",
   "p.aj.donar.p":"Cuánto disco puede llenar Last Shelf con bloques donados. Descargas lo usa al llenar hasta el límite. 0 = sin fijar.","p.aj.donar.gb":"Límite (GB)"});
 Object.assign(TXT.en, {"p.descargas":"Downloads","p.ok.quiero":"Added. Not started yet","p.ok.no":"Marked “No”: it won't download, even if a rule or another book's pieces would bring it.","p.b.limpiar":"Clear filters",
-  "p.f.torrents.res":"{n} torrents","p.r.n":"{n} rules","p.r.libros":"Matched books","p.r.libros.res":"{n} books from your rules","p.r.vacio":"No matched books yet",
+  "p.f.torrents.res":"{n} torrents","p.f.torrents.res.1":"1 torrent","p.r.n":"{n} rules","p.r.n.1":"1 rule","p.r.libros":"Matched books","p.r.libros.res":"{n} books from your rules","p.r.vacio":"No matched books yet",
   "p.r.vacio.p":"Save your rules, then press “Check sources” on Downloads to see which books they match.","p.r.ir":"Go to Downloads","p.r.c.libro":"Book","p.r.c.de":"Comes from","p.c.estado":"Status",
   "p.r.e.tengo":"On disk","p.r.e.listo":"Ready","p.r.e.paquete":"Ready · from a package","p.r.e.sin":"Not in any torrent","p.no":"Don't want","p.libros":"books",
   "p.m.c.origen":"Source","p.m.c.motivo":"Why","p.m.quiero":"Wanted","p.m.reglas":"Rule","p.m.extra":"Extra","p.m.donado":"Donated","p.m.carpeta":"My folder",
   "p.m.extras":"neighbouring files came in the same pieces as your books (Extras). They stay on disk.",
   "p.m.no.conf":"“{n}” stays on disk: nothing is deleted. Marking it “Don't want” stops it coming back with future downloads. Continue?",
-  "p.gu.torrents":"Torrents you keep","p.gu.res":"{n} torrents · {b}","p.gu.subido":"Uploaded","p.aj.bajar":"Downloading","p.aj.donar":"Donate space",
+  "p.gu.torrents":"Torrents you keep","p.gu.res":"{n} torrents · {b}","p.gu.res.1":"1 torrent · {b}","p.gu.subido":"Uploaded","p.aj.bajar":"Downloading","p.aj.donar":"Donate space",
   "p.aj.donar.p":"How much disk Last Shelf may fill with donated blocks. Downloads uses it to fill up to the limit. 0 = not set.","p.aj.donar.gb":"Limit (GB)"});
 Object.assign(TXT.pt, {"p.descargas":"Downloads","p.ok.quiero":"Adicionado. Ainda não iniciado","p.ok.no":"Marcado «Não»: não será baixado, mesmo que uma regra ou as peças de outro livro o tragam.","p.b.limpiar":"Limpar filtros",
-  "p.f.torrents.res":"{n} torrents","p.r.n":"{n} regras","p.r.libros":"Livros encontrados","p.r.libros.res":"{n} livros pelas suas regras","p.r.vacio":"Ainda não há livros encontrados",
+  "p.f.torrents.res":"{n} torrents","p.f.torrents.res.1":"1 torrent","p.r.n":"{n} regras","p.r.n.1":"1 regra","p.r.libros":"Livros encontrados","p.r.libros.res":"{n} livros pelas suas regras","p.r.vacio":"Ainda não há livros encontrados",
   "p.r.vacio.p":"Salve suas regras e clique em «Buscar fontes» em Downloads para ver quais livros elas encontram.","p.r.ir":"Ir para Downloads","p.r.c.libro":"Livro","p.r.c.de":"De onde vem","p.c.estado":"Status",
   "p.r.e.tengo":"No seu disco","p.r.e.listo":"Pronto","p.r.e.paquete":"Pronto · de um pacote","p.r.e.sin":"Não está em nenhum torrent","p.no":"Não quero","p.libros":"livros",
   "p.m.c.origen":"Origem","p.m.c.motivo":"Por quê","p.m.quiero":"Quis","p.m.reglas":"Regra","p.m.extra":"Extra","p.m.donado":"Doado","p.m.carpeta":"Minha pasta",
   "p.m.extras":"arquivos vizinhos vieram nas mesmas peças dos seus livros (Extras). Continuam no seu disco.",
   "p.m.no.conf":"«{n}» continua no seu disco: nada é apagado. Marcar «Não quero» evita que volte em próximos downloads. Continuar?",
-  "p.gu.torrents":"Torrents que você guarda","p.gu.res":"{n} torrents · {b}","p.gu.subido":"Enviado","p.aj.bajar":"Download","p.aj.donar":"Doe espaço",
+  "p.gu.torrents":"Torrents que você guarda","p.gu.res":"{n} torrents · {b}","p.gu.res.1":"1 torrent · {b}","p.gu.subido":"Enviado","p.aj.bajar":"Download","p.aj.donar":"Doe espaço",
   "p.aj.donar.p":"Quanto disco o Last Shelf pode ocupar com blocos doados. Downloads usa isso para preencher até o limite. 0 = não definido.","p.aj.donar.gb":"Limite (GB)"});
 const LOCALES = {es:"es", en:"en", pt:"pt-BR"};

@@ -23,7 +23,9 @@
   .barra{gap:10px} nav{order:3;width:100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -4px}
   .pastilla .txt{display:none} .pastilla{padding:6px 8px}.pastilla::after{content:attr(data-corto)}
   .cond{grid-template-columns:1fr 1fr 30px} .dl{grid-template-columns:120px 1fr}
-  .mis-cab input{max-width:none;flex:1 1 100%}
+  .mis-cab h1,.mis-cab input{max-width:none;flex:1 1 100%} .mis-cab select{flex:1 1 calc(50% - 8px);width:0;min-width:0;max-width:none}
+  .mis-bar>span[style]{display:none} #mis-resumen{flex:1 1 100%}
+  .aj-barra .aj-hueco{display:none} .aj-barra #c-msg:not(:empty){flex:1 1 100%} .aj-barra .btn{flex:1 1 auto}
   .modal-caja{padding:22px 18px 18px}
   main{padding-top:16px}
 }

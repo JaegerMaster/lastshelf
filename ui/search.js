@@ -120,8 +120,8 @@ function botones(l) {
   </div>`;
 }
 function chips(l) {
-  if (!l.en_torrent) return estado("mal", t("chip.no_torrent"));
-  if (l.solo_contenedor) return `<span title="${esc(t("tip.paquete"))}">${estado("ojo", t("chip.paquete"))}</span>`;
+  if (!l.en_torrent) return " " + estado("mal", t("chip.no_torrent"));
+  if (l.solo_contenedor) return ` <span title="${esc(t("tip.paquete"))}">${estado("ojo", t("chip.paquete"))}</span>`;
   return "";
 }
 function filaAbajo(l) {
@@ -230,7 +230,7 @@ function repintarBotones() {
   document.querySelectorAll("[data-lista]").forEach(b => {
     const on = LISTAS[b.dataset.lista][b.dataset.md5] !== undefined;
     b.classList.toggle(b.dataset.lista === "quiero" ? "si" : "no", on);
-    b.innerHTML = etiquetaLista(b.dataset.lista, on);
+    b.innerHTML = "adop" in b.dataset && !on ? esc(t("d.adop.boton")) : etiquetaLista(b.dataset.lista, on);
   });
 }
 

@@ -1,7 +1,8 @@
 /* mis libros */
 .mis-cab{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
 .mis-cab h1{margin:0 auto 0 0}
-.mis-cab input{max-width:240px} .mis-cab select{width:auto}
+.mis-cab input{flex:1 1 150px;width:150px;max-width:240px} .mis-cab select{width:auto;max-width:190px}
+#mis-carpetas{margin-bottom:18px}
 .mis-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:6px 0 14px}
 .seg{display:inline-flex;border-radius:8px;overflow:hidden;border:1px solid var(--linea)}
 .seg button{border:0;background:var(--gris-btn);padding:5px 11px;cursor:pointer;font-size:15px}

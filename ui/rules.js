@@ -9,7 +9,7 @@ const NUMERICAS = new Set(["anio_min","anio_max","tamano_min_mb","tamano_max_mb"
 async function cargarReglas() { REGLAS = await api("/api/rules"); pintarReglas(); cargarCoinciden(); }
 function pintarReglas() {
   const nuevo = sec => `<button class="btn chico" type="button" data-add="${sec}">${esc(t("reglas.nueva"))}</button>`;
-  cabsFijas($("#p-reglas"), Object.fromEntries(["incluir","excluir","siempre"].map(s => ["r-" + s, esc(t("p.r.n", {n: (REGLAS[s] || []).length}))])),
+  cabsFijas($("#p-reglas"), Object.fromEntries(["incluir","excluir","siempre"].map(s => ["r-" + s, esc(tn("p.r.n", (REGLAS[s] || []).length))])),
     {"r-incluir": nuevo("incluir"), "r-excluir": nuevo("excluir"), "r-siempre": nuevo("siempre")});
   pintarCoinciden();
   for (const sec of ["incluir","excluir","siempre"]) {

@@ -39,7 +39,7 @@
 .dl dt{overflow-wrap:anywhere}
 /* bienvenida */
 .modal{position:fixed;inset:0;z-index:50;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:16px}
-.modal-caja{background:var(--papel);color:var(--tinta);border-radius:16px;max-width:580px;width:100%;max-height:calc(100vh - 32px);overflow:auto;padding:28px 28px 22px;position:relative;box-shadow:0 24px 60px rgba(0,0,0,.3);border:1px solid var(--linea)}
+.modal-caja{overflow-wrap:anywhere;background:var(--papel);color:var(--tinta);border-radius:16px;max-width:580px;width:100%;max-height:calc(100vh - 32px);overflow:auto;padding:28px 28px 22px;position:relative;box-shadow:0 24px 60px rgba(0,0,0,.3);border:1px solid var(--linea)}
 .modal-x{position:absolute;top:12px;right:12px;font-size:24px}
 .modal-caja h2{font-size:22px;margin:12px 0 6px;letter-spacing:-.3px}
 .modal-caja .logo i{width:40px;height:40px}

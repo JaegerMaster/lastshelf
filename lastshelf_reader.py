@@ -110,7 +110,8 @@ def parte_de_libro(ruta, interno, tam_letra=100, oscuro=False):
     ext = interno.rsplit(".", 1)[-1].lower()
     tipo = MIME.get(ext, "application/octet-stream")
     if ext in ("html", "htm", "xhtml"):
-        estilo = (f"<style>html{{font-size:{int(tam_letra)}% !important}}body{{max-width:46em;margin:0 auto !important;"
+        # zoom, not the font size of the page: many books give their own in points, and then A+ did nothing
+        estilo = (f"<style>body{{zoom:{int(tam_letra) / 100};max-width:46em;margin:0 auto !important;"
                   "padding:1.2em 1.4em !important;line-height:1.6 !important;font-family:Georgia,'Times New Roman',serif}"
                   "img,svg{max-width:100% !important;height:auto !important}"
                   + ("html,body{background:#15171c !important;color:#dcdcdc !important}a{color:#8ab4f8 !important}"

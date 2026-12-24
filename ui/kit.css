@@ -1,4 +1,4 @@
-/* ---------- kit: secciones, tablas ordenables, estados, llamadas (ver ../final/KIT.md) ---------- */
+/* ---------- kit: secciones, tablas ordenables, estados, llamadas ---------- */
 .num{font-variant-numeric:tabular-nums;white-space:nowrap}
 .c-ok{color:var(--verde)} .c-baja{color:var(--azul)} .c-ojo{color:var(--ambar)} .c-mal{color:var(--rojo)}
 .st{display:inline-flex;gap:5px;align-items:center;white-space:nowrap;font-size:13px}
@@ -79,6 +79,8 @@ td.mis-acc{white-space:nowrap;text-align:right}td.mis-acc .ib{vertical-align:mid
   table.t-kit td{display:block;padding:0;border:0;max-width:none!important;white-space:normal!important;overflow-wrap:anywhere;text-align:left}
   table.t-kit td.t-pri{grid-column:1/-1;font-size:14px}
   table.t-kit tr:has(> td.t-sin:last-child:not(:empty)) td.t-pri{padding-right:76px}
+  table.t-kit tr:has(> td.mis-acc) td.t-pri{padding-right:132px}
+  .toast{width:max-content;max-width:calc(100vw - 32px);border-radius:16px}
   table.t-kit td[data-l]{font-size:13.5px}
   table.t-kit td{overflow:visible;text-overflow:clip}table.t-kit td .num{white-space:normal}
   table.t-kit td[data-l]::before{content:attr(data-l);display:block;color:var(--suave);font-size:12px;margin-bottom:1px}

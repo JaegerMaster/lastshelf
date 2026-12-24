@@ -53,7 +53,8 @@ function pintarMis(conservar) {
   if (!ls.length) { $("#mis-lista").innerHTML = vacioHtml("search", esc(t("mis.nada"))); return; }
   pedirApoyo(listos);
   const vista = ls.slice(0, MIS_N);
-  const datos = x => x.libro || {extension: x.formato, titulo: x.archivo.replace(/\.[^.]+$/, ""), md5: ""};
+  const nombre = x => x.archivo.replace(/\.[^.]+$/, "");
+  const datos = x => x.libro ? (x.libro.titulo ? x.libro : {...x.libro, titulo: nombre(x)}) : {extension: x.formato, titulo: nombre(x), md5: ""};
   const btnGuardar = (x, corto) => x.progreso >= 1 && x.existe
     ? `<a class="${corto ? "ib" : "btn chico"}" href="/save/${encodeURIComponent(x.id)}" download title="${esc(t("mis.guardar"))}" aria-label="${esc(t("mis.guardar"))}">${corto ? ico("down") : esc(t("mis.guardar"))}</a>` : "";
   const btnLeer = x => `<button class="btn chico pri" data-leer="${x.id}" ${x.progreso >= 1 && x.existe ? "" : "disabled"}>${esc(t(LEGIBLE.has(x.formato) ? "mis.leer" : "mis.abrir"))}</button>`;

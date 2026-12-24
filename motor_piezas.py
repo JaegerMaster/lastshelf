@@ -1034,7 +1034,7 @@ class Motor:
                 st = hd.status() if hd and hd.is_valid() else None
                 # for a moment after the file list arrives, and before _aplicar chooses, libtorrent counts the
                 # whole torrent as wanted. Nothing is requested yet, so do not show «0 B of 115 GB»
-                choosing = bool(st and h not in self.aplicado and not t.get("todo") and st.total_wanted >= st.total)
+                choosing = bool(st and st.has_metadata and h not in self.aplicado and not t.get("todo"))
                 libros = list(t["libros"].values())
                 suelto = self.es_suelto(h)
                 quiero, listos = self._completos(h, t, hd) if suelto and st else (0, 0)
@@ -1043,7 +1043,7 @@ class Motor:
                 sub_total += st.all_time_upload if st else 0
                 out.append({
                     "btih": h, "ruta": t["ruta"],
-                    "metadatos": bool(st and st.has_metadata),
+                    "metadatos": bool(st and st.has_metadata), "empieza": bool(st and (choosing or not st.has_metadata)),
                     "tipo": "completo" if t.get("todo") else "archivos" if suelto else "paquete",
                     "donado": bool(t.get("donado")), "extras": extras, "conserva": self._conserva(t),
                     "fallo": (self.fallos.get(h) or {}).get("motivo") or "",

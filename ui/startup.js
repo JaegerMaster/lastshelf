@@ -53,7 +53,7 @@ function pedirApoyo(listos) {
   const caja = $("#apoyo-mis");
   if (visto || listos < 20 || !(INFO.apoyo || []).length) { if (caja) caja.remove(); return; }
   if (caja) return;
-  $("#mis-resumen").insertAdjacentHTML("afterend", `<div id="apoyo-mis" class="caja" style="margin:10px 0;padding:10px 14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+  $(".mis-bar").insertAdjacentHTML("afterend", `<div id="apoyo-mis" class="caja" style="margin:0 0 14px;padding:10px 14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
     <span>${ico("heart")} ${esc(t("apoyo.pedir", {n: miles(listos)}))}</span><span style="flex:1"></span>
     <button class="btn chico pri" id="apoyo-mis-si">${esc(t("apoyo.enlace"))}</button><button class="btn chico" id="apoyo-mis-no">${esc(t("apoyo.luego"))}</button></div>`);
   const cerrar = () => { try { localStorage.setItem("apoyo_pedido", "1"); } catch (_) {} $("#apoyo-mis")?.remove(); };
