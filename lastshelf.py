@@ -71,7 +71,7 @@ CONFIG_DEF = {
     # GB que prestas con «Donar espacio»: se recuerda la última vez. 0 = nunca lo elegiste
     "donar_gb": 0,
 }
-VERSION = "1.4.7"
+VERSION = "1.4.8"
 DONADOS = "-donated"  # sufijo de la categoría de qBittorrent para lo que prestas
 
 
