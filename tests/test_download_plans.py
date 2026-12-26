@@ -44,13 +44,13 @@ class DownloadPlansTest(unittest.TestCase):
             {"trabajo": "next"},
             {"estado": "listo", "resultado": {
                 "resumen": {"archivos": 1, "bytes": 13, "torrents": 1},
-                "torrents": [{"btih": "DEF", "archivos": 1, "claves": ["book"]}],
+                "torrents": [{"btih": "DEF0" * 10, "archivos": 1, "claves": ["book"]}],
             }},
         ]
         restarted = self.make_planner()
         restarted.enviar(self.task, 0)
         self.assertEqual(self.catalog.call_args_list[0].args[1]["skip"], ["abc"])
-        self.download.assert_called_with(self.task, 0, {"def"})
+        self.download.assert_called_with(self.task, 0, {"def0" * 10})
         self.assertEqual(restarted.auto()["books"], 2)
         self.assertNotIn("claves", restarted.resumen()["torrents"][0])
         self.assertNotIn("current", restarted.resumen()["auto"])

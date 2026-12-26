@@ -651,7 +651,7 @@ def motor(crear=True):
             c = config()
 
             def nombre(lb):
-                ext = (lb.get("extension") or "bin").lower()
+                ext = fa.file_ext(lb.get("extension"))
                 return nombre_legible(lb, ext) or f"{lb['md5']}.{ext}"
 
             def vecinos(ruta, rangos):
@@ -868,7 +868,7 @@ def _my_torrents(t, md5s):
                                  "contenedores": False, "piezas": False, **({"skip": skip} if skip else {})})
             for x in plan["torrents"]:
                 h = (x.get("btih") or "").lower()
-                if h and x.get("magnet") and not x.get("contenedor") and not x.get("piezas"):
+                if fa.torrent_id(h, x.get("magnet")) and not x.get("contenedor") and not x.get("piezas"):
                     old = out.setdefault(h, dict(x, claves=[], nombres=[]))
                     old["claves"] = sorted({*old["claves"], *(x.get("claves") or ())})
                     old["nombres"] = sorted({*old["nombres"], *(x.get("nombres") or ())})
@@ -895,6 +895,9 @@ def _my_files_in(ti, x, books, by_size):
 
 def _torrent_info(h):
     """The data of a torrent, from the catalog. Kept while the scan is waiting for your decision."""
+    h = fa.torrent_id(h)
+    if not h:
+        return None
     path = os.path.join(ruta("mine_scan"), h + ".info")
     with contextlib.suppress(OSError):
         with open(path, "rb") as fh:
@@ -910,6 +913,9 @@ def _torrent_info(h):
                 if TAREA.parar.is_set():
                     return None
                 time.sleep(1)
+    import hashlib
+    if hashlib.sha1(info).hexdigest() != h:
+        return None  # not the data of that torrent
     os.makedirs(ruta("mine_scan"), exist_ok=True)
     with open(path, "wb") as fh:
         fh.write(info)
@@ -1043,7 +1049,12 @@ def tarea_donar(t, gb):
     cat = (c["categoria"] or "lastshelf") + DONADOS
     con_qbit = metodo(True) == "qbittorrent"
     qb = qbit_para_leer()
-    tengo = [x["hash"] for x in json.loads(qb.get("/api/v2/torrents/info"))] if qb else []
+    # The server only hears about the torrents that Last Shelf handles. The rest of your qBittorrent stays here: it is
+    # only compared with what the server offers.
+    in_qbit = json.loads(qb.get("/api/v2/torrents/info")) if qb else []
+    ours = {(c["categoria"] or "lastshelf") + suf for suf in ("", DONADOS, "-donado")}
+    tengo = [x["hash"].lower() for x in in_qbit if x.get("category") in ours]
+    mine_too = {x["hash"].lower() for x in in_qbit}
     guardados = _guardados()
     ya = sum(x["size"] for x in json.loads(qb.get(f"/api/v2/torrents/info?category={urllib.parse.quote(cat)}"))) if qb else 0
     m = _MOTOR["m"] if con_qbit else motor()
@@ -1066,7 +1077,9 @@ def tarea_donar(t, gb):
             presupuesto = libre
             if presupuesto <= 0:
                 return
-    r = remoto(f"/api/donate?bytes={presupuesto}&tengo={','.join(tengo)}", timeout=60)
+    r = remoto("/api/donate", {"bytes": presupuesto, "tengo": sorted(set(tengo))}, timeout=60)
+    r["torrents"] = [x for x in r["torrents"] if fa.torrent_id(x.get("btih"), x.get("magnet")) and x["btih"].lower() not in mine_too]
+    r["bytes"] = sum(x["bytes"] for x in r["torrents"])
     if not r["torrents"]:
         t.escribir("No encontré torrents que quepan en ese espacio.")
         return
@@ -1549,7 +1562,7 @@ def nombre_legible(libro, ext):
         if autor and fa.norm(titulo).startswith(fa.norm(autor)):  # el título ya trae al autor
             autor = ""
         base = _limpio(" - ".join(x for x in (autor, titulo) if x) + (f" ({l['anio']})" if l.get("anio") else ""))
-    return f"{base}.{ext}" if base else None
+    return f"{base}.{fa.file_ext(ext)}" if base else None
 
 
 def renombrar_motor(escribir=print):

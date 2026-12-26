@@ -29,6 +29,33 @@ import urllib.parse
 import urllib.request
 import http.cookiejar
 
+# ----------------------------------------------------------------------------- what the server says
+# The catalog server is trusted for books, never for paths: these two values end up in the name of a folder or a file.
+
+def torrent_id(btih, magnet=None):
+    """The torrent's id in lowercase, or "" if it is not one, or if it is not the one in its magnet."""
+    h = btih.lower() if isinstance(btih, str) else ""
+    if not re.fullmatch(r"[0-9a-f]{40}", h):
+        return ""
+    if magnet is not None:
+        m = re.search(r"xt=urn:btih:([0-9a-z]+)", magnet.lower()) if isinstance(magnet, str) else None
+        if not m or m.group(1) != h:
+            return ""
+    return h
+
+
+# what a computer runs when you open it: such a file is kept, as .bin
+_RUNS = set("""ade adp apk app appx bash bat cmd com command cpl csh desktop dll dmg elf exe fish gadget hta inf ins ipa isp
+jar js jse ksh lnk mht msc msi msix msp mst msu pif pkg pl ps1 psm1 py pyc pyw rb reg scf scr sct sh shb shs sys url vb vbe
+vbs vxd workflow ws wsc wsf wsh xll zsh""".split())
+
+
+def file_ext(ext):
+    """The extension to save a book with: letters and numbers only, and never a program's."""
+    ext = str(ext or "").strip().lower().lstrip(".")
+    return ext if re.fullmatch(r"[a-z0-9]{1,10}", ext) and ext not in _RUNS else "bin"
+
+
 # ----------------------------------------------------------------------------- constantes
 
 COLS = ["md5", "tipo", "anio", "idiomas", "extension", "tamano", "titulo", "autor",

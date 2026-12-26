@@ -23,6 +23,8 @@ import threading
 import time
 import zlib
 
+from lastshelf_nucleo import file_ext, torrent_id
+
 try:
     import libtorrent as lt
 except ImportError:  # el resto del programa funciona sin esto
@@ -55,7 +57,7 @@ class Motor:
         self.dir_paquetes = os.path.join(dir_datos, "paquetes")
         self.dir_resume = os.path.join(dir_datos, "resume")
         self.carpeta = carpeta_libros
-        self.nombre_de = nombre_de or (lambda libro: f"{libro['md5']}.{libro.get('extension') or 'bin'}")
+        self.nombre_de = nombre_de or (lambda libro: f"{libro['md5']}.{file_ext(libro.get('extension'))}")
         self.escribir = escribir
         # vecinos(ruta, rangos) -> libros que caben completos en esos bytes ("extras"); None = no buscar
         self.vecinos = vecinos
@@ -121,6 +123,9 @@ class Motor:
         except (OSError, ValueError):
             datos = {}
         for h, t in datos.items():
+            if torrent_id(h, t.get("magnet")) != h:
+                self.escribir(f"motor de piezas: not a torrent, skipped: {h[:60]!r}")
+                continue
             for x in t["libros"]:  # hasta la 1.4.0 a los de scihub les faltaba el último byte: se rehacen
                 if x.get("tipo") == "zip" and x.get("fin") and x["fin"] - x["inicio"] == (x.get("tam") or 0) - 1:
                     x["fin"] += 1
@@ -233,11 +238,17 @@ class Motor:
             atp.flags &= ~lt.torrent_flags.auto_managed
         self.handles[h] = self.ses.add_torrent(atp)
 
+    @staticmethod
+    def _id(path, btih, magnet):
+        """The id names a folder: only a real one, and the same as in the magnet."""
+        h = torrent_id(btih, magnet or "")
+        if not h:
+            raise RuntimeError(f"The server sent a torrent with a wrong id: {str(path)[:120]}")
+        return h
+
     def agregar(self, torrent):
         """torrent: {"ruta","btih","magnet","libros":[{md5,inicio,fin,cab,archivo,tipo,tam,titulo,autor,extension}]}"""
-        h = (torrent.get("btih") or "").lower()
-        if not h or not torrent.get("magnet"):
-            raise RuntimeError(f"sin magnet: {torrent.get('ruta')}")
+        h = self._id(torrent.get("ruta"), torrent.get("btih"), torrent.get("magnet"))
         with self.lock:
             nuevo = h not in self.trabajos
             t = self.trabajos.setdefault(h, {"ruta": torrent["ruta"], "magnet": torrent["magnet"], "libros": {}})
@@ -262,9 +273,7 @@ class Motor:
 
     def _agregar_suelto(self, ruta, btih, magnet, carpeta):
         """Da de alta (o recupera) un torrent cuyos archivos van a una carpeta tuya. Llamar con el candado puesto."""
-        h = (btih or "").lower()
-        if not h or not magnet:
-            raise RuntimeError(f"sin magnet: {ruta}")
+        h = self._id(ruta, btih, magnet)
         nuevo = h not in self.trabajos
         # si ya estaba como bloque o paquete, se queda donde está y sus archivos se copian al terminar
         t = self.trabajos.setdefault(h, {"ruta": ruta, "magnet": magnet, "libros": {}, "carpeta": carpeta})
@@ -327,7 +336,7 @@ class Motor:
     def donar_rango(self, ruta, btih, magnet, bloque, inicio, fin):
         """Un bloque donado: baja y comparte los bytes [inicio, fin) del torrent (posición global), sea un
         archivo gigante o muchos chicos. No se extrae nada: es para que el torrent no se pierda."""
-        h = btih.lower()
+        h = self._id(ruta, btih, magnet)
         with self.lock:
             nuevo = h not in self.trabajos
             t = self.trabajos.setdefault(h, {"ruta": ruta, "magnet": magnet, "libros": {}})

@@ -184,7 +184,12 @@ class Planes:
         while True:
             r = self._remoto(f"/api/job/{tid}", timeout=600)
             if r["estado"] == "listo":
-                return r["resultado"]
+                plan = r["resultado"]
+                good = [x for x in plan["torrents"] if not x.get("btih") or fa.torrent_id(x["btih"], x.get("magnet"))]
+                if len(good) < len(plan["torrents"]):
+                    t.escribir(f"The server sent {len(plan['torrents']) - len(good)} torrent(s) with a wrong id: skipped.")
+                    plan["torrents"] = good
+                return plan
             if r["estado"] == "error":
                 raise RuntimeError(r.get("error"))
             linea = f"  {r['estado']}: {r['leidos']:,} registros revisados, {r['elegidos']:,} elegidos"
