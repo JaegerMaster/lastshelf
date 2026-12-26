@@ -120,14 +120,18 @@ def leer_json(n, defecto):
     return obj
 
 
+_WRITING = threading.Lock()  # two tasks can save the same file at once, and they share its temporary name
+
+
 def guardar_json(n, obj):
     os.makedirs(DATOS, exist_ok=True)
     if n in CLAVES and isinstance(obj, dict):
         obj = {CLAVES[n].get(k, k): v for k, v in obj.items()}
     tmp = ruta(n) + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as fh:
-        json.dump(obj, fh, ensure_ascii=False, indent=1)
-    os.replace(tmp, ruta(n))
+    with _WRITING:
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(obj, fh, ensure_ascii=False, indent=1)
+        os.replace(tmp, ruta(n))
 
 
 # En Docker/servidores los ajustes pueden venir de variables de entorno (LASTSHELF_SERVIDOR, QBIT_URL, ...).
@@ -1907,11 +1911,12 @@ def meta_archivo(ruta, st=None, solo_cache=False):
 def _guardar_cada(cache, archivo, segundos=30):
     """Guarda una caché que va creciendo, pero no en cada cambio (con miles de libros sería lentísimo)."""
     if cache["cambios"] and time.time() - cache["t"] > segundos:
-        guardar_json(archivo, cache["datos"])
+        guardar_json(archivo, dict(cache["datos"]))  # a copy: another task may be adding to it
         cache["cambios"], cache["t"] = 0, time.time()
 
 
 _MD5S = {"datos": None, "cambios": 0, "t": 0}
+_READING = threading.Lock()  # My books and "See what can be shared" need the same files: each one is read once
 
 
 def md5_de_archivo(ruta, st=None, solo_cache=False):
@@ -1929,17 +1934,20 @@ def md5_de_archivo(ruta, st=None, solo_cache=False):
         return None
     if solo_cache:
         return ""
-    h = hashlib.md5()
-    try:
-        with open(ruta, "rb") as fh:
-            for bloque in iter(lambda: fh.read(1 << 20), b""):
-                h.update(bloque)
-    except OSError:
-        return None
-    _MD5S["datos"][clave] = h.hexdigest()
-    _MD5S["cambios"] += 1
-    _guardar_cada(_MD5S, "md5s.json")
-    return h.hexdigest()
+    with _READING:
+        if clave in _MD5S["datos"]:  # the other task has just read it
+            return _MD5S["datos"][clave]
+        h = hashlib.md5()
+        try:
+            with open(ruta, "rb") as fh:
+                for bloque in iter(lambda: fh.read(1 << 20), b""):
+                    h.update(bloque)
+        except OSError:
+            return None
+        _MD5S["datos"][clave] = h.hexdigest()
+        _MD5S["cambios"] += 1
+        _guardar_cada(_MD5S, "md5s.json")
+        return h.hexdigest()
 
 
 _TODO = threading.Lock()  # la revisión completa, de una en una
@@ -1961,13 +1969,15 @@ def _mis_libros(rapido=False):
     # Archivos que no traen el md5 en el nombre (aacid de los paquetes, nombres legibles, tus carpetas):
     # se calcula del contenido, que es justo el md5 del catálogo. Se guarda para no repetirlo.
     if not rapido:
-        _LISTA.update(hechos=0, total=len(libros))
+        _LISTA.update(hechos=0, total=len(libros), step="read")
     for i, x in enumerate(libros):
         if not rapido:
             _LISTA["hechos"] = i
         if not re.fullmatch(r"[0-9a-f]{32}", x["clave"] or "") and x.get("existe", True) and x.get("progreso", 1) >= 1:
             x["md5_calc"] = md5_de_archivo(x["ruta"], x.get("_st"), rapido)
             pend += x["md5_calc"] == ""
+    if not rapido:
+        _LISTA["step"] = "titles"
     _cargar_fichas()
     ahora = time.time()
     faltan = list({k for x in libros for k in (x["clave"], x.get("md5_calc"))
@@ -2036,7 +2046,7 @@ def _mis_libros(rapido=False):
 
 
 # La lista ya armada: «Mis libros» abre al momento con esto y se pone al día por detrás.
-_LISTA = {"json": None, "firma": None, "v": 0, "t": 0, "hilo": None, "hechos": 0, "total": 0}
+_LISTA = {"json": None, "firma": None, "v": 0, "t": 0, "hilo": None, "hechos": 0, "total": 0, "step": "read"}
 _LISTA_LOCK = threading.Lock()
 
 
@@ -2058,7 +2068,7 @@ def _refrescar_lista():
 
 def estado_lista():
     h = _LISTA["hilo"]
-    return {"revisando": bool(h and h.is_alive()), "hechos": _LISTA["hechos"], "total": _LISTA["total"], "v": _LISTA["v"]}
+    return {"revisando": bool(h and h.is_alive()), "hechos": _LISTA["hechos"], "total": _LISTA["total"], "step": _LISTA["step"], "v": _LISTA["v"]}
 
 
 def lista_libros(fresca=False):

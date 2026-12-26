@@ -24,7 +24,7 @@ async function cargarMis(fresca) {
 /* La revisión sigue por detrás: se enseña el avance y al acabar se trae la lista nueva */
 function seguirMis(r, t0) {
   const c = $("#mis-revisando");
-  if (c && Date.now() - t0 > 2500 && r.total) { c.classList.remove("oculto"); c.textContent = t("mis.revisando", {a: miles(r.hechos), b: miles(r.total)}); }
+  if (c && Date.now() - t0 > 2500 && r.total) { c.classList.remove("oculto"); c.textContent = r.step === "titles" ? t("mis.titles") : t("mis.revisando", {a: miles(r.hechos), b: miles(r.total)}); }
   clearTimeout(tMis);
   tMis = setTimeout(async () => {
     if ($("#p-mis").classList.contains("oculto")) return;
