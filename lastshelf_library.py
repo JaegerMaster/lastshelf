@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Recoge los archivos locales que se muestran en Mis libros."""
+"""Collects the local files shown in My books."""
 
 import contextlib
 import os
@@ -7,7 +7,7 @@ import os
 import lastshelf_nucleo as fa
 
 
-LEIBLES = {"epub", "pdf", "mobi", "azw", "azw3", "djvu", "djv", "fb2", "cbz", "cbr", "cb7", "txt", "rtf",
+READABLE = {"epub", "pdf", "mobi", "azw", "azw3", "djvu", "djv", "fb2", "cbz", "cbr", "cb7", "txt", "rtf",
            "doc", "docx", "odt", "chm", "lit", "htm", "html", "kfx", "pdb", "lrf", "zip", "rar", "7z"}
 
 
@@ -36,42 +36,42 @@ def stat_by_folder():
     return stat
 
 
-def de_carpetas(carpetas, ya, avisos, maximo=200_000):
-    """Libros sueltos en las carpetas que el usuario añadió (su biblioteca de siempre)."""
-    libros = []
-    for carpeta in carpetas:
-        if not os.path.isdir(carpeta):
-            avisos.append(f"No encuentro la carpeta {carpeta}")
+def from_folders(folders, known, notices, limit=200_000):
+    """Loose books in the folders you added (the library you already had)."""
+    books = []
+    for root in folders:
+        if not os.path.isdir(root):
+            notices.append(f"No encuentro la carpeta {root}")
             continue
-        pendientes = [os.path.normpath(carpeta)]
-        while pendientes:
+        pending = [os.path.normpath(root)]
+        while pending:
             try:
-                entradas = list(os.scandir(pendientes.pop()))
+                found = list(os.scandir(pending.pop()))
             except OSError:
                 continue
-            for e in entradas:
+            for e in found:
                 n = e.name
                 try:
                     if e.is_dir(follow_symlinks=False):
-                        pendientes.append(e.path)
+                        pending.append(e.path)
                         continue
-                    if n.rsplit(".", 1)[-1].lower() not in LEIBLES or n.startswith(".") or e.path in ya:
+                    if n.rsplit(".", 1)[-1].lower() not in READABLE or n.startswith(".") or e.path in known:
                         continue
-                    st = e.stat()  # en Windows ya viene con la lista: no cuesta otra lectura
+                    st = e.stat()  # on Windows it comes with the listing: no extra read
                 except OSError:
                     continue
-                ya.add(e.path)
-                libros.append({"clave": fa.clave_de(n), "archivo": n, "ruta": e.path, "origen": "carpeta",
-                               "carpeta": carpeta, "tamano": st.st_size, "progreso": 1, "existe": True,
+                known.add(e.path)
+                books.append({"clave": fa.clave_de(n), "archivo": n, "ruta": e.path, "origen": "carpeta",
+                               "carpeta": root, "tamano": st.st_size, "progreso": 1, "existe": True,
                                "_st": (st.st_size, st.st_mtime)})
-                if len(libros) >= maximo:
-                    avisos.append(f"Hay más de {maximo:,} archivos en tus carpetas; muestro los primeros.")
-                    return libros
-    return libros
+                if len(books) >= limit:
+                    notices.append(f"Hay más de {limit:,} archivos en tus carpetas; muestro los primeros.")
+                    return books
+    return books
 
 
-def de_motor(m):
-    """Libros que bajó el motor propio: de dentro de paquetes, sueltos y de torrents completos."""
+def from_engine(m):
+    """Books downloaded by the built-in engine: from inside packages, loose, and from whole torrents."""
     if m is None:
         return []
     out = []

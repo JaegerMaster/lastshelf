@@ -35,10 +35,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
-import lastshelf_library as biblioteca  # noqa: E402
+import lastshelf_library as library  # noqa: E402
 import lastshelf_nucleo as fa  # noqa: E402
 from lastshelf_plans import Planes  # noqa: E402
-import lastshelf_reader as lector  # noqa: E402
+import lastshelf_reader as reader  # noqa: E402
 
 # LastShelf.exe (see windows/): your data goes next to the exe. RUNTIME says which Python and libraries it carries;
 # it is None when the app runs from source, or in the .exe of 1.4.5 and older.
@@ -842,10 +842,10 @@ def _my_loose_books(t):
     """{md5: path} of the books in your folders that nothing is sharing yet. Reads the new files to know their md5."""
     m = mine()
     shared = {os.path.normpath(p) for p in (m.paths() if m else ())}
-    taken = {x["ruta"] for x in biblioteca.de_motor(_MOTOR["m"])}
+    taken = {x["ruta"] for x in library.from_engine(_MOTOR["m"])}
     with contextlib.suppress(Exception):
         taken |= {x["ruta"] for x in _de_qbittorrent([])}
-    books, out, shown = biblioteca.de_carpetas(leer_json("carpetas.json", []), taken, []), {}, 0
+    books, out, shown = library.from_folders(leer_json("carpetas.json", []), taken, []), {}, 0
     for i, b in enumerate(books):
         if t.parar.is_set():
             raise RuntimeError("stopped")
@@ -1779,7 +1779,7 @@ def _de_qbittorrent(avisos):
     extras = set(leer_json("extras_qbit.json", []))
     no_quiero = {k.lower() for k in leer_json("listas.json", {}).get("no_quiero", {})}
     sacar_extras = bool(c.get("extras", True))
-    stat = biblioteca.stat_by_folder()
+    stat = library.stat_by_folder()
     for t in ts:
         try:
             fs = qb_files(qb, t)
@@ -1977,8 +1977,8 @@ def _mis_libros(rapido=False):
     sabe y cuenta lo que falta por revisar, para enseñar la lista enseguida aunque sean miles."""
     avisos, pend = [], 0
     libros = _de_qbittorrent(avisos)
-    libros += biblioteca.de_motor(_MOTOR["m"])
-    libros += biblioteca.de_carpetas(leer_json("carpetas.json", []), {x["ruta"] for x in libros}, avisos)
+    libros += library.from_engine(_MOTOR["m"])
+    libros += library.from_folders(leer_json("carpetas.json", []), {x["ruta"] for x in libros}, avisos)
     # Archivos que no traen el md5 en el nombre (aacid de los paquetes, nombres legibles, tus carpetas):
     # se calcula del contenido, que es justo el md5 del catálogo. Se guarda para no repetirlo.
     if not rapido:
@@ -2144,7 +2144,7 @@ def _formato_por_contenido(ruta):
         elif cab[:8] == b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1":
             f = "doc"
         else:
-            t = lector.tipo_real(ruta)
+            t = reader.real_type(ruta)
             f = {"imagen": "jpg", "otro": ""}.get(t, t)
             if f == "" and cab[:2] == b"PK":
                 f = "zip"
@@ -2163,7 +2163,7 @@ def abrir_archivo(ruta, carpeta):
             raise RuntimeError("Ese archivo no es de tus libros.")
     if not os.path.exists(ruta):
         raise RuntimeError("El archivo todavía no está en disco (¿sigue bajando?).")
-    if not carpeta and ruta.rsplit(".", 1)[-1].lower() not in biblioteca.LEIBLES:
+    if not carpeta and ruta.rsplit(".", 1)[-1].lower() not in library.READABLE:
         raise RuntimeError("Por seguridad solo abro formatos de libro; usa «Mostrar en carpeta».")
     import subprocess
     if sys.platform.startswith("win"):
@@ -2339,7 +2339,7 @@ class Local(BaseHTTPRequestHandler):
                 return self.responder(r[0], tipo=r[1])
             if u.path.startswith("/api/lector/"):
                 ruta = ruta_de_id(u.path.split("/")[3])
-                return self.responder(lector.info_lector(ruta))
+                return self.responder(reader.reader_info(ruta))
             if u.path.startswith("/save/"):  # the book file as a download, for your own reader or from another device
                 ruta = ruta_de_id(u.path.split("/")[2])
                 nombre = os.path.basename(ruta)
@@ -2355,19 +2355,19 @@ class Local(BaseHTTPRequestHandler):
                 return
             if u.path.startswith("/archivo/"):
                 ruta = ruta_de_id(u.path.split("/")[2])
-                ext = lector.tipo_real(ruta)
+                ext = reader.real_type(ruta)
                 if ext not in ("pdf", "txt", "imagen", "html", "fb2"):
                     return self.responder({"error": "formato no soportado"}, 415)
                 with open(ruta, "rb") as fh:
                     datos = fh.read()
                 if ext == "fb2":
-                    datos, tipo = lector.fb2_a_html(datos), "text/html; charset=utf-8"
+                    datos, tipo = reader.fb2_to_html(datos), "text/html; charset=utf-8"
                 elif ext == "imagen":
                     tipo = {b"\x89P": "image/png", b"GI": "image/gif", b"RI": "image/webp"}.get(datos[:2], "image/jpeg")
                 elif ext == "html":
                     tipo = "text/html; charset=utf-8"
                 else:
-                    tipo = lector.MIME[ext]
+                    tipo = reader.MIME[ext]
                 self.send_response(200)
                 self.send_header("Content-Type", tipo)
                 self.send_header("Content-Length", str(len(datos)))
@@ -2382,7 +2382,7 @@ class Local(BaseHTTPRequestHandler):
                 tam = float((q.get("t") or ["100"])[0])
                 oscuro = (q.get("o") or ["0"])[0] == "1"
                 ruta = ruta_de_id(i)
-                datos, tipo = lector.parte_de_libro(ruta, urllib.parse.unquote(interno), tam, oscuro)
+                datos, tipo = reader.book_part(ruta, urllib.parse.unquote(interno), tam, oscuro)
                 if datos is None:
                     return self.responder({"error": "no está en el libro"}, 404)
                 self.send_response(200)
