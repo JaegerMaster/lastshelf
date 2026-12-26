@@ -615,7 +615,7 @@ def _comprobar_carpeta(carpeta, bytes_=0):
     except OSError:
         raise RuntimeError(f"No puedo escribir en la carpeta {carpeta}. Elige otra en Ajustes.")
     if bytes_ > libre:
-        raise RuntimeError(f"No cabe en {carpeta}: hacen falta {fa.humano(bytes_)} y quedan {fa.humano(libre)} libres.")
+        raise RuntimeError(f"No cabe en {carpeta}: hacen falta {fa.human(bytes_)} y quedan {fa.human(libre)} libres.")
     return libre
 
 
@@ -665,7 +665,7 @@ def motor(crear=True):
 
             _MOTOR["m"] = mp.Motor(ruta("piezas"), carpeta_piezas(), int(c.get("puerto_piezas") or 6891),
                                    nombre_de=nombre, escribir=_log_motor, vecinos=vecinos,
-                                   clave_de=fa.clave_de, quiere_extra=quiere_extra, al_terminar=_renombrar_pronto,
+                                   clave_de=fa.key_of, quiere_extra=quiere_extra, al_terminar=_renombrar_pronto,
                                    pieces_root=pieces_root)
             _log_motor("Motor de piezas encendido.")
         return _MOTOR["m"]
@@ -744,11 +744,11 @@ def tarea_descargar(t, max_torrents, only=None):
             return
     t.escribir(f"Conectado a qBittorrent {qb.version}.")
     marcar_qbit_usado()
-    listos, pend = fa.descargar_plan(normales, qb, c["carpeta"] or None, c["categoria"] or "lastshelf",
-                                     max_torrents or None, 900, False, t.escribir, t.parar,
-                                     conocidas=leer_json("nombres.json", {}),
-                                     unchosen=leer_json("unchosen.json", []),
-                                     save_unchosen=lambda s: guardar_json("unchosen.json", sorted(s)))
+    listos, pend = fa.add_plan(normales, qb, c["carpeta"] or None, c["categoria"] or "lastshelf",
+                               max_torrents or None, 900, t.escribir, t.parar,
+                               known=leer_json("nombres.json", {}),
+                               unchosen=leer_json("unchosen.json", []),
+                               save_unchosen=lambda s: guardar_json("unchosen.json", sorted(s)))
     t.datos = {"listos": listos + (t.datos or {}).get("listos", 0), "pendientes": pend + (t.datos or {}).get("pendientes", 0)}
     if c.get("nombres_legibles", True):
         try:
@@ -803,7 +803,7 @@ def _descargar_con_motor(t, torrents):
             nombre = esperan.pop(h)
             if r[0]:
                 listos += 1
-                t.escribir(f"  ok {nombre}: {r[0]:,} de {r[1]:,} archivos ({fa.humano(r[2])})")
+                t.escribir(f"  ok {nombre}: {r[0]:,} de {r[1]:,} archivos ({fa.human(r[2])})")
             else:
                 t.escribir(f"  ! {nombre}: el libro no está dentro de este torrent "
                            "(el catálogo de AA se equivoca a veces); no se baja nada de él.")
@@ -884,7 +884,7 @@ def _my_files_in(ti, x, books, by_size):
     keys, names, fs, out = {k.lower() for k in x["claves"]}, set(x["nombres"]), ti.files(), {}
     for i in range(fs.num_files()):
         name = fs.file_path(i).replace("\\", "/")
-        key = (fa.clave_de(name) or "").lower()
+        key = (fa.key_of(name) or "").lower()
         if key not in keys and os.path.basename(name) not in names:
             continue
         path = books.get(key) or (by_size[fs.file_size(i)][0] if len(by_size.get(fs.file_size(i), ())) == 1 else None)
@@ -1067,13 +1067,13 @@ def tarea_donar(t, gb):
     ya += sum(v.get("bytes") or 0 for v in guardados.values() if v.get("via") == "motor")
     presupuesto = int(float(gb) * 1024 ** 3) - ya
     if presupuesto <= 0:
-        t.escribir(f"Ya donas {fa.humano(ya)}: no cabe nada más en {gb} GB.")
+        t.escribir(f"Ya donas {fa.human(ya)}: no cabe nada más en {gb} GB.")
         return
     if not con_qbit:
         donde = os.path.join(carpeta_motor(), "donated")
         libre = min(_comprobar_carpeta(donde), _comprobar_carpeta(pieces_root() or ruta("piezas"))) - 1024 ** 3  # 1 GB de margen
         if presupuesto > libre:
-            t.escribir(f"En tu disco solo quedan {fa.humano(max(0, libre))} para prestar: uso eso.")
+            t.escribir(f"En tu disco solo quedan {fa.human(max(0, libre))} para prestar: uso eso.")
             presupuesto = libre
             if presupuesto <= 0:
                 return
@@ -1083,7 +1083,7 @@ def tarea_donar(t, gb):
     if not r["torrents"]:
         t.escribir("No encontré torrents que quepan en ese espacio.")
         return
-    t.escribir(f"Te tocan {len(r['torrents'])} pedazo(s), {fa.humano(r['bytes'])} en total, "
+    t.escribir(f"Te tocan {len(r['torrents'])} pedazo(s), {fa.human(r['bytes'])} en total, "
                f"de los torrents con menos seeders:")
     carpeta = os.path.join(c["carpeta"], "donated") if c["carpeta"] else ""
     con_motor = not con_qbit or bool(config().get("piezas", True)) and mp.disponible()
@@ -1097,23 +1097,23 @@ def tarea_donar(t, gb):
                 motor().donar_rango(x["ruta"], x["btih"], x["magnet"], x["bloque"], x["inicio"], x.get("fin"))
                 via = "motor"
             else:  # sin motor: qBittorrent con los archivos de ese tramo (si no son gigantes)
-                qb.agregar(x["magnet"], carpeta, cat)
+                qb.add(x["magnet"], carpeta, cat)
                 pend = leer_json("donaciones_pendientes.json", {})
                 pend[x["btih"].lower()] = [x["inicio"], x.get("fin"), x["bytes"]]
                 guardar_json("donaciones_pendientes.json", pend)
                 via = "qbit"
-            t.escribir(f"  {nombre} · bloque {x['bloque'] + 1} de {x['de']} · {fa.humano(x['bytes'])} · {x['seeders']} seeders")
+            t.escribir(f"  {nombre} · bloque {x['bloque'] + 1} de {x['de']} · {fa.human(x['bytes'])} · {x['seeders']} seeders")
         elif not con_qbit:
             m.agregar_completo(x["ruta"], x["btih"], x["magnet"], donde, donado=True)
             via = "motor"
-            t.escribir(f"  {nombre} · completo · {fa.humano(x['bytes'])} · {x['seeders']} seeders")
+            t.escribir(f"  {nombre} · completo · {fa.human(x['bytes'])} · {x['seeders']} seeders")
         else:
             datos = {"urls": x["magnet"], "category": cat}
             if carpeta:
                 datos["savepath"] = carpeta
             qb.post("/api/v2/torrents/add", datos)
             via = "qbit"
-            t.escribir(f"  {nombre} · completo · {fa.humano(x['bytes'])} · {x['seeders']} seeders")
+            t.escribir(f"  {nombre} · completo · {fa.human(x['bytes'])} · {x['seeders']} seeders")
         guardados[k] = {"de": x.get("de", 1), "via": via, "bytes": x["bytes"]}
     guardar_json("bloques_donados.json", guardados)
     if not con_qbit:
@@ -1303,7 +1303,7 @@ def _terminar_bloques(qb=None):
         if not info:  # lo quitaste de qBittorrent
             del pend[h]
             continue
-        archivos = qb.archivos(h)
+        archivos = qb.files(h)
         if not archivos:
             continue  # todavía sin metadatos
         ini, fin, tam = val if isinstance(val, list) and len(val) == 3 else (0, None, 0)
@@ -1324,9 +1324,9 @@ def _terminar_bloques(qb=None):
         else:
             ids = {i for i, _ in quiero}
             todos = list(range(len(archivos)))
-            qb.prioridad(h, [i for i in todos if i not in ids], 0)
-            qb.prioridad(h, [i for i in todos if i in ids], 1)
-            qb.arrancar(h)
+            qb.priority(h, [i for i in todos if i not in ids], 0)
+            qb.priority(h, [i for i in todos if i in ids], 1)
+            qb.start(h)
         del pend[h]
     guardar_json("donaciones_pendientes.json", pend)
     return len(pend)
@@ -1338,7 +1338,7 @@ def tarea_inventario(t, carpeta):
     en_disco = {}
     for raiz, _, nombres in os.walk(carpeta):
         for n in nombres:
-            k = fa.clave_de(n)
+            k = fa.key_of(n)
             if k:
                 en_disco.setdefault(k, []).append(os.path.join(raiz, n))
     t.escribir(f"{sum(len(v) for v in en_disco.values()):,} archivos reconocibles. Consultando el catálogo...")
@@ -1572,7 +1572,7 @@ def renombrar_motor(escribir=print):
         return 0
     with _RENOMBRAR["lock"]:
         xs = m.archivos()
-        if not any(x["clave"] and fa.clave_de(os.path.basename(x["ruta"])) == x["clave"] and x["progreso"] >= 1
+        if not any(x["clave"] and fa.key_of(os.path.basename(x["ruta"])) == x["clave"] and x["progreso"] >= 1
                    and not x["donado"] for x in xs):
             return 0  # todos tienen ya su nombre
         fichas = {x["id"]: x["libro"] for x in mis_libros()[0] if x["origen"] == "motor"}
@@ -1583,7 +1583,7 @@ def renombrar_motor(escribir=print):
             archivo, k = os.path.basename(x["ruta"]), x["clave"]
             libro = fichas.get(_id_ruta(x["ruta"]))
             ext = archivo.rsplit(".", 1)[-1] if "." in archivo else ((libro or {}).get("extension") or "bin")
-            nuevo = nombre_legible(libro, ext.lower()) if k and libro and fa.clave_de(archivo) == k else None
+            nuevo = nombre_legible(libro, ext.lower()) if k and libro and fa.key_of(archivo) == k else None
             if not nuevo:
                 saltados += 1
                 continue
@@ -1626,7 +1626,7 @@ def renombrar(escribir=print):
         usados.add(x["nombre_torrent"].lower())
     for x in libros:
         k = x["clave"]
-        if not k or not x["libro"] or fa.clave_de(x["archivo"]) != k:
+        if not k or not x["libro"] or fa.key_of(x["archivo"]) != k:
             saltados += 1  # sin datos, o ya tiene nombre legible
             continue
         ext = x["archivo"].rsplit(".", 1)[-1] if "." in x["archivo"] else (x["libro"].get("extension") or "bin")
@@ -1790,10 +1790,10 @@ def _de_qbittorrent(avisos):
             # qBittorrent los guarda escondidos en su archivo .parts. Al marcarlos los saca a disco
             # sin bajar ni un byte más. Van como «Extras».
             nuevos = [f for f in fs if f.get("priority", 0) == 0 and f.get("progress", 0) >= 1
-                      and (fa.clave_de(f["name"]) or "").lower() not in no_quiero]
+                      and (fa.key_of(f["name"]) or "").lower() not in no_quiero]
             if nuevos:
                 with contextlib.suppress(Exception):
-                    qb.prioridad(t["hash"], [f["index"] for f in nuevos], 1)
+                    qb.priority(t["hash"], [f["index"] for f in nuevos], 1)
                     for f in nuevos:
                         f["priority"] = 1
                         extras.add(f"{t['hash']}:{f['index']}")
@@ -1803,7 +1803,7 @@ def _de_qbittorrent(avisos):
                 continue
             ruta = os.path.normpath(os.path.join(t["save_path"], f["name"]))
             st = stat(ruta)
-            libros.append({"_st": st, "clave": nombres.get(f"{t['hash']}:{f.get('index')}") or fa.clave_de(f["name"]),
+            libros.append({"_st": st, "clave": nombres.get(f"{t['hash']}:{f.get('index')}") or fa.key_of(f["name"]),
                            "archivo": os.path.basename(f["name"]), "ruta": ruta,
                            "origen": "donado" if t.get("_donado") else "qbittorrent",
                            "hash": t["hash"], "indice": f.get("index"), "nombre_torrent": f["name"],
@@ -2458,7 +2458,7 @@ class Local(BaseHTTPRequestHandler):
                 return self.responder(listas)
             if u.path == "/api/reglas":
                 reglas = {k: b.get(k) or [] for k in ("incluir", "excluir", "siempre")}
-                fa.Reglas(reglas, permitir_archivos=False)  # valida
+                fa.Rules(reglas)  # valida
                 guardar_json("reglas.json", reglas)
                 return self.responder(reglas)
             if u.path == "/api/background":  # {"autostart": true/false} | {"action": "hide" | "quit"}
@@ -2804,7 +2804,7 @@ def _ya_abierto(puerto):
 
 
 def iniciar(puerto=8765, abrir=True, host="127.0.0.1", fondo=False, updated=False):
-    fa.salida_utf8()
+    fa.utf8_output()
     os.makedirs(DATOS, exist_ok=True)
     if host not in ("127.0.0.1", "localhost", "::1") and not ACCESO["clave"]:
         sys.exit("Para abrir Last Shelf a otras máquinas pon usuario y contraseña (--usuario/--clave o "

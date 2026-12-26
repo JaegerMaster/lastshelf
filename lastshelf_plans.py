@@ -216,7 +216,7 @@ class Plans:
         self._save_json("plan.json", plan)
         res = plan["resumen"]
         t.datos = {"resumen": res, "torrents": [{k: v for k, v in x.items() if k not in ("claves", "libros")} for x in plan["torrents"][:200]]}
-        t.escribir(f"Plan listo: {res['archivos']:,} archivos, {fa.humano(res['bytes'])}, {res['torrents']:,} torrents.")
+        t.escribir(f"Plan listo: {res['archivos']:,} archivos, {fa.human(res['bytes'])}, {res['torrents']:,} torrents.")
 
     def summary(self):
         plan = self._read_json("plan.json", None)

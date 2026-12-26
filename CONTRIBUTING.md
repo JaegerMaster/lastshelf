@@ -30,7 +30,7 @@ The website (`sitio/`) and the forum (`sitio/community/`) have their own small d
   (`ui/index.html`, JavaScript with no dependencies and no build step). Let's keep it that easy to install.
 - Files:
   - `lastshelf.py`: the local app (web server on 127.0.0.1, lists, reader, piece engine, qBittorrent, community).
-  - `lastshelf_nucleo.py`: talking to qBittorrent, applying plans, rules, inventory.
+  - `lastshelf_nucleo.py`: talking to qBittorrent, applying plans, checking rules.
   - `lastshelf_library.py`: collects My Books entries from local folders and the built-in download engine.
   - `lastshelf_reader.py`: detects book formats and prepares content for the reader.
   - `motor_piezas.py`: fetching single books from inside .tar/.zip packages, piece by piece.

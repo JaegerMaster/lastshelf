@@ -27,7 +27,7 @@ El diccionario de traducciones `TXT` está en `ui/translations.js`.
   y **una sola página** (`ui/index.html`, JavaScript sin dependencias ni compilación). Que siga así de simple de instalar.
 - Archivos:
   - `lastshelf.py`: el programa local (servidor web en 127.0.0.1, listas, lector, motor, qBittorrent).
-  - `lastshelf_nucleo.py`: hablar con qBittorrent, aplicar planes, reglas, inventario.
+  - `lastshelf_nucleo.py`: hablar con qBittorrent, aplicar planes, revisar reglas.
   - `lastshelf_library.py`: reúne los libros de las carpetas locales y del motor de descargas propio.
   - `lastshelf_reader.py`: detecta formatos de libros y prepara el contenido para el lector.
   - `motor_piezas.py`: bajar libros sueltos desde dentro de paquetes .tar/.zip, pieza por pieza.
