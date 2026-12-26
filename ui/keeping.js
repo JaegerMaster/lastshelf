@@ -70,6 +70,11 @@ function pintarTablaGuardo() {
     ]});
 }
 // la «?» de ayuda dentro de una casilla solo muestra la ayuda: no marca ni desmarca la casilla
+// a help text near the right edge moves left just enough to be read whole (322 = its widest, with padding)
+for (const e of ["pointerover", "focusin"]) document.addEventListener(e, ev => {
+  const i = ev.target.closest && ev.target.closest(".info");
+  if (i) i.style.setProperty("--over", Math.max(0, i.getBoundingClientRect().left - 10 + 322 + 8 - document.documentElement.clientWidth) + "px");
+});
 document.addEventListener("click", ev => { const i = ev.target.closest(".info"); if (i && i.closest("label")) { ev.preventDefault(); i.focus(); } });
 document.addEventListener("change", async ev => {
   if (ev.target.id !== "aj-com-mapa" && ev.target.id !== "gu-mapa") return;
