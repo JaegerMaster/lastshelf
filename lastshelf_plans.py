@@ -206,7 +206,7 @@ class Plans:
             raise RuntimeError("No has elegido nada todavía: marca libros con «Quiero» o crea reglas.")
         t.escribir("Enviando tus reglas al servidor...")
         import motor_piezas as mp
-        pieces = bool(self._config().get("piezas", True)) and mp.disponible() and not packages
+        pieces = bool(self._config().get("piezas", True)) and mp.available() and not packages
         query = {"reglas": rules, "contenedores": packages, "piezas": pieces}
         if next_part:
             query["skip"] = self.sent()

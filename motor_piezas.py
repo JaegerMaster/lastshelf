@@ -1,17 +1,17 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """
-motor_piezas.py - El motor propio: baja y comparte sin necesitar qBittorrent.
+motor_piezas.py - Our own engine: downloads and shares without needing qBittorrent.
 
-Hace tres cosas (un mismo torrent puede tener de las tres):
-  - archivos sueltos de un torrent, o el torrent completo, directo a tu carpeta de descarga;
-  - bloques donados: un tramo de bytes de un torrent;
-  - libros que viven DENTRO de paquetes .tar/.zip.
+It does three things (one torrent can have all three):
+  - loose files of a torrent, or the whole torrent, straight to your download folder;
+  - donated blocks: a stretch of bytes of a torrent;
+  - books that live INSIDE .tar/.zip packages.
 
-Para estos últimos, en vez de bajar el paquete entero (cientos de GB), pide solo las piezas del torrent que
-cubren el libro, lo extrae, comprueba su md5 y lo deja en tu carpeta. Esas piezas se
-quedan y se siguen compartiendo (sembrando) mientras el programa esté abierto.
+For these last ones, instead of downloading the whole package (hundreds of GB), it asks only for the pieces of the
+torrent that cover the book, takes the book out, checks its md5 and leaves it in your folder. Those pieces stay and are
+still shared (seeded) while the program is open.
 
-Usa libtorrent (pip install libtorrent). Guarda su estado en data/pieces/.
+It uses libtorrent (pip install libtorrent). Its state is kept in data/pieces/.
 """
 import hashlib
 import json
@@ -27,123 +27,125 @@ from lastshelf_nucleo import file_ext, torrent_id
 
 try:
     import libtorrent as lt
-except ImportError:  # el resto del programa funciona sin esto
+except ImportError:  # the rest of the program works without it
     lt = None
 
-PRIO = 7  # prioridad alta para las piezas que sí queremos
-NORMAL = 4  # archivos sueltos y torrents completos
-# lo que se guarda de cada torrent además de sus libros de paquete y sus bloques:
-#   carpeta   dónde van sus archivos (si falta, es un trabajo de piezas y vive en data/pieces/paquetes)
-#   destino   carpeta de descarga pedida; pedido: claves que aún no se han buscado en la lista de archivos
-#   archivos  {índice: {"clave","nombre","tam","estado": bajando|listo|borrado, "extra"}}
-#   todo      se quiere el torrent completo; donado: es espacio prestado; completo: ya se tiene entero
-EXTRA_ESTADO = ("carpeta", "destino", "pedido", "archivos", "todo", "donado", "completo", "raiz", "pieces_root")
-MOTIVOS = {112: "no queda espacio en el disco", 28: "no queda espacio en el disco", 39: "no queda espacio en el disco",
+PRIO = 7  # high priority for the pieces we do want
+NORMAL = 4  # loose files and whole torrents
+# what is saved of each torrent besides its package books and its blocks (these names are the ones in piezas.json):
+#   carpeta   where its files go (if missing, it is a job by pieces and lives in data/pieces/paquetes)
+#   destino   the download folder asked for; pedido: keys not yet looked up in the list of files
+#   archivos  {index: {"clave" (key), "nombre" (name), "tam" (size), "estado": bajando|listo|borrado, "extra"}}
+#   todo      the whole torrent is wanted; donado: it is lent space; completo: we already have all of it
+SAVED_KEYS = ("carpeta", "destino", "pedido", "archivos", "todo", "donado", "completo", "raiz", "pieces_root")
+REASONS = {112: "no queda espacio en el disco", 28: "no queda espacio en el disco", 39: "no queda espacio en el disco",
            5: "no tengo permiso para escribir en esa carpeta", 13: "no tengo permiso para escribir en esa carpeta",
            2: "falta un archivo o la carpeta", 3: "falta un archivo o la carpeta",
            21: "el disco no está listo", 19: "el disco está protegido contra escritura"}
 
 
-def disponible():
+def available():
     return lt is not None
 
 
-class Motor:
-    def __init__(self, dir_datos, carpeta_libros, puerto=6891, nombre_de=None, escribir=print, vecinos=None,
-                 clave_de=None, quiere_extra=None, al_terminar=None, pieces_root=None):
+class Engine:
+    def __init__(self, data_dir, books_folder, port=6891, name_for=None, log=print, neighbors=None,
+                 key_of=None, want_extra=None, on_finished=None, pieces_root=None):
         if lt is None:
             raise RuntimeError("Falta libtorrent: instala con «pip install libtorrent».")
-        self.dir = dir_datos
-        self.dir_paquetes = os.path.join(dir_datos, "paquetes")
-        self.dir_resume = os.path.join(dir_datos, "resume")
-        self.carpeta = carpeta_libros
-        self.nombre_de = nombre_de or (lambda libro: f"{libro['md5']}.{file_ext(libro.get('extension'))}")
-        self.escribir = escribir
-        # vecinos(ruta, rangos) -> libros que caben completos en esos bytes ("extras"); None = no buscar
-        self.vecinos = vecinos
-        # clave_de(nombre) -> md5/aacid que lleva el nombre; quiere_extra(clave) -> guardar los que vienen de regalo;
-        # al_terminar() -> se llama cuando se completan archivos sueltos (para ponerles nombre legible)
-        self.clave_de = clave_de or (lambda nombre: None)
-        self.quiere_extra = quiere_extra or (lambda clave: False)
-        self.al_terminar = al_terminar or (lambda: None)
+        self.dir = data_dir
+        self.packages_dir = os.path.join(data_dir, "paquetes")
+        self.resume_dir = os.path.join(data_dir, "resume")
+        self.folder = books_folder
+        self.name_for = name_for or (lambda book: f"{book['md5']}.{file_ext(book.get('extension'))}")
+        self.log = log
+        # neighbors(path, ranges) -> books that fit whole in those bytes ("extras"); None = do not look
+        self.neighbors = neighbors
+        # key_of(name) -> the md5/aacid in the name; want_extra(key) -> keep the ones that come along for free;
+        # on_finished() -> called when loose files are complete (to give them a readable name)
+        self.key_of = key_of or (lambda name: None)
+        self.want_extra = want_extra or (lambda key: False)
+        self.on_finished = on_finished or (lambda: None)
         # pieces_root() -> folder for the pieces of new packages; "" = next to the app's data (as always)
         self.pieces_root = pieces_root or (lambda: "")
-        self.mapas = {}  # btih -> [(inicio, tamaño, nombre)] de cada archivo (nombre None = relleno)
-        self.visto = {}  # btih -> nº de piezas la última vez que se miraron sus archivos
-        self.fallos = {}  # btih -> {"motivo", "t"}: no se puede escribir o leer en el disco
-        self.motivos_disco = {}  # btih -> último motivo que dio libtorrent
-        self.espera = {}  # btih -> vueltas esperando a que libtorrent aplique las prioridades
-        self.rehacer = set()  # btih que hay que volver a comprobar (se volvió a pedir un archivo borrado)
-        self.no_estaba = set()  # btih pedidos cuyo libro no venía en el torrent
-        self.terminados, self.realta = set(), set()  # btih que tenían todo cuando se pidió algo más; btih por dar de alta otra vez
-        self.por_guardar = set()  # btih cuyo estado hay que anotar ya
-        self.sucio, self.ultimo_guardado, self.prisa = False, 0, False
-        self.revisado_regalos = {}  # btih -> nº de piezas que teníamos la última vez
-        for d in (self.dir_paquetes, self.dir_resume):  # la carpeta de libros se crea al usarla: puede ser un disco desconectado
+        self.layouts = {}  # btih -> [(start, size, name)] of each file (name None = padding)
+        self.seen = {}  # btih -> number of pieces the last time its files were looked at
+        self.faults = {}  # btih -> {"motivo" (reason), "t"}: the disk cannot be written or read
+        self.disk_reasons = {}  # btih -> the last reason libtorrent gave
+        self.waits = {}  # btih -> rounds waiting for libtorrent to apply the priorities
+        self.recheck = set()  # btih to check again (a deleted file was asked for again)
+        self.not_found = set()  # btih asked for whose book was not in the torrent
+        self.finished = set()  # btih that had everything when something more was asked for
+        self.readd = set()  # btih to add again
+        self.to_save = set()  # btih whose state has to be written down now
+        self.dirty, self.last_save, self.hurry = False, 0, False
+        self.extras_checked = {}  # btih -> number of pieces we had the last time
+        # the books folder is created when it is used: it can be a drive that is not connected
+        for d in (self.packages_dir, self.resume_dir):
             os.makedirs(d, exist_ok=True)
         self.lock = threading.RLock()
-        self.trabajos = {}  # btih -> {"ruta","magnet","libros":{md5: libro}}
+        self.jobs = {}  # btih -> {"ruta" (path), "magnet", "libros": {md5: book}}
         self.handles = {}
-        self.aplicado = set()
+        self.applied = set()
         self.ses = lt.session({
-            "listen_interfaces": f"0.0.0.0:{puerto},[::]:{puerto}",
+            "listen_interfaces": f"0.0.0.0:{port},[::]:{port}",
             "enable_dht": True, "enable_lsd": True, "enable_upnp": True, "enable_natpmp": True,
             "alert_mask": lt.alert.category_t.error_notification | lt.alert.category_t.status_notification
                           | lt.alert.category_t.storage_notification,
-            # con muchos torrents se turnan (solo los que van a tu carpeta; lo demás no usa turnos)
+            # with many torrents they take turns (only the ones that go to your folder; the rest do not use turns)
             "active_downloads": 40, "active_seeds": 1000, "active_limit": 1200, "alert_queue_size": 20000,
             "user_agent": "Last Shelf/1.0 libtorrent/" + lt.__version__,
         })
-        self._cargar()
-        self.vivo = True
-        self.hilo = threading.Thread(target=self._bucle, daemon=True)
-        self.hilo.start()
+        self._load()
+        self.alive = True
+        self.thread = threading.Thread(target=self._loop, daemon=True)
+        self.thread.start()
 
-    # ------------------------------------------------------------------ estado en disco
-    def _ruta_estado(self):
+    # ------------------------------------------------------------------ state on disk
+    def _state_path(self):
         return os.path.join(self.dir, "piezas.json")
 
-    def _guardar(self):
+    def _save(self):
         with self.lock:
-            datos = {h: {"ruta": t["ruta"], "magnet": t["magnet"], "libros": list(t["libros"].values()),
-                         "rangos": t.get("rangos") or {}, **{k: t[k] for k in EXTRA_ESTADO if t.get(k)}}
-                     for h, t in self.trabajos.items()}
-            self.sucio = False
-            texto = json.dumps(datos, ensure_ascii=False)
-        tmp = self._ruta_estado() + ".tmp"
+            data = {h: {"ruta": t["ruta"], "magnet": t["magnet"], "libros": list(t["libros"].values()),
+                         "rangos": t.get("rangos") or {}, **{k: t[k] for k in SAVED_KEYS if t.get(k)}}
+                     for h, t in self.jobs.items()}
+            self.dirty = False
+            text = json.dumps(data, ensure_ascii=False)
+        tmp = self._state_path() + ".tmp"
         with open(tmp, "w", encoding="utf-8") as fh:
-            fh.write(texto)
-        os.replace(tmp, self._ruta_estado())
-        self.ultimo_guardado = time.time()
+            fh.write(text)
+        os.replace(tmp, self._state_path())
+        self.last_save = time.time()
 
-    def _cargar(self):
+    def _load(self):
         try:
-            with open(self._ruta_estado(), encoding="utf-8") as fh:
-                datos = json.load(fh)
+            with open(self._state_path(), encoding="utf-8") as fh:
+                data = json.load(fh)
         except (OSError, ValueError):
-            datos = {}
-        for h, t in datos.items():
+            data = {}
+        for h, t in data.items():
             if torrent_id(h, t.get("magnet")) != h:
-                self.escribir(f"motor de piezas: not a torrent, skipped: {h[:60]!r}")
+                self.log(f"motor de piezas: not a torrent, skipped: {h[:60]!r}")
                 continue
-            for x in t["libros"]:  # hasta la 1.4.0 a los de scihub les faltaba el último byte: se rehacen
+            for x in t["libros"]:  # up to 1.4.0 the scihub ones missed their last byte: do them again
                 if x.get("tipo") == "zip" and x.get("fin") and x["fin"] - x["inicio"] == (x.get("tam") or 0) - 1:
                     x["fin"] += 1
                     if x.get("estado") == "error":
                         x["estado"], x["intentos"] = "esperando", 0
                         x.pop("error", None)
-            self.trabajos[h] = {"ruta": t["ruta"], "magnet": t["magnet"], "libros": {x["md5"]: x for x in t["libros"]},
-                                "rangos": t.get("rangos") or {}, **{k: t[k] for k in EXTRA_ESTADO if t.get(k)}}
+            self.jobs[h] = {"ruta": t["ruta"], "magnet": t["magnet"], "libros": {x["md5"]: x for x in t["libros"]},
+                                "rangos": t.get("rangos") or {}, **{k: t[k] for k in SAVED_KEYS if t.get(k)}}
             try:
-                self._anadir_handle(h)
-            except Exception as e:  # noqa: BLE001 - uno malo no deja sin arrancar a los demás
-                self.escribir(f"motor de piezas: {e}")
+                self._add_handle(h)
+            except Exception as e:  # noqa: BLE001 - a bad one does not stop the others from starting
+                self.log(f"motor de piezas: {e}")
 
     # ------------------------------------------------------------------ torrents
     def _base(self, h):
-        """La carpeta donde libtorrent guarda los archivos de ese torrent."""
-        t = self.trabajos[h]
-        return t.get("carpeta") or os.path.join(t.get("pieces_root") or self.dir_paquetes, h)
+        """The folder where libtorrent keeps the files of that torrent."""
+        t = self.jobs[h]
+        return t.get("carpeta") or os.path.join(t.get("pieces_root") or self.packages_dir, h)
 
     def _choose_root(self, t):
         """A new package: decide where its pieces live. It is remembered, so changing the folder later
@@ -152,14 +154,14 @@ class Motor:
         if root:
             t["pieces_root"] = root
 
-    def _falta_carpeta(self, h):
-        """True si su carpeta no está (p. ej. un disco externo desconectado): no se toca nada hasta que vuelva."""
-        t = self.trabajos[h]
+    def _folder_missing(self, h):
+        """True if its folder is not there (an external drive that is not connected, say): touch nothing until it is back."""
+        t = self.jobs[h]
         if not t.get("carpeta"):
             root = t.get("pieces_root")
             if not root or os.path.isdir(root):
                 return False
-            if os.path.exists(os.path.join(self.dir_resume, h + ".fastresume")):
+            if os.path.exists(os.path.join(self.resume_dir, h + ".fastresume")):
                 return True  # it was there before: the drive is not connected
             try:
                 os.makedirs(root, exist_ok=True)
@@ -176,39 +178,40 @@ class Motor:
             return True
         return False
 
-    def _marcar_borrados(self, h):
-        """Archivos ya completos que borraste a mano: no se vuelven a bajar solos. Si reaparecen, se recuperan."""
+    def _mark_deleted(self, h):
+        """Complete files that you deleted by hand: they are not downloaded again by themselves. If they show up again, they
+        are taken back."""
         n = 0
-        for a in (self.trabajos[h].get("archivos") or {}).values():
-            esta = os.path.exists(self.ruta_archivo(h, a))
-            if a["estado"] == "listo" and not esta:
+        for a in (self.jobs[h].get("archivos") or {}).values():
+            there = os.path.exists(self.path_of(h, a))
+            if a["estado"] == "listo" and not there:
                 a["estado"] = "borrado"
                 n += 1
-            elif a["estado"] == "borrado" and esta:
+            elif a["estado"] == "borrado" and there:
                 a["estado"] = "bajando"
-                self.rehacer.add(h)
+                self.recheck.add(h)
                 n += 1
-        self.sucio |= bool(n)
+        self.dirty |= bool(n)
         return n
 
-    def _anadir_handle(self, h):
-        t = self.trabajos[h]
-        carpeta = t.get("carpeta")
-        if carpeta:
-            if self._falta_carpeta(h):
-                self._fallo(h, "falta un archivo o la carpeta")
+    def _add_handle(self, h):
+        t = self.jobs[h]
+        folder = t.get("carpeta")
+        if folder:
+            if self._folder_missing(h):
+                self._fault(h, "falta un archivo o la carpeta")
                 return
             if t.get("todo") and t.get("completo") and t.get("raiz") and not t.get("archivos") \
-                    and not os.path.exists(os.path.join(carpeta, t["raiz"])):
-                self.escribir(f"{self._corto(h)}: borraste su carpeta, así que dejo de compartirlo.")
-                del self.trabajos[h]
-                self.sucio = True
+                    and not os.path.exists(os.path.join(folder, t["raiz"])):
+                self.log(f"{self._short(h)}: borraste su carpeta, así que dejo de compartirlo.")
+                del self.jobs[h]
+                self.dirty = True
                 return
-            self._marcar_borrados(h)
-        elif self._falta_carpeta(h):
-            self._fallo(h, "falta un archivo o la carpeta")
+            self._mark_deleted(h)
+        elif self._folder_missing(h):
+            self._fault(h, "falta un archivo o la carpeta")
             return
-        resume = os.path.join(self.dir_resume, h + ".fastresume")
+        resume = os.path.join(self.resume_dir, h + ".fastresume")
         atp = None
         if os.path.exists(resume):
             try:
@@ -218,20 +221,20 @@ class Motor:
                 atp = None
         if atp is None:
             atp = lt.parse_magnet_uri(t["magnet"])
-            # modo "solo subir" hasta tener los metadatos y marcar qué piezas queremos
+            # "upload only" until we have the metadata and have marked the pieces we want
             atp.flags |= lt.torrent_flags.upload_mode
-            if carpeta and t.get("archivos"):  # se perdió el estado pero los archivos siguen ahí, con su nombre nuevo
+            if folder and t.get("archivos"):  # the state was lost but the files are still there, with their new name
                 atp.renamed_files = {int(i): a["nombre"] for i, a in t["archivos"].items()}
         if not atp.peers:
-            atp.peers = lt.parse_magnet_uri(t["magnet"]).peers  # los que traiga el propio enlace
+            atp.peers = lt.parse_magnet_uri(t["magnet"]).peers  # the ones that the link itself brings
         atp.save_path = self._base(h)
         atp.flags &= ~lt.torrent_flags.paused
-        if carpeta:
-            atp.flags |= lt.torrent_flags.auto_managed | lt.torrent_flags.upload_mode  # _aplicar lo destapa
-            borrados = [int(i) for i, a in (t.get("archivos") or {}).items() if a["estado"] == "borrado"]
-            if borrados and len(atp.file_priorities) > max(borrados):
+        if folder:
+            atp.flags |= lt.torrent_flags.auto_managed | lt.torrent_flags.upload_mode  # _apply lifts it
+            deleted = [int(i) for i, a in (t.get("archivos") or {}).items() if a["estado"] == "borrado"]
+            if deleted and len(atp.file_priorities) > max(deleted):
                 fp = list(atp.file_priorities)
-                for i in borrados:
+                for i in deleted:
                     fp[i] = 0
                 atp.file_priorities = fp
         else:
@@ -246,137 +249,138 @@ class Motor:
             raise RuntimeError(f"The server sent a torrent with a wrong id: {str(path)[:120]}")
         return h
 
-    def agregar(self, torrent):
-        """torrent: {"ruta","btih","magnet","libros":[{md5,inicio,fin,cab,archivo,tipo,tam,titulo,autor,extension}]}"""
+    def add(self, torrent):
+        """torrent: {"ruta","btih","magnet","libros":[{md5,inicio,fin,cab,archivo,tipo,tam,titulo,autor,extension}]}, as the
+        server sends it."""
         h = self._id(torrent.get("ruta"), torrent.get("btih"), torrent.get("magnet"))
         with self.lock:
-            nuevo = h not in self.trabajos
-            t = self.trabajos.setdefault(h, {"ruta": torrent["ruta"], "magnet": torrent["magnet"], "libros": {}})
+            new = h not in self.jobs
+            t = self.jobs.setdefault(h, {"ruta": torrent["ruta"], "magnet": torrent["magnet"], "libros": {}})
             n = 0
-            for lb in torrent["libros"]:
-                if t["libros"].get(lb["md5"], {"estado": "error"})["estado"] == "error":  # nuevo, o falló: otra vez
-                    t["libros"][lb["md5"]] = dict(lb, estado="esperando")
+            for book in torrent["libros"]:
+                if t["libros"].get(book["md5"], {"estado": "error"})["estado"] == "error":  # new, or it failed: try again
+                    t["libros"][book["md5"]] = {**book, "estado": "esperando"}
                     n += 1
-            if nuevo:
+            if new:
                 self._choose_root(t)
-                self._anadir_handle(h)
-            self._hay_mas(h)
-        self._guardar()
+                self._add_handle(h)
+            self._wants_more(h)
+        self._save()
         return n
 
-    def _hay_mas(self, h):
-        """Se pidió algo más de un torrent: recalcular qué piezas bajar."""
+    def _wants_more(self, h):
+        """Something more of a torrent was asked for: work out again which pieces to download."""
         hd = self.handles.get(h)
         if hd and hd.is_valid() and hd.status().is_finished and hd.status().has_metadata:
-            self.terminados.add(h)
-        self.aplicado.discard(h)
+            self.finished.add(h)
+        self.applied.discard(h)
 
-    def _agregar_suelto(self, ruta, btih, magnet, carpeta):
-        """Da de alta (o recupera) un torrent cuyos archivos van a una carpeta tuya. Llamar con el candado puesto."""
-        h = self._id(ruta, btih, magnet)
-        nuevo = h not in self.trabajos
-        # si ya estaba como bloque o paquete, se queda donde está y sus archivos se copian al terminar
-        t = self.trabajos.setdefault(h, {"ruta": ruta, "magnet": magnet, "libros": {}, "carpeta": carpeta})
-        t["destino"] = carpeta
-        return h, t, nuevo
+    def _add_loose(self, path, btih, magnet, folder):
+        """Adds (or gets back) a torrent whose files go to a folder of yours. Call it with the lock held."""
+        h = self._id(path, btih, magnet)
+        new = h not in self.jobs
+        # if we already had it as a block or package, it stays where it is and its files are copied when done
+        t = self.jobs.setdefault(h, {"ruta": path, "magnet": magnet, "libros": {}, "carpeta": folder})
+        t["destino"] = folder
+        return h, t, new
 
-    def agregar_archivos(self, ruta, btih, magnet, claves, nombres, carpeta):
-        """Baja solo los archivos del torrent cuyo nombre lleva una de esas claves (md5 o aacid) o que se
-        llaman así. Cuáles son se sabe cuando llega la lista de archivos."""
+    def add_files(self, path, btih, magnet, keys, names, folder):
+        """Downloads only the files of the torrent that have one of those keys (md5 or aacid) in their name, or that are
+        called that. Which ones they are is known when the list of files arrives."""
         with self.lock:
-            h, t, nuevo = self._agregar_suelto(ruta, btih, magnet, carpeta)
+            h, t, new = self._add_loose(path, btih, magnet, folder)
             p = t.get("pedido") or {"claves": [], "nombres": []}
-            t["pedido"] = {"claves": sorted(set(p["claves"]) | set(claves or [])),
-                           "nombres": sorted(set(p["nombres"]) | set(nombres or []))}
-            self.no_estaba.discard(h)
-            if nuevo:
-                self._anadir_handle(h)
-            self._hay_mas(h)
-        self._guardar()
-        return nuevo
+            t["pedido"] = {"claves": sorted(set(p["claves"]) | set(keys or [])),
+                           "nombres": sorted(set(p["nombres"]) | set(names or []))}
+            self.not_found.discard(h)
+            if new:
+                self._add_handle(h)
+            self._wants_more(h)
+        self._save()
+        return new
 
-    def agregar_completo(self, ruta, btih, magnet, carpeta, donado=False):
-        """El torrent entero, con todos sus archivos. Devuelve False si ya lo tenías (entonces se completa)."""
+    def add_whole(self, path, btih, magnet, folder, donated=False):
+        """The whole torrent, with all its files. Returns False if you already had it (then it is completed)."""
         with self.lock:
-            h, t, nuevo = self._agregar_suelto(ruta, btih, magnet, carpeta)
+            h, t, new = self._add_loose(path, btih, magnet, folder)
             t["todo"] = True
-            if nuevo:
-                if donado:
+            if new:
+                if donated:
                     t["donado"] = True
-                self._anadir_handle(h)
-            self._hay_mas(h)
-        self._guardar()
-        return nuevo
+                self._add_handle(h)
+            self._wants_more(h)
+        self._save()
+        return new
 
-    def es_suelto(self, h):
-        """¿El motor lleva este torrent por archivos (no solo por piezas de un paquete o un bloque)?"""
-        t = self.trabajos.get((h or "").lower()) or {}
+    def is_loose(self, h):
+        """Does the engine have this torrent by files (not only by pieces of a package or a block)?"""
+        t = self.jobs.get((h or "").lower()) or {}
         return bool(t.get("carpeta") or t.get("todo") or t.get("archivos") or t.get("pedido"))
 
-    def hay_sueltos(self):
+    def has_loose(self):
         with self.lock:
-            return any(self.es_suelto(h) for h in self.trabajos)
+            return any(self.is_loose(h) for h in self.jobs)
 
-    def resuelto(self, h):
-        """None = aún sin lista de archivos; si no, (elegidos, archivos del torrent, bytes elegidos).
-        elegidos = 0: el libro no venía en ese torrent."""
+    def resolved(self, h):
+        """None = no list of files yet; if not, (chosen, files in the torrent, chosen bytes).
+        chosen = 0: the book was not in that torrent."""
         h = h.lower()
-        if h in self.no_estaba:
+        if h in self.not_found:
             return 0, 0, 0
         with self.lock:
-            t = self.trabajos.get(h)
-            if not t or t.get("pedido") or h not in self.mapas:
+            t = self.jobs.get(h)
+            if not t or t.get("pedido") or h not in self.layouts:
                 return None
-            reales = [x for x in self.mapas[h] if x[2] is not None]
+            real = [x for x in self.layouts[h] if x[2] is not None]
             if t.get("todo"):
-                return len(reales), len(reales), sum(x[1] for x in reales)
-            mios = [a for a in (t.get("archivos") or {}).values() if not a.get("extra")]
-            return len(mios), len(reales), sum(a["tam"] for a in mios)
+                return len(real), len(real), sum(x[1] for x in real)
+            mine = [a for a in (t.get("archivos") or {}).values() if not a.get("extra")]
+            return len(mine), len(real), sum(a["tam"] for a in mine)
 
-    def donar_rango(self, ruta, btih, magnet, bloque, inicio, fin):
-        """Un bloque donado: baja y comparte los bytes [inicio, fin) del torrent (posición global), sea un
-        archivo gigante o muchos chicos. No se extrae nada: es para que el torrent no se pierda."""
-        h = self._id(ruta, btih, magnet)
+    def donate_range(self, path, btih, magnet, block, start, end):
+        """A donated block: downloads and shares the bytes [start, end) of the torrent (global position), be it one giant
+        file or many small ones. Nothing is taken out: it is so that the torrent is not lost."""
+        h = self._id(path, btih, magnet)
         with self.lock:
-            nuevo = h not in self.trabajos
-            t = self.trabajos.setdefault(h, {"ruta": ruta, "magnet": magnet, "libros": {}})
-            t.setdefault("rangos", {})[str(bloque)] = [int(inicio), int(fin) if fin else None]
-            if nuevo:
+            new = h not in self.jobs
+            t = self.jobs.setdefault(h, {"ruta": path, "magnet": magnet, "libros": {}})
+            t.setdefault("rangos", {})[str(block)] = [int(start), int(end) if end else None]
+            if new:
                 self._choose_root(t)
-                self._anadir_handle(h)
-            self._hay_mas(h)
-        self._guardar()
+                self._add_handle(h)
+            self._wants_more(h)
+        self._save()
 
-    def progreso_rangos(self, h):
-        """De 0 a 1: cuánto tengo de los bloques donados de este torrent (None si aún sin metadatos)."""
+    def ranges_progress(self, h):
+        """From 0 to 1: how much we have of the donated blocks of this torrent (None if there is no metadata yet)."""
         hd = self.handles.get(h)
         with self.lock:
-            rangos = dict((self.trabajos.get(h) or {}).get("rangos") or {})
-        if not rangos or not hd or not hd.is_valid() or not hd.status().has_metadata:
+            ranges = dict((self.jobs.get(h) or {}).get("rangos") or {})
+        if not ranges or not hd or not hd.is_valid() or not hd.status().has_metadata:
             return None
         ti = hd.torrent_file()
-        piezas = set()
-        for s, e in rangos.values():
-            piezas.update(self._piezas_de(ti, s, e))
-        tengo = self.tengo(hd)
-        return round(sum(tengo[p] for p in piezas) / max(1, len(piezas)), 3)
+        pieces = set()
+        for s, e in ranges.values():
+            pieces.update(self._pieces_of(ti, s, e))
+        have = self.have(hd)
+        return round(sum(have[p] for p in pieces) / max(1, len(pieces)), 3)
 
-    def progreso(self, h):
-        """De 0 a 1: cuánto tengo de lo que quiero de este torrent."""
+    def progress(self, h):
+        """From 0 to 1: how much we have of what we want of this torrent."""
         hd = self.handles.get(h)
         if not hd or not hd.is_valid():
             return 0
         st = hd.status()
         return round(st.total_wanted_done / st.total_wanted, 3) if st.has_metadata and st.total_wanted else 0
 
-    def tamano(self, h):
-        """Bytes que ocupa (u ocupará) lo que quiero de este torrent."""
+    def size_of(self, h):
+        """Bytes that what we want of this torrent takes (or will take)."""
         hd = self.handles.get(h)
         return hd.status().total_wanted if hd and hd.is_valid() else 0
 
     @staticmethod
-    def tengo(hd):
-        """[True, False...] por pieza, en una sola consulta (preguntar una por una es lentísimo)."""
+    def have(hd):
+        """[True, False...] by piece, in a single query (asking one by one is very slow)."""
         st = hd.status(lt.torrent_handle.query_pieces)
         bits = list(st.pieces)
         if not bits and st.has_metadata:
@@ -384,373 +388,373 @@ class Motor:
         return bits
 
     @staticmethod
-    def _piezas_de(ti, s, e):
+    def _pieces_of(ti, s, e):
         total, plen = ti.total_size(), ti.piece_length()
         s, e = min(max(0, s), total - 1), min(e or total, total)
         return range(s // plen, (max(e, s + 1) - 1) // plen + 1)
 
-    def quitar(self, h):
-        """Deja de compartir un torrent. Lo prestado y las piezas de paquetes se borran; los libros que bajaste
-        a tu carpeta se quedan. Devuelve dónde quedaron (None si no quedó nada)."""
+    def remove(self, h):
+        """Stops sharing a torrent. What was lent and the pieces of packages are deleted; the books you downloaded to your
+        folder stay. Returns where they are (None if nothing is left)."""
         with self.lock:
             hd = self.handles.pop(h, None)
-            t = self.trabajos.pop(h, None) or {}
-            mapa = self.mapas.pop(h, None) or []
-            self.aplicado.discard(h)
-            for d in (self.visto, self.fallos, self.espera, self.revisado_regalos):
+            t = self.jobs.pop(h, None) or {}
+            layout = self.layouts.pop(h, None) or []
+            self.applied.discard(h)
+            for d in (self.seen, self.faults, self.waits, self.extras_checked):
                 d.pop(h, None)
-        quedo = None
-        if hd and self._conserva(t):
-            avance = hd.file_progress(lt.torrent_handle.piece_granularity) if mapa else []
-            archivos = t.get("archivos") or {}
-            a_medias = [os.path.join(t["carpeta"], f".{h}.parts")]
-            for i, (_, tam, nombre) in enumerate(mapa):
-                a = archivos.get(str(i))
-                if nombre is None or not (a or t.get("todo")) or (a and a["estado"] == "borrado"):
+        left = None
+        if hd and self._keeps_files(t):
+            done = hd.file_progress(lt.torrent_handle.piece_granularity) if layout else []
+            files = t.get("archivos") or {}
+            partial = [os.path.join(t["carpeta"], f".{h}.parts")]
+            for i, (_, size, name) in enumerate(layout):
+                a = files.get(str(i))
+                if name is None or not (a or t.get("todo")) or (a and a["estado"] == "borrado"):
                     continue
-                if i < len(avance) and avance[i] >= tam:
-                    quedo = os.path.join(t["carpeta"], nombre.split("/")[0])
+                if i < len(done) and done[i] >= size:
+                    left = os.path.join(t["carpeta"], name.split("/")[0])
                 else:
-                    a_medias.append(os.path.join(t["carpeta"], a["nombre"] if a else nombre))
+                    partial.append(os.path.join(t["carpeta"], a["nombre"] if a else name))
             self.ses.remove_torrent(hd)
-            threading.Thread(target=self._borrar, args=(a_medias,), daemon=True).start()
+            threading.Thread(target=self._delete, args=(partial,), daemon=True).start()
         elif hd:
             self.ses.remove_torrent(hd, lt.session.delete_files)
         try:
-            os.remove(os.path.join(self.dir_resume, h + ".fastresume"))
+            os.remove(os.path.join(self.resume_dir, h + ".fastresume"))
         except OSError:
             pass
-        self._guardar()
-        return quedo
+        self._save()
+        return left
 
     @staticmethod
-    def _conserva(t):
-        """¿Al quitarlo se quedan sus archivos? Sí si los bajaste para ti; no si era solo espacio prestado."""
+    def _keeps_files(t):
+        """Do its files stay when it is removed? Yes if you downloaded them for you; not if it was only lent space."""
         return bool(t.get("carpeta")) and not (t.get("donado") and not t.get("archivos"))
 
     @staticmethod
-    def _borrar(rutas):
-        """Borra los archivos a medias; libtorrent puede tardar un momento en soltarlos."""
+    def _delete(paths):
+        """Deletes the half-done files; libtorrent can take a moment to let go of them."""
         for _ in range(20):
             time.sleep(0.5)
-            for r in rutas:
+            for r in paths:
                 try:
                     os.remove(r)
                 except OSError:
                     pass
-            rutas = [r for r in rutas if os.path.exists(r)]
-            if not rutas:
+            paths = [r for r in paths if os.path.exists(r)]
+            if not paths:
                 return
 
-    # ------------------------------------------------------------------ archivos sueltos
-    def _corto(self, h):
-        return self.trabajos[h]["ruta"].rsplit("/", 1)[-1]
+    # ------------------------------------------------------------------ loose files
+    def _short(self, h):
+        return self.jobs[h]["ruta"].rsplit("/", 1)[-1]
 
-    def ruta_archivo(self, h, a):
-        """Dónde está en el disco un archivo elegido."""
+    def path_of(self, h, a):
+        """Where a chosen file is on the disk."""
         return os.path.normpath(a.get("copia") or os.path.join(self._base(h), a["nombre"]))
 
-    def _mapa(self, h, ti):
-        if h not in self.mapas:
+    def _layout(self, h, ti):
+        if h not in self.layouts:
             fs = ti.orig_files() if hasattr(ti, "orig_files") else ti.files()
-            relleno = fs.flag_pad_file
-            self.mapas[h] = [(fs.file_offset(i), fs.file_size(i),
-                              None if fs.file_flags(i) & relleno else fs.file_path(i).replace("\\", "/"))
+            padding = fs.flag_pad_file
+            self.layouts[h] = [(fs.file_offset(i), fs.file_size(i),
+                              None if fs.file_flags(i) & padding else fs.file_path(i).replace("\\", "/"))
                              for i in range(fs.num_files())]
-            nombres = [x[2] for x in self.mapas[h] if x[2]]
-            if nombres:
-                self.trabajos[h]["raiz"] = nombres[0].split("/")[0]
-        return self.mapas[h]
+            names = [x[2] for x in self.layouts[h] if x[2]]
+            if names:
+                self.jobs[h]["raiz"] = names[0].split("/")[0]
+        return self.layouts[h]
 
-    def _resolver(self, h, mapa):
-        """Ya hay lista de archivos: busca los pedidos. Devuelve False si no venía ninguno."""
-        t = self.trabajos[h]
+    def _resolve(self, h, layout):
+        """The list of files is here: look for the ones asked for. Returns False if none of them came."""
+        t = self.jobs[h]
         p = t.get("pedido")
         if not p:
             return True
-        claves, nombres = set(p["claves"]), set(p["nombres"])
-        archivos, n = t.setdefault("archivos", {}), 0
-        for i, (_, tam, nombre) in enumerate(mapa):
-            if nombre is None:
+        keys, names = set(p["claves"]), set(p["nombres"])
+        files, n = t.setdefault("archivos", {}), 0
+        for i, (_, size, name) in enumerate(layout):
+            if name is None:
                 continue
-            clave = self.clave_de(nombre)
-            if clave not in claves and os.path.basename(nombre) not in nombres:
+            key = self.key_of(name)
+            if key not in keys and os.path.basename(name) not in names:
                 continue
             n += 1
-            a = archivos.get(str(i))
+            a = files.get(str(i))
             if a is None:
-                archivos[str(i)] = {"clave": clave, "nombre": nombre, "tam": tam, "estado": "bajando"}
+                files[str(i)] = {"clave": key, "nombre": name, "tam": size, "estado": "bajando"}
             else:
                 a.pop("extra", None)
-                if a["estado"] == "borrado":  # lo borraste y lo vuelves a pedir
+                if a["estado"] == "borrado":  # you deleted it and ask for it again
                     a["estado"] = "bajando"
                     a.pop("copia", None)
-                    self.rehacer.add(h)
+                    self.recheck.add(h)
         t.pop("pedido", None)
-        self.visto.pop(h, None)
-        self.sucio = True
+        self.seen.pop(h, None)
+        self.dirty = True
         if not n:
-            self.no_estaba.add(h)
-            self.escribir(f"  ! {self._corto(h)}: el libro no está dentro de este torrent "
+            self.not_found.add(h)
+            self.log(f"  ! {self._short(h)}: el libro no está dentro de este torrent "
                           "(el catálogo de AA se equivoca a veces); no se baja nada de él.")
-            if not archivos and not t.get("todo") and not t["libros"] and not t.get("rangos"):
-                self.quitar(h)
+            if not files and not t.get("todo") and not t["libros"] and not t.get("rangos"):
+                self.remove(h)
                 return False
         return True
 
-    def _prioridades_archivos(self, t, mapa):
-        """Qué archivos se escriben en tu carpeta. Lo que sobra de las piezas compartidas con sus vecinos
-        lo guarda libtorrent aparte, en un archivo .parts, para poder seguir compartiendo esas piezas."""
-        fp = [NORMAL if t.get("todo") and x[2] is not None else 0 for x in mapa]
+    def _file_priorities(self, t, layout):
+        """Which files are written in your folder. What is left over of the pieces shared with their neighbors is kept
+        apart by libtorrent, in a .parts file, so that those pieces can still be shared."""
+        fp = [NORMAL if t.get("todo") and x[2] is not None else 0 for x in layout]
         for i, a in (t.get("archivos") or {}).items():
             fp[int(i)] = 0 if a["estado"] == "borrado" else NORMAL
-        for lb in t["libros"].values():  # libros de paquete: su archivo tiene que existir para poder extraerlos
-            if "_s" in lb:
-                for i, (ini, tam, nombre) in enumerate(mapa):
-                    if nombre is not None and ini < lb["_e"] and ini + tam > lb["_s"]:
+        for book in t["libros"].values():  # package books: their file has to exist to take them out
+            if "_s" in book:
+                for i, (begin, size, name) in enumerate(layout):
+                    if name is not None and begin < book["_e"] and begin + size > book["_s"]:
                         fp[i] = fp[i] or 1
         return fp
 
-    def _revisar_archivos(self, h, hd, st):
-        """Da por listos los archivos elegidos que ya están completos y comprobados."""
-        t = self.trabajos.get(h)
-        if not t or not self.es_suelto(h) or h not in self.mapas:
+    def _check_files(self, h, hd, st):
+        """Marks as ready the chosen files that are complete and checked."""
+        t = self.jobs.get(h)
+        if not t or not self.is_loose(h) or h not in self.layouts:
             return False
         if st.state in (lt.torrent_status.checking_files, lt.torrent_status.checking_resume_data) \
-                or self.visto.get(h) == st.num_pieces:
+                or self.seen.get(h) == st.num_pieces:
             return False
-        plen, bits, t0 = hd.torrent_file().piece_length(), self.tengo(hd), time.time()
-        falta, cambios, vaciado = False, False, False
+        plen, bits, t0 = hd.torrent_file().piece_length(), self.have(hd), time.time()
+        pending, changed, flushed = False, False, False
         with self.lock:
             pend = [(int(i), a) for i, a in (t.get("archivos") or {}).items() if a["estado"] == "bajando"]
         for i, a in pend:
-            ini, tam, _ = self.mapas[h][i]
-            if tam and not all(bits[ini // plen:(ini + tam - 1) // plen + 1]):
+            begin, size, _ = self.layouts[h][i]
+            if size and not all(bits[begin // plen:(begin + size - 1) // plen + 1]):
                 continue
-            if time.time() - t0 > 3:  # no parar el motor: los demás en la próxima vuelta
-                falta = self.prisa = True
+            if time.time() - t0 > 3:  # do not stop the engine: the others in the next round
+                pending = self.hurry = True
                 break
-            if not vaciado:
+            if not flushed:
                 hd.flush_cache()
-                vaciado = True
-            if self._comprobar(h, hd, a):
-                cambios = True
+                flushed = True
+            if self._verify(h, hd, a):
+                changed = True
             else:
-                falta = True
-        if not falta:
-            self.visto[h] = st.num_pieces
+                pending = True
+        if not pending:
+            self.seen[h] = st.num_pieces
             if t.get("todo") and not t.get("completo") and bits and all(bits):
-                t["completo"] = cambios = True
-                self.escribir(f"Torrent completo: {self._corto(h)}")
+                t["completo"] = changed = True
+                self.log(f"Torrent completo: {self._short(h)}")
             if t.get("carpeta") and not t.get("todo") and t.get("archivos") and \
                     all(a["estado"] != "bajando" for a in t["archivos"].values()):
-                cambios |= self._extras(h, bits, plen)
-        if cambios:
-            self.sucio = True
-            self.por_guardar.add(h)
-            self.al_terminar()
-        return cambios
+                changed |= self._extras(h, bits, plen)
+        if changed:
+            self.dirty = True
+            self.to_save.add(h)
+            self.on_finished()
+        return changed
 
-    def _comprobar(self, h, hd, a):
-        """El archivo ya tiene todas sus piezas (verificadas por el torrent): que esté entero en el disco y que
-        sea el del catálogo. Devuelve False si hay que volver a mirar."""
-        origen = os.path.join(self._base(h), a["nombre"])
-        lleva = time.time() - a.setdefault("_t", time.time())  # el disco puede tardar en escribir lo último
+    def _verify(self, h, hd, a):
+        """The file has all its pieces (verified by the torrent): check that it is whole on the disk and that it is the one
+        in the catalog. Returns False if it has to be looked at again."""
+        source = os.path.join(self._base(h), a["nombre"])
+        elapsed = time.time() - a.setdefault("_t", time.time())  # the disk can take a while to write the last bit
         try:
-            if os.path.getsize(origen) != a["tam"]:
+            if os.path.getsize(source) != a["tam"]:
                 raise OSError("a medias")
             if re.fullmatch(r"[0-9a-f]{32}", a.get("clave") or ""):
                 m = hashlib.md5()
-                with open(origen, "rb") as fh:
-                    for trozo in iter(lambda: fh.read(1 << 20), b""):
-                        m.update(trozo)
+                with open(source, "rb") as fh:
+                    for chunk in iter(lambda: fh.read(1 << 20), b""):
+                        m.update(chunk)
                 if m.hexdigest() != a["clave"]:
-                    if lleva < 5:
+                    if elapsed < 5:
                         return False
                     a["distinto"] = True
-            if not self.trabajos[h].get("carpeta"):
-                a["copia"] = self._copiar(origen, self.trabajos[h].get("destino") or self.carpeta)
+            if not self.jobs[h].get("carpeta"):
+                a["copia"] = self._copy(source, self.jobs[h].get("destino") or self.folder)
         except OSError as e:
-            if lleva > 60:
-                self.escribir(f"ERROR con {os.path.basename(a['nombre'])}: {e}")
+            if elapsed > 60:
+                self.log(f"ERROR con {os.path.basename(a['nombre'])}: {e}")
                 a.pop("_t", None)
                 hd.force_recheck()
             return False
         a.pop("_t", None)
         a["estado"] = "listo"
-        self.escribir(f"Listo: {os.path.basename(a['nombre'])}")
+        self.log(f"Listo: {os.path.basename(a['nombre'])}")
         if a.get("distinto"):
-            self.escribir(f"  ! {os.path.basename(a['nombre'])}: viene así en el torrent, pero no es igual al del catálogo.")
+            self.log(f"  ! {os.path.basename(a['nombre'])}: viene así en el torrent, pero no es igual al del catálogo.")
         return True
 
     @staticmethod
-    def _copiar(origen, carpeta):
-        """Un libro de un torrent que vive en data/pieces: a tu carpeta, sin ocupar el doble si se puede."""
-        os.makedirs(carpeta, exist_ok=True)
-        base, ext = os.path.splitext(os.path.join(carpeta, os.path.basename(origen)))
-        destino, k = base + ext, 2
-        while os.path.exists(destino):
-            if os.path.samefile(destino, origen):
-                return destino
-            destino = f"{base} ({k}){ext}"
+    def _copy(source, folder):
+        """A book of a torrent that lives in data/pieces: to your folder, without taking the space twice if possible."""
+        os.makedirs(folder, exist_ok=True)
+        base, ext = os.path.splitext(os.path.join(folder, os.path.basename(source)))
+        target, k = base + ext, 2
+        while os.path.exists(target):
+            if os.path.samefile(target, source):
+                return target
+            target = f"{base} ({k}){ext}"
             k += 1
         try:
-            os.link(origen, destino)
-        except OSError:  # otro disco
-            shutil.copyfile(origen, destino + ".parcial")
-            os.replace(destino + ".parcial", destino)
-        return destino
+            os.link(source, target)
+        except OSError:  # another disk
+            shutil.copyfile(source, target + ".parcial")
+            os.replace(target + ".parcial", target)
+        return target
 
     def _extras(self, h, bits, plen):
-        """Libros que no elegiste pero que vinieron completos en las mismas piezas: se sacan del .parts a tu
-        carpeta sin bajar nada más."""
-        t, mapa = self.trabajos[h], self.mapas[h]
-        mias = set()
+        """Books that you did not choose but that came whole in the same pieces: they are taken out of the .parts to your
+        folder without downloading anything else."""
+        t, layout = self.jobs[h], self.layouts[h]
+        mine = set()
         for i, a in t["archivos"].items():
-            ini, tam, _ = mapa[int(i)]
-            if tam and a["estado"] != "borrado":
-                mias.update(range(ini // plen, (ini + tam - 1) // plen + 1))
+            begin, size, _ = layout[int(i)]
+            if size and a["estado"] != "borrado":
+                mine.update(range(begin // plen, (begin + size - 1) // plen + 1))
         n = 0
-        for i, (ini, tam, nombre) in enumerate(mapa):
-            if nombre is None or not tam or str(i) in t["archivos"] or ini // plen not in mias:
+        for i, (begin, size, name) in enumerate(layout):
+            if name is None or not size or str(i) in t["archivos"] or begin // plen not in mine:
                 continue
-            if all(p in mias and bits[p] for p in range(ini // plen, (ini + tam - 1) // plen + 1)):
-                clave = self.clave_de(nombre)
-                if self.quiere_extra(clave):
-                    t["archivos"][str(i)] = {"clave": clave, "nombre": nombre, "tam": tam, "estado": "bajando", "extra": True}
+            if all(p in mine and bits[p] for p in range(begin // plen, (begin + size - 1) // plen + 1)):
+                key = self.key_of(name)
+                if self.want_extra(key):
+                    t["archivos"][str(i)] = {"clave": key, "nombre": name, "tam": size, "estado": "bajando", "extra": True}
                     n += 1
         if n:
-            self.escribir(f"{n} libro(s) más venían completos en esas piezas: los guardo también como extras.")
-            self.aplicado.discard(h)
-            self.visto.pop(h, None)
+            self.log(f"{n} libro(s) más venían completos en esas piezas: los guardo también como extras.")
+            self.applied.discard(h)
+            self.seen.pop(h, None)
         return bool(n)
 
-    def renombrar(self, h, indice, nuevo):
-        """Cambia el nombre de un archivo en el disco sin dejar de compartirlo. «nuevo» es relativo a su carpeta."""
+    def rename(self, h, index, new):
+        """Changes the name of a file on the disk without ceasing to share it. "new" is relative to its folder."""
         with self.lock:
-            t = self.trabajos.get(h)
-            a = ((t or {}).get("archivos") or {}).get(str(indice))
+            t = self.jobs.get(h)
+            a = ((t or {}).get("archivos") or {}).get(str(index))
             hd = self.handles.get(h)
             if not a or a["estado"] != "listo" or not hd or not hd.is_valid():
                 return False
             if a.get("copia"):
-                destino = os.path.join(os.path.dirname(a["copia"]), os.path.basename(nuevo))
-                os.rename(a["copia"], destino)
-                a["copia"] = destino
-                self.sucio = True
+                target = os.path.join(os.path.dirname(a["copia"]), os.path.basename(new))
+                os.rename(a["copia"], target)
+                a["copia"] = target
+                self.dirty = True
                 return True
-        hd.rename_file(int(indice), nuevo)  # el resultado llega como aviso (_renombrado)
+        hd.rename_file(int(index), new)  # the result comes as an alert (_renamed)
         return True
 
-    def _renombrado(self, alerta):
-        h = str(alerta.handle.info_hashes().v1).lower()
+    def _renamed(self, alert):
+        h = str(alert.handle.info_hashes().v1).lower()
         with self.lock:
-            a = ((self.trabajos.get(h) or {}).get("archivos") or {}).get(str(int(alerta.index)))
+            a = ((self.jobs.get(h) or {}).get("archivos") or {}).get(str(int(alert.index)))
             if a:
-                nuevo = alerta.new_name  # función en libtorrent 2; propiedad en otras versiones
-                a["nombre"] = (nuevo() if callable(nuevo) else nuevo).replace("\\", "/")
-                self.sucio = True
-                self.por_guardar.add(h)
+                new = alert.new_name  # a function in libtorrent 2; a property in other versions
+                a["nombre"] = (new() if callable(new) else new).replace("\\", "/")
+                self.dirty = True
+                self.to_save.add(h)
 
-    def archivos(self):
-        """Todos los archivos elegidos (y los de los torrents completos), para «Mis libros»."""
+    def files(self):
+        """All the chosen files (and the ones of whole torrents), for "My Books"."""
         out = []
-        for h, t in list(self.trabajos.items()):
-            mapa, hd = self.mapas.get(h), self.handles.get(h)
-            if not self.es_suelto(h) or not mapa or not hd or not hd.is_valid():
+        for h, t in list(self.jobs.items()):
+            layout, hd = self.layouts.get(h), self.handles.get(h)
+            if not self.is_loose(h) or not layout or not hd or not hd.is_valid():
                 continue
             with self.lock:
-                elegidos = {int(i): dict(a) for i, a in (t.get("archivos") or {}).items()}
-            avance = hd.file_progress(lt.torrent_handle.piece_granularity)
-            subido, base = hd.status().all_time_upload, self._base(h)
-            for i in (range(len(mapa)) if t.get("todo") else sorted(elegidos)):
-                _, tam, nombre = mapa[i]
-                a = elegidos.get(i)
-                if nombre is None or (a and a["estado"] == "borrado"):
+                chosen = {int(i): dict(a) for i, a in (t.get("archivos") or {}).items()}
+            done = hd.file_progress(lt.torrent_handle.piece_granularity)
+            uploaded, base = hd.status().all_time_upload, self._base(h)
+            for i in (range(len(layout)) if t.get("todo") else sorted(chosen)):
+                _, size, name = layout[i]
+                a = chosen.get(i)
+                if name is None or (a and a["estado"] == "borrado"):
                     continue
-                prog = min(1, avance[i] / tam) if tam and i < len(avance) else 0
+                prog = min(1, done[i] / size) if size and i < len(done) else 0
                 if a:
-                    prog = 1 if a["estado"] == "listo" else min(prog, 0.999)  # 0.999: falta comprobarlo
-                out.append({"btih": h, "indice": i, "clave": a["clave"] if a else self.clave_de(nombre),
-                            "nombre": a["nombre"] if a else nombre, "tam": tam, "progreso": prog,
-                            "ruta": self.ruta_archivo(h, a) if a else os.path.normpath(os.path.join(base, nombre)),
+                    prog = 1 if a["estado"] == "listo" else min(prog, 0.999)  # 0.999: still to be checked
+                out.append({"btih": h, "indice": i, "clave": a["clave"] if a else self.key_of(name),
+                            "nombre": a["nombre"] if a else name, "tam": size, "progreso": prog,
+                            "ruta": self.path_of(h, a) if a else os.path.normpath(os.path.join(base, name)),
                             "extra": bool(a and a.get("extra")), "donado": bool(t.get("donado")) and not a,
-                            "torrent": self._corto(h), "subido": subido})
+                            "torrent": self._short(h), "subido": uploaded})
         return out
 
-    def totales(self, solo_sueltos=False):
-        """Lo que compartes por torrent: [(btih, libros completos, bytes)]."""
+    def totals(self, only_loose=False):
+        """What you share by torrent: [(btih, complete books, bytes)]."""
         out = []
-        for h, t in list(self.trabajos.items()):
+        for h, t in list(self.jobs.items()):
             hd = self.handles.get(h)
-            if not hd or not hd.is_valid() or (solo_sueltos and not self.es_suelto(h)):
+            if not hd or not hd.is_valid() or (only_loose and not self.is_loose(h)):
                 continue
-            n = sum(lb["estado"] == "listo" for lb in list(t["libros"].values())) + self._completos(h, t, hd)[1]
+            n = sum(book["estado"] == "listo" for book in list(t["libros"].values())) + self._count_complete(h, t, hd)[1]
             out.append((h, n, hd.status().total_wanted_done))
         return out
 
-    def _completos(self, h, t, hd):
-        """(archivos que quiero, cuántos están completos) de un torrent por archivos."""
-        if t.get("todo") and h in self.mapas:
-            avance = hd.file_progress(lt.torrent_handle.piece_granularity)
-            reales = [(x[1], v) for x, v in zip(self.mapas[h], avance) if x[2] is not None]
-            return len(reales), sum(v >= tam for tam, v in reales)
-        mios = [a for a in list((t.get("archivos") or {}).values()) if a["estado"] != "borrado"]
-        return len(mios), sum(a["estado"] == "listo" for a in mios)
+    def _count_complete(self, h, t, hd):
+        """(files we want, how many are complete) of a torrent by files."""
+        if t.get("todo") and h in self.layouts:
+            done = hd.file_progress(lt.torrent_handle.piece_granularity)
+            real = [(x[1], v) for x, v in zip(self.layouts[h], done) if x[2] is not None]
+            return len(real), sum(v >= size for size, v in real)
+        mine = [a for a in list((t.get("archivos") or {}).values()) if a["estado"] != "borrado"]
+        return len(mine), sum(a["estado"] == "listo" for a in mine)
 
-    # ------------------------------------------------------------------ fallos de disco
-    def _fallo(self, h, motivo):
-        antes = self.fallos.get(h)
-        if not antes or antes["motivo"] != motivo:
-            self.escribir(f"{self._corto(h)}: {motivo}. Lo reintento cada 30 segundos.")
-        self.fallos[h] = {"motivo": motivo, "t": time.time()}
+    # ------------------------------------------------------------------ disk faults
+    def _fault(self, h, reason):
+        before = self.faults.get(h)
+        if not before or before["motivo"] != reason:
+            self.log(f"{self._short(h)}: {reason}. Lo reintento cada 30 segundos.")
+        self.faults[h] = {"motivo": reason, "t": time.time()}
 
-    def _atender_fallo(self, h, hd, st):
-        """Disco lleno, sin permiso, carpeta desaparecida…: se avisa y se reintenta solo. True = sigue fallando."""
-        n, f = st.errc.value(), self.fallos.get(h)
-        # libtorrent deja de bajar (upload_mode) cuando no puede escribir
-        tapado = h in self.aplicado and bool(st.flags & lt.torrent_flags.upload_mode)
-        if not n and not tapado:
-            if f and time.time() - f["t"] > 10:  # aguantó el reintento
-                self.fallos.pop(h, None)
-                self.escribir(f"{self._corto(h)}: ya puedo seguir.")
+    def _handle_fault(self, h, hd, st):
+        """Disk full, no permission, folder gone...: it says so and tries again by itself. True = it still fails."""
+        n, f = st.errc.value(), self.faults.get(h)
+        # libtorrent stops downloading (upload_mode) when it cannot write
+        stuck = h in self.applied and bool(st.flags & lt.torrent_flags.upload_mode)
+        if not n and not stuck:
+            if f and time.time() - f["t"] > 10:  # it held after trying again
+                self.faults.pop(h, None)
+                self.log(f"{self._short(h)}: ya puedo seguir.")
             return False
         if f and time.time() - f["t"] < 30:
             return True
-        motivo = self.motivos_disco.pop(h, None)
-        self._fallo(h, MOTIVOS.get(n) or motivo or (f["motivo"] if f else f"error de disco {n}"))
-        if self._falta_carpeta(h):
+        reason = self.disk_reasons.pop(h, None)
+        self._fault(h, REASONS.get(n) or reason or (f["motivo"] if f else f"error de disco {n}"))
+        if self._folder_missing(h):
             return True
-        if self._marcar_borrados(h):
-            self.aplicado.discard(h)
+        if self._mark_deleted(h):
+            self.applied.discard(h)
         hd.clear_error()
-        if h in self.aplicado:
+        if h in self.applied:
             hd.unset_flags(lt.torrent_flags.upload_mode)
         hd.resume()
         return True
 
-    def _indice_archivo(self, fs, archivo):
-        if archivo:
-            a = archivo.replace("\\", "/").lower()
+    def _file_index(self, fs, file):
+        if file:
+            a = file.replace("\\", "/").lower()
             for i in range(fs.num_files()):
                 p = fs.file_path(i).replace("\\", "/").lower()
                 if p == a or p.endswith("/" + a):
                     return i
             return None
-        # paquete de un solo archivo (o el más grande)
+        # a package of a single file (or the biggest one)
         return max(range(fs.num_files()), key=fs.file_size)
 
-    def _rango(self, lb):
-        """Bytes (relativos al archivo dentro del torrent) que hay que bajar para este libro."""
-        if lb.get("tipo") == "zip":
-            s = lb["inicio"] - (lb.get("cab") or 30)
-            e = lb.get("fin") or (lb["inicio"] + (lb.get("tam") or 0))
-        else:  # tar: la cabecera de 512 bytes va justo antes de los datos
-            s = max(0, lb["inicio"] - 512)
-            e = lb["inicio"] + (lb.get("tam") or 0)
+    def _range(self, book):
+        """Bytes (relative to the file inside the torrent) to download for this book."""
+        if book.get("tipo") == "zip":
+            s = book["inicio"] - (book.get("cab") or 30)
+            e = book.get("fin") or (book["inicio"] + (book.get("tam") or 0))
+        else:  # tar: the 512-byte header is right before the data
+            s = max(0, book["inicio"] - 512)
+            e = book["inicio"] + (book.get("tam") or 0)
         return s, e
 
-    def _aplicar(self, h):
+    def _apply(self, h):
         hd = self.handles.get(h)
         if not hd or not hd.is_valid() or not hd.status().has_metadata:
             return False
@@ -758,260 +762,259 @@ class Motor:
         fs, plen = ti.files(), ti.piece_length()
         prios = [0] * ti.num_pieces()
         with self.lock:
-            t = self.trabajos.get(h)
+            t = self.jobs.get(h)
             if t is None:
                 return False
-            mapa = self._mapa(h, ti)
-            if not self._resolver(h, mapa):
+            layout = self._layout(h, ti)
+            if not self._resolve(h, layout):
                 return False
-            for lb in t["libros"].values():
-                if lb["estado"] in ("listo", "error"):
-                    pass
-                if lb.get("global"):  # posiciones contadas desde el inicio del torrent (scihub)
+            for book in t["libros"].values():
+                if book.get("global"):  # positions counted from the start of the torrent (scihub)
                     base = 0
                 else:
-                    i = self._indice_archivo(fs, lb.get("archivo"))
+                    i = self._file_index(fs, book.get("archivo"))
                     if i is None:
-                        lb["estado"], lb["error"] = "error", f"no encuentro {lb.get('archivo')} en el torrent"
+                        book["estado"], book["error"] = "error", f"no encuentro {book.get('archivo')} en el torrent"
                         continue
                     base = fs.file_offset(i)
-                s, e = self._rango(lb)
-                lb["_s"], lb["_e"] = base + s, base + e
-                lb["_p"] = list(range(lb["_s"] // plen, (max(lb["_e"], lb["_s"] + 1) - 1) // plen + 1))
-                # las piezas de libros ya listos se quedan para seguir compartiéndolas
-                for p in lb["_p"]:
+                s, e = self._range(book)
+                book["_s"], book["_e"] = base + s, base + e
+                book["_p"] = list(range(book["_s"] // plen, (max(book["_e"], book["_s"] + 1) - 1) // plen + 1))
+                # the pieces of books that are ready stay, to keep sharing them
+                for p in book["_p"]:
                     prios[p] = PRIO
-                if lb["estado"] == "esperando":
-                    lb["estado"] = "bajando"
+                if book["estado"] == "esperando":
+                    book["estado"] = "bajando"
             for s_, e_ in (t.get("rangos") or {}).values():
-                for p in self._piezas_de(ti, s_, e_):
-                    prios[p] = 1  # bloques donados: prioridad normal (tus libros van primero)
-            fp = self._prioridades_archivos(t, mapa)
+                for p in self._pieces_of(ti, s_, e_):
+                    prios[p] = 1  # donated blocks: normal priority (your books go first)
+            fp = self._file_priorities(t, layout)
         if t.get("carpeta"):
-            # libtorrent aplica las prioridades de archivo con retraso, y al hacerlo pisa las de piezas:
-            # se espera (sin pedir nada) a que estén puestas y solo entonces se sigue
-            ahora = [0 if x[2] is None else v for x, v in zip(mapa, hd.get_file_priorities())]
-            if ahora != fp and self.espera.get(h, 0) < 10:
-                self.espera[h] = self.espera.get(h, 0) + 1
+            # libtorrent applies the file priorities with a delay, and by doing so it overwrites the ones of the pieces:
+            # wait (without asking for anything) until they are set, and only then go on
+            now = [0 if x[2] is None else v for x, v in zip(layout, hd.get_file_priorities())]
+            if now != fp and self.waits.get(h, 0) < 10:
+                self.waits[h] = self.waits.get(h, 0) + 1
                 hd.set_flags(lt.torrent_flags.upload_mode)
                 hd.prioritize_files(fp)
                 return False
-            self.espera.pop(h, None)
+            self.waits.pop(h, None)
         if not t.get("carpeta") or t["libros"] or t.get("rangos"):
-            for (ini, tam, _), v in zip(mapa, fp):
-                if v == NORMAL and tam:
-                    for p in range(ini // plen, (ini + tam - 1) // plen + 1):
+            for (begin, size, _), v in zip(layout, fp):
+                if v == NORMAL and size:
+                    for p in range(begin // plen, (begin + size - 1) // plen + 1):
                         prios[p] = max(prios[p], NORMAL)
             hd.prioritize_pieces(prios)
         hd.unset_flags(lt.torrent_flags.upload_mode)
         hd.resume()
-        if h in self.rehacer:
-            self.rehacer.discard(h)
+        if h in self.recheck:
+            self.recheck.discard(h)
             hd.force_recheck()
-        if h in self.terminados:
-            # Había terminado y ahora se quiere algo más. Al terminar, libtorrent descarta a los seeders y ya no
-            # vuelve a llamarlos (si el torrent solo tiene uno, se quedaría parado): se da de alta otra vez.
-            self.terminados.discard(h)
+        if h in self.finished:
+            # It had finished and now something more is wanted. When it finishes, libtorrent drops the seeders and does not
+            # call them again (if the torrent has only one, it would stay stopped): it is added again.
+            self.finished.discard(h)
             if not hd.status().is_finished:
-                self.realta.add(h)
-        self.visto.pop(h, None)
-        self.aplicado.add(h)
-        self.por_guardar.add(h)
+                self.readd.add(h)
+        self.seen.pop(h, None)
+        self.applied.add(h)
+        self.to_save.add(h)
         return True
 
-    def _extraer(self, h, lb):
+    def _extract(self, h, book):
         hd = self.handles[h]
         hd.flush_cache()
-        datos = self._leer(h, hd.torrent_file().files(), lb["_s"], lb["_e"])
-        if lb.get("tipo") == "zip":
-            if datos[:4] != b"PK\x03\x04":
+        data = self._read(h, hd.torrent_file().files(), book["_s"], book["_e"])
+        if book.get("tipo") == "zip":
+            if data[:4] != b"PK\x03\x04":
                 raise ValueError("la cabecera zip no está donde se esperaba")
-            metodo, = struct.unpack("<H", datos[8:10])
-            n, x = struct.unpack("<HH", datos[26:30])
-            cuerpo = datos[30 + n + x:]
-            if metodo == 8:
-                cuerpo = zlib.decompressobj(-15).decompress(cuerpo)
-            elif metodo != 0:
-                raise ValueError(f"compresión zip {metodo} no soportada")
+            method, = struct.unpack("<H", data[8:10])
+            n, x = struct.unpack("<HH", data[26:30])
+            body = data[30 + n + x:]
+            if method == 8:
+                body = zlib.decompressobj(-15).decompress(body)
+            elif method != 0:
+                raise ValueError(f"compresión zip {method} no soportada")
         else:
-            cab = datos[:512] if lb["inicio"] >= 512 else b""
-            cuerpo = datos[len(cab):]
+            header = data[:512] if book["inicio"] >= 512 else b""
+            body = data[len(header):]
             try:
-                tam = int(cab[124:136].strip(b"\0 ") or b"0", 8) if cab else 0
+                size = int(header[124:136].strip(b"\0 ") or b"0", 8) if header else 0
             except ValueError:
-                tam = 0
-            if tam and tam <= len(cuerpo):
-                cuerpo = cuerpo[:tam]
-        if hashlib.md5(cuerpo).hexdigest() != lb["md5"]:
+                size = 0
+            if size and size <= len(body):
+                body = body[:size]
+        if hashlib.md5(body).hexdigest() != book["md5"]:
             raise ValueError("el md5 no coincide")
-        carpeta = os.path.join(self.carpeta, "Extras") if lb.get("regalo") else self.carpeta
-        os.makedirs(carpeta, exist_ok=True)
-        destino = os.path.join(carpeta, self.nombre_de(lb))
-        base, ext = os.path.splitext(destino)
+        folder = os.path.join(self.folder, "Extras") if book.get("regalo") else self.folder
+        os.makedirs(folder, exist_ok=True)
+        target = os.path.join(folder, self.name_for(book))
+        base, ext = os.path.splitext(target)
         k = 2
-        while os.path.exists(destino) and hashlib.md5(open(destino, "rb").read()).hexdigest() != lb["md5"]:
-            destino = f"{base} ({k}){ext}"; k += 1
-        tmp = destino + ".parcial"
+        while os.path.exists(target) and hashlib.md5(open(target, "rb").read()).hexdigest() != book["md5"]:
+            target = f"{base} ({k}){ext}"
+            k += 1
+        tmp = target + ".parcial"
         with open(tmp, "wb") as fh:
-            fh.write(cuerpo)
-        os.replace(tmp, destino)
-        return destino
+            fh.write(body)
+        os.replace(tmp, target)
+        return target
 
-    def _leer(self, h, fs, s, e):
-        """Lee los bytes [s, e) del torrent (posición global), aunque crucen de un archivo a otro."""
-        partes = []
+    def _read(self, h, fs, s, e):
+        """Reads the bytes [s, e) of the torrent (global position), even if they cross from one file to another."""
+        parts = []
         for i in range(fs.num_files()):
             a = fs.file_offset(i)
             b = a + fs.file_size(i)
             if b <= s or a >= e:
                 continue
-            mio = (self.trabajos[h].get("archivos") or {}).get(str(i))  # puede tener otro nombre
-            with open(os.path.join(self._base(h), mio["nombre"] if mio else fs.file_path(i)), "rb") as fh:
+            mine = (self.jobs[h].get("archivos") or {}).get(str(i))  # it can have another name
+            with open(os.path.join(self._base(h), mine["nombre"] if mine else fs.file_path(i)), "rb") as fh:
                 fh.seek(max(s, a) - a)
-                partes.append(fh.read(min(e, b) - max(s, a)))
-        return b"".join(partes)
+                parts.append(fh.read(min(e, b) - max(s, a)))
+        return b"".join(parts)
 
-    def _revisar(self):
-        cambios = False
-        for h in [h for h in list(self.trabajos) if h not in self.handles]:  # su disco no estaba al arrancar
-            if time.time() - self.fallos.get(h, {"t": 0})["t"] > 30:
+    def _check(self):
+        changed = False
+        for h in [h for h in list(self.jobs) if h not in self.handles]:  # its drive was not there when we started
+            if time.time() - self.faults.get(h, {"t": 0})["t"] > 30:
                 with self.lock:
-                    if h in self.trabajos and h not in self.handles:
-                        self._anadir_handle(h)
+                    if h in self.jobs and h not in self.handles:
+                        self._add_handle(h)
         for h, hd in list(self.handles.items()):
-            if not hd.is_valid() or h not in self.trabajos:
+            if not hd.is_valid() or h not in self.jobs:
                 continue
             st = hd.status()
-            if self._atender_fallo(h, hd, st):
+            if self._handle_fault(h, hd, st):
                 continue
-            if h not in self.aplicado and not self._aplicar(h):
+            if h not in self.applied and not self._apply(h):
                 continue
-            self._revisar_archivos(h, hd, st)
+            self._check_files(h, hd, st)
             with self.lock:
-                pend = [lb for lb in self.trabajos.get(h, {}).get("libros", {}).values()
-                        if lb["estado"] == "bajando" and "_p" in lb]
-            for lb in pend:
-                if all(hd.have_piece(p) for p in lb["_p"]):
+                pend = [book for book in self.jobs.get(h, {}).get("libros", {}).values()
+                        if book["estado"] == "bajando" and "_p" in book]
+            for book in pend:
+                if all(hd.have_piece(p) for p in book["_p"]):
                     try:
-                        lb["ruta_local"] = self._extraer(h, lb)
-                        lb["estado"] = "listo"
-                        self.escribir(f"Listo (por piezas): {os.path.basename(lb['ruta_local'])}")
+                        book["ruta_local"] = self._extract(h, book)
+                        book["estado"] = "listo"
+                        self.log(f"Listo (por piezas): {os.path.basename(book['ruta_local'])}")
                     except Exception as e:  # noqa: BLE001
-                        lb["intentos"] = lb.get("intentos", 0) + 1
-                        if lb["intentos"] >= 3:
-                            lb["estado"], lb["error"] = "error", str(e)
-                            self.escribir(f"ERROR con {lb['md5']}: {e}")
-                    cambios = True
-            t = self.trabajos.get(h) or {}
-            if self.vecinos and not t.get("carpeta") and not t.get("todo"):
+                        book["intentos"] = book.get("intentos", 0) + 1
+                        if book["intentos"] >= 3:
+                            book["estado"], book["error"] = "error", str(e)
+                            self.log(f"ERROR con {book['md5']}: {e}")
+                    changed = True
+            t = self.jobs.get(h) or {}
+            if self.neighbors and not t.get("carpeta") and not t.get("todo"):
                 try:
-                    cambios |= self._regalos(h, hd)
-                except Exception as e:  # noqa: BLE001 - el servidor puede no estar
-                    self.revisado_regalos[h] = -1
-                    self.escribir(f"no pude buscar libros de regalo: {e}")
-        if cambios:
-            self._guardar()
+                    changed |= self._find_extras(h, hd)
+                except Exception as e:  # noqa: BLE001 - the server may not be there
+                    self.extras_checked[h] = -1
+                    self.log(f"no pude buscar libros de regalo: {e}")
+        if changed:
+            self._save()
 
-    def _regalos(self, h, hd):
-        """Las piezas bajadas traen otros libros completos: los pedimos al servidor y se extraen también."""
+    def _find_extras(self, h, hd):
+        """The downloaded pieces bring other whole books: ask the server for them and take them out too."""
         st = hd.status()
         if not st.has_metadata:
             return False
         ti = hd.torrent_file()
         plen, n, total = ti.piece_length(), ti.num_pieces(), ti.total_size()
-        if self.revisado_regalos.get(h) == st.num_pieces:
+        if self.extras_checked.get(h) == st.num_pieces:
             return False
-        bits = self.tengo(hd)
-        tengo = [p for p in range(n) if bits[p]]
-        if not tengo or self.revisado_regalos.get(h) == len(tengo):
+        bits = self.have(hd)
+        have = [p for p in range(n) if bits[p]]
+        if not have or self.extras_checked.get(h) == len(have):
             return False
-        self.revisado_regalos[h] = len(tengo)
-        rangos, ini, prev = [], tengo[0], tengo[0]
-        for p in tengo[1:] + [None]:
+        self.extras_checked[h] = len(have)
+        ranges, begin, prev = [], have[0], have[0]
+        for p in have[1:] + [None]:
             if p is not None and p == prev + 1:
                 prev = p
                 continue
-            rangos.append([ini * plen, min((prev + 1) * plen, total)])
+            ranges.append([begin * plen, min((prev + 1) * plen, total)])
             if p is not None:
-                ini = prev = p
+                begin = prev = p
         with self.lock:
-            ruta = self.trabajos[h]["ruta"]
-        nuevos = 0
-        for lb in self.vecinos(ruta, rangos):
+            path = self.jobs[h]["ruta"]
+        added = 0
+        for book in self.neighbors(path, ranges):
             with self.lock:
-                libros = self.trabajos[h]["libros"]
-                if lb["md5"] not in libros:
-                    libros[lb["md5"]] = dict(lb, estado="esperando", regalo=True)
-                    nuevos += 1
-        if nuevos:
-            self.escribir(f"{nuevos} libro(s) más venían completos en esas piezas: van a la carpeta «Extras».")
-            self.aplicado.discard(h)
-        return bool(nuevos)
+                books = self.jobs[h]["libros"]
+                if book["md5"] not in books:
+                    books[book["md5"]] = {**book, "estado": "esperando", "regalo": True}
+                    added += 1
+        if added:
+            self.log(f"{added} libro(s) más venían completos en esas piezas: van a la carpeta «Extras».")
+            self.applied.discard(h)
+        return bool(added)
 
-    def _bucle(self):
-        ultimo_resume = time.time()
-        while self.vivo:
+    def _loop(self):
+        last_resume = time.time()
+        while self.alive:
             for a in self.ses.pop_alerts():
                 try:
                     if isinstance(a, lt.save_resume_data_alert):
-                        self._escribir_resume(a)
-                        self._dar_realta(str(a.handle.info_hashes().v1).lower())
+                        self._write_resume(a)
+                        self._readd(str(a.handle.info_hashes().v1).lower())
                     elif isinstance(a, lt.metadata_received_alert):
-                        self.aplicado.discard(str(a.handle.info_hashes().v1).lower())
-                    elif isinstance(a, lt.torrent_finished_alert):  # ya tiene todo lo pedido: que conste
-                        self.por_guardar.add(str(a.handle.info_hashes().v1).lower())
+                        self.applied.discard(str(a.handle.info_hashes().v1).lower())
+                    elif isinstance(a, lt.torrent_finished_alert):  # it has everything asked for: write it down
+                        self.to_save.add(str(a.handle.info_hashes().v1).lower())
                     elif isinstance(a, lt.file_renamed_alert):
-                        self._renombrado(a)
+                        self._renamed(a)
                     elif isinstance(a, lt.file_rename_failed_alert):
-                        self.escribir(f"  no pude renombrar {self._corto(str(a.handle.info_hashes().v1).lower())}: "
+                        self.log(f"  no pude renombrar {self._short(str(a.handle.info_hashes().v1).lower())}: "
                                       f"error {a.error.value()}")
                     elif isinstance(a, lt.file_error_alert):
                         n = a.error.value()
-                        self.motivos_disco[str(a.handle.info_hashes().v1).lower()] = MOTIVOS.get(n, f"error de disco {n}")
-                except Exception:  # noqa: BLE001 - el torrent ya se quitó, o falló el disco de data/
+                        self.disk_reasons[str(a.handle.info_hashes().v1).lower()] = REASONS.get(n, f"error de disco {n}")
+                except Exception:  # noqa: BLE001 - the torrent was removed, or the disk of data/ failed
                     continue
             try:
-                self._revisar()
-                if self.sucio and time.time() - self.ultimo_guardado > 10:
-                    self._guardar()
+                self._check()
+                if self.dirty and time.time() - self.last_save > 10:
+                    self._save()
             except Exception as e:  # noqa: BLE001
-                self.escribir(f"motor de piezas: {e}")
-            # lo que cambió se anota enseguida (si se apaga de golpe, se retoma ahí) y lo demás cada minuto
-            for h in list(self.por_guardar):
-                self.por_guardar.discard(h)
+                self.log(f"motor de piezas: {e}")
+            # what changed is written down right away (if the power goes off, it goes on from there) and the rest every minute
+            for h in list(self.to_save):
+                self.to_save.discard(h)
                 hd = self.handles.get(h)
                 if hd and hd.is_valid():
                     hd.save_resume_data(lt.torrent_handle.save_info_dict)
-            if time.time() - ultimo_resume > 60:
-                self.guardar_resume()
-                ultimo_resume = time.time()
-            self.ses.wait_for_alert(50 if self.prisa else 2000)
-            self.prisa = False
+            if time.time() - last_resume > 60:
+                self.save_resume()
+                last_resume = time.time()
+            self.ses.wait_for_alert(50 if self.hurry else 2000)
+            self.hurry = False
 
-    def _escribir_resume(self, a):
+    def _write_resume(self, a):
         h = str(a.handle.info_hashes().v1).lower()
-        if h not in self.trabajos:
+        if h not in self.jobs:
             return
-        ruta = os.path.join(self.dir_resume, h + ".fastresume")
-        with open(ruta + ".tmp", "wb") as fh:
+        path = os.path.join(self.resume_dir, h + ".fastresume")
+        with open(path + ".tmp", "wb") as fh:
             fh.write(lt.write_resume_data_buf(a.params))
-        os.replace(ruta + ".tmp", ruta)
+        os.replace(path + ".tmp", path)
 
-    def _dar_realta(self, h):
-        """Con su estado recién guardado: quitarlo de la sesión y volver a ponerlo, sin tocar sus archivos."""
+    def _readd(self, h):
+        """With its state just saved: take it out of the session and put it back, without touching its files."""
         with self.lock:
-            if h not in self.realta or h not in self.handles:
+            if h not in self.readd or h not in self.handles:
                 return
-            self.realta.discard(h)
+            self.readd.discard(h)
             st = self.handles[h].status()
-            if st.num_peers or st.is_finished:  # ya encontró a alguien: no hace falta
+            if st.num_peers or st.is_finished:  # it already found somebody: not needed
                 return
-            self.aplicado.discard(h)
+            self.applied.discard(h)
             self.ses.remove_torrent(self.handles.pop(h))
-            self._anadir_handle(h)
+            self._add_handle(h)
 
-    def guardar_resume(self):
-        """Pide guardar el estado de los que cambiaron; devuelve cuántos (cada uno responde con un aviso)."""
+    def save_resume(self):
+        """Asks to save the state of the ones that changed; returns how many (each one answers with an alert)."""
         n = 0
         for hd in list(self.handles.values()):
             if hd.is_valid() and hd.status().has_metadata and hd.need_save_resume_data():
@@ -1019,58 +1022,59 @@ class Motor:
                 n += 1
         return n
 
-    def cerrar(self):
-        self.vivo = False
-        self.hilo.join(5)
-        self._guardar()
+    def close(self):
+        self.alive = False
+        self.thread.join(5)
+        self._save()
         self.ses.pause()
-        n, limite = self.guardar_resume(), time.time() + 10
-        while n > 0 and time.time() < limite:
+        n, limit = self.save_resume(), time.time() + 10
+        while n > 0 and time.time() < limit:
             self.ses.wait_for_alert(500)
             for a in self.ses.pop_alerts():
                 if isinstance(a, lt.save_resume_data_alert):
-                    self._escribir_resume(a)
+                    self._write_resume(a)
                     n -= 1
                 elif isinstance(a, lt.save_resume_data_failed_alert):
                     n -= 1
 
-    # ------------------------------------------------------------------ para la interfaz
-    def estado(self):
-        out, sub_total = [], 0
+    # ------------------------------------------------------------------ for the page
+    def status(self):
+        out, uploaded_total = [], 0
         with self.lock:
-            for h, t in self.trabajos.items():
+            for h, t in self.jobs.items():
                 hd = self.handles.get(h)
                 st = hd.status() if hd and hd.is_valid() else None
-                # for a moment after the file list arrives, and before _aplicar chooses, libtorrent counts the
-                # whole torrent as wanted. Nothing is requested yet, so do not show «0 B of 115 GB»
-                choosing = bool(st and st.has_metadata and h not in self.aplicado and not t.get("todo"))
-                libros = list(t["libros"].values())
-                suelto = self.es_suelto(h)
-                quiero, listos = self._completos(h, t, hd) if suelto and st else (0, 0)
-                extras = sum(bool(lb.get("regalo")) for lb in libros) + \
+                # for a moment after the file list arrives, and before _apply chooses, libtorrent counts the
+                # whole torrent as wanted. Nothing is requested yet, so do not show "0 B of 115 GB"
+                choosing = bool(st and st.has_metadata and h not in self.applied and not t.get("todo"))
+                books = list(t["libros"].values())
+                loose = self.is_loose(h)
+                wanted, ready = self._count_complete(h, t, hd) if loose and st else (0, 0)
+                extras = sum(bool(book.get("regalo")) for book in books) + \
                     sum(bool(a.get("extra")) and a["estado"] != "borrado" for a in (t.get("archivos") or {}).values())
-                sub_total += st.all_time_upload if st else 0
+                uploaded_total += st.all_time_upload if st else 0
                 out.append({
                     "btih": h, "ruta": t["ruta"],
                     "metadatos": bool(st and st.has_metadata), "empieza": bool(st and (choosing or not st.has_metadata)),
-                    "tipo": "completo" if t.get("todo") else "archivos" if suelto else "paquete",
-                    "donado": bool(t.get("donado")), "extras": extras, "conserva": self._conserva(t),
-                    "fallo": (self.fallos.get(h) or {}).get("motivo") or "",
-                    "libros": len(libros) + quiero, "listos": sum(lb["estado"] == "listo" for lb in libros) + listos,
+                    "tipo": "completo" if t.get("todo") else "archivos" if loose else "paquete",
+                    "donado": bool(t.get("donado")), "extras": extras, "conserva": self._keeps_files(t),
+                    "fallo": (self.faults.get(h) or {}).get("motivo") or "",
+                    "libros": len(books) + wanted, "listos": sum(book["estado"] == "listo" for book in books) + ready,
                     "bloques_donados": len(t.get("rangos") or {}),
-                    "errores": sum(lb["estado"] == "error" for lb in libros),
+                    "errores": sum(book["estado"] == "error" for book in books),
                     "progreso": round(st.progress * 100, 1) if st else 0,
                     "bajada": st.download_rate if st else 0, "subida": st.upload_rate if st else 0,
                     "subido_total": st.all_time_upload if st else 0,
                     "seeds": st.num_seeds if st else 0, "pares": st.num_peers if st else 0,
-                    # lo que de verdad se baja: las piezas que contienen tus libros (no el paquete)
-                    "quiero_bytes": st.total_wanted if st and not choosing else 0, "tengo_bytes": st.total_wanted_done if st else 0,
+                    # what is really downloaded: the pieces that hold your books (not the package)
+                    "quiero_bytes": st.total_wanted if st and not choosing else 0,
+                    "tengo_bytes": st.total_wanted_done if st else 0,
                     "paquete_bytes": st.total if st and st.has_metadata else 0,
-                    "detalle": [{k: v for k, v in lb.items() if not k.startswith("_")} for lb in libros[:200]],
+                    "detalle": [{k: v for k, v in book.items() if not k.startswith("_")} for book in books[:200]],
                 })
-        return {"torrents": out, "subido_total": sub_total}
+        return {"torrents": out, "subido_total": uploaded_total}
 
-    def libros_listos(self):
+    def ready_books(self):
         with self.lock:
-            return [lb for t in self.trabajos.values() for lb in t["libros"].values()
-                    if lb["estado"] == "listo" and lb.get("ruta_local")]
+            return [book for t in self.jobs.values() for book in t["libros"].values()
+                    if book["estado"] == "listo" and book.get("ruta_local")]

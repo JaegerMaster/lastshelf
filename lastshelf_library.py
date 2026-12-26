@@ -75,12 +75,12 @@ def from_engine(m):
     if m is None:
         return []
     out = []
-    for lb in m.libros_listos():
+    for lb in m.ready_books():
         r = lb["ruta_local"]
         out.append({"clave": lb["md5"], "archivo": os.path.basename(r), "ruta": os.path.normpath(r),
                     "origen": "piezas", "extra": bool(lb.get("regalo")), "tamano": lb.get("tam") or 0,
                     "progreso": 1, "existe": os.path.exists(r)})
-    for a in m.archivos():
+    for a in m.files():
         out.append({"clave": a["clave"], "archivo": os.path.basename(a["ruta"]), "ruta": a["ruta"],
                     "origen": "donado" if a["donado"] else "motor", "hash": a["btih"], "indice": a["indice"],
                     "nombre_torrent": a["nombre"], "tamano": a["tam"], "progreso": a["progreso"],

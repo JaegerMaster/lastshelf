@@ -34,28 +34,28 @@ class ServerDataTest(unittest.TestCase):
 
     def test_engine_stays_in_its_folder(self):
         import motor_piezas
-        if not motor_piezas.disponible():
+        if not motor_piezas.available():
             self.skipTest("libtorrent is not installed")
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
             data = os.path.join(folder, "pieces")
             os.makedirs(data)
             with open(os.path.join(data, "piezas.json"), "w") as fh:  # saved by an older version
                 json.dump({"../../old": {"ruta": "old", "magnet": MAGNET, "libros": []}}, fh)
-            engine = motor_piezas.Motor(data, os.path.join(folder, "books"), 6955, escribir=Mock())
+            engine = motor_piezas.Engine(data, os.path.join(folder, "books"), 6955, log=Mock())
             try:
-                self.assertEqual(engine.trabajos, {})
+                self.assertEqual(engine.jobs, {})
                 for bad in BAD:
                     with self.assertRaises(RuntimeError):
-                        engine.agregar({"ruta": "x", "btih": bad, "magnet": MAGNET, "libros": []})
+                        engine.add({"ruta": "x", "btih": bad, "magnet": MAGNET, "libros": []})
                     with self.assertRaises(RuntimeError):
-                        engine.donar_rango("x", bad, MAGNET, 0, 0, 10)
+                        engine.donate_range("x", bad, MAGNET, 0, 0, 10)
                     with self.assertRaises(RuntimeError):
-                        engine.agregar_completo("x", bad, MAGNET, folder)
-                self.assertEqual(engine.trabajos, {})
-                engine.donar_rango("x", ID.upper(), MAGNET, 0, 0, 10)
-                self.assertEqual(list(engine.trabajos), [ID])
+                        engine.add_whole("x", bad, MAGNET, folder)
+                self.assertEqual(engine.jobs, {})
+                engine.donate_range("x", ID.upper(), MAGNET, 0, 0, 10)
+                self.assertEqual(list(engine.jobs), [ID])
             finally:
-                engine.cerrar()
+                engine.close()
 
     def test_torrent_data_is_checked_before_it_is_saved(self):
         with tempfile.TemporaryDirectory() as folder, patch.object(lastshelf, "ruta", lambda n: os.path.join(folder, n)):

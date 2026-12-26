@@ -455,9 +455,9 @@ def metodo(fresco=False):
     elegido = config().get("metodo_descarga")
     if elegido in ("engine", "qbittorrent"):
         return elegido
-    if qbit_usado() or not mp.disponible():
+    if qbit_usado() or not mp.available():
         return "qbittorrent"
-    if _MOTOR["m"] and _MOTOR["m"].hay_sueltos():
+    if _MOTOR["m"] and _MOTOR["m"].has_loose():
         return "engine"
     return "qbittorrent" if hay_qbit(fresco) else "engine"
 
@@ -529,7 +529,7 @@ def md5_de_piezas(m):
     es_md5 = re.compile(r"[0-9a-f]{32}").fullmatch
     out = {}
     with m.lock:
-        for h, t in m.trabajos.items():
+        for h, t in m.jobs.items():
             ks = set()
             if not t.get("donado"):
                 ks |= {k for k, lb in t["libros"].items() if not lb.get("regalo")}
@@ -643,7 +643,7 @@ def motor(crear=True):
     import motor_piezas as mp
     with _MOTOR["lock"]:
         if _MOTOR["m"] is None and crear:
-            if not mp.disponible():
+            if not mp.available():
                 raise RuntimeError("Falta libtorrent: instala con «pip install libtorrent»."
                                    if config().get("metodo_descarga") == "engine" else
                                    "Para bajar libros de dentro de paquetes falta libtorrent: "
@@ -663,9 +663,9 @@ def motor(crear=True):
                 return bool(config().get("extras", True)) and \
                     (clave or "").lower() not in {k.lower() for k in leer_json("listas.json", {}).get("no_quiero", {})}
 
-            _MOTOR["m"] = mp.Motor(ruta("piezas"), carpeta_piezas(), int(c.get("puerto_piezas") or 6891),
-                                   nombre_de=nombre, escribir=_log_motor, vecinos=vecinos,
-                                   clave_de=fa.key_of, quiere_extra=quiere_extra, al_terminar=_renombrar_pronto,
+            _MOTOR["m"] = mp.Engine(ruta("piezas"), carpeta_piezas(), int(c.get("puerto_piezas") or 6891),
+                                   name_for=nombre, log=_log_motor, neighbors=vecinos,
+                                   key_of=fa.key_of, want_extra=quiere_extra, on_finished=_renombrar_pronto,
                                    pieces_root=pieces_root)
             _log_motor("Motor de piezas encendido.")
         return _MOTOR["m"]
@@ -702,7 +702,7 @@ def _unfinished():
     m = _MOTOR["m"]
     seen = set()
     if m:
-        for x in m.estado()["torrents"]:
+        for x in m.status()["torrents"]:
             if x["btih"] in sent:
                 seen.add(x["btih"])
                 if x["listos"] < x["libros"] or not x["libros"]:
@@ -730,7 +730,7 @@ def tarea_descargar(t, max_torrents, only=None):
     normales = dict(plan, torrents=[x for x in todos if not x.get("piezas")])
     if por_piezas:
         m = motor()
-        n = sum(m.agregar(x) for x in por_piezas)
+        n = sum(m.add(x) for x in por_piezas)
         t.escribir(f"Motor de piezas: {n} libro(s) de {len(por_piezas)} paquete(s). Bajará solo sus piezas, "
                    f"los dejará en {carpeta_piezas()} y compartirá esas piezas mientras Last Shelf esté abierto.")
     if not normales["torrents"]:
@@ -766,7 +766,7 @@ def _repartir(t, torrents):
     mueve ni se baja dos veces. Devuelve (qbit o None, los del motor)."""
     if metodo(True) == "qbittorrent":
         m = _MOTOR["m"]
-        ya = [x for x in torrents if m and m.es_suelto(x.get("btih"))]
+        ya = [x for x in torrents if m and m.is_loose(x.get("btih"))]
         return (qbit() if len(ya) < len(torrents) else None), ya
     qb = qbit_para_leer()
     en_qbit = {x["hash"].lower() for x in json.loads(qb.get("/api/v2/torrents/info"))} if qb else set()
@@ -788,16 +788,16 @@ def _descargar_con_motor(t, torrents):
         if t.parar.is_set():
             break
         if x.get("contenedor"):
-            m.agregar_completo(x["ruta"], x["btih"], x["magnet"], carpeta)
+            m.add_whole(x["ruta"], x["btih"], x["magnet"], carpeta)
         else:
-            m.agregar_archivos(x["ruta"], x["btih"], x["magnet"], x.get("claves"), x.get("nombres"), carpeta)
+            m.add_files(x["ruta"], x["btih"], x["magnet"], x.get("claves"), x.get("nombres"), carpeta)
         esperan[x["btih"].lower()] = x["ruta"].rsplit("/", 1)[-1]
     t.escribir(f"El motor de Last Shelf bajará solo lo elegido a {carpeta}.")
     t.escribir(f"Esperando la lista de archivos de {len(esperan):,} torrents (puede tardar unos minutos)...")
     limite, listos = time.time() + 180, 0
     while esperan and time.time() < limite and not t.parar.is_set():
         for h in list(esperan):
-            r = m.resuelto(h)
+            r = m.resolved(h)
             if r is None:
                 continue
             nombre = esperan.pop(h)
@@ -827,7 +827,7 @@ def mine(create=False):
     with _MINE["lock"]:
         c = config()
         if _MINE["m"] is None and (create or c.get("share_mine")):
-            if not mp.disponible():
+            if not mp.available():
                 raise RuntimeError("Falta libtorrent: instala con «pip install libtorrent».")
             import share_mine
             folder = c.get("share_mine_folder")
@@ -1059,11 +1059,11 @@ def tarea_donar(t, gb):
     ya = sum(x["size"] for x in json.loads(qb.get(f"/api/v2/torrents/info?category={urllib.parse.quote(cat)}"))) if qb else 0
     m = _MOTOR["m"] if con_qbit else motor()
     if m:  # lo que ya quitaste del motor no cuenta
-        guardados = {k: v for k, v in guardados.items() if v.get("via") != "motor" or k.split(":")[0] in m.trabajos}
+        guardados = {k: v for k, v in guardados.items() if v.get("via") != "motor" or k.split(":")[0] in m.jobs}
         for k, v in guardados.items():  # los que añadiste con «Compartir completo» no traían tamaño
             if v.get("via") == "motor" and not v.get("bytes"):
-                v["bytes"] = m.tamano(k.split(":")[0])
-        tengo += [h for h in list(m.trabajos) if not con_qbit or m.es_suelto(h)]
+                v["bytes"] = m.size_of(k.split(":")[0])
+        tengo += [h for h in list(m.jobs) if not con_qbit or m.is_loose(h)]
     ya += sum(v.get("bytes") or 0 for v in guardados.values() if v.get("via") == "motor")
     presupuesto = int(float(gb) * 1024 ** 3) - ya
     if presupuesto <= 0:
@@ -1086,7 +1086,7 @@ def tarea_donar(t, gb):
     t.escribir(f"Te tocan {len(r['torrents'])} pedazo(s), {fa.human(r['bytes'])} en total, "
                f"de los torrents con menos seeders:")
     carpeta = os.path.join(c["carpeta"], "donated") if c["carpeta"] else ""
-    con_motor = not con_qbit or bool(config().get("piezas", True)) and mp.disponible()
+    con_motor = not con_qbit or bool(config().get("piezas", True)) and mp.available()
     for x in r["torrents"]:
         if t.parar.is_set():
             break
@@ -1094,7 +1094,7 @@ def tarea_donar(t, gb):
         k = f"{x['btih'].lower()}:{x.get('bloque', 0)}"
         if x.get("de", 1) > 1:  # un bloque: un tramo de bytes del torrent
             if con_motor:  # el motor de piezas baja justo ese tramo, aunque sea parte de un archivo gigante
-                motor().donar_rango(x["ruta"], x["btih"], x["magnet"], x["bloque"], x["inicio"], x.get("fin"))
+                motor().donate_range(x["ruta"], x["btih"], x["magnet"], x["bloque"], x["inicio"], x.get("fin"))
                 via = "motor"
             else:  # sin motor: qBittorrent con los archivos de ese tramo (si no son gigantes)
                 qb.add(x["magnet"], carpeta, cat)
@@ -1104,7 +1104,7 @@ def tarea_donar(t, gb):
                 via = "qbit"
             t.escribir(f"  {nombre} · bloque {x['bloque'] + 1} de {x['de']} · {fa.human(x['bytes'])} · {x['seeders']} seeders")
         elif not con_qbit:
-            m.agregar_completo(x["ruta"], x["btih"], x["magnet"], donde, donado=True)
+            m.add_whole(x["ruta"], x["btih"], x["magnet"], donde, donated=True)
             via = "motor"
             t.escribir(f"  {nombre} · completo · {fa.human(x['bytes'])} · {x['seeders']} seeders")
         else:
@@ -1143,13 +1143,13 @@ def sembrar_completo(magnet, btih):
     encontrado = re.search(r"btih:([0-9a-fA-F]{40})", magnet)
     h, m = (encontrado.group(1).lower() if encontrado else btih), _MOTOR["m"]
     c = config()
-    qb = None if m and m.es_suelto(h) else qbit() if metodo(True) == "qbittorrent" else qbit_para_leer()
+    qb = None if m and m.is_loose(h) else qbit() if metodo(True) == "qbittorrent" else qbit_para_leer()
     tengo = {x["hash"].lower(): x for x in json.loads(qb.get("/api/v2/torrents/info"))} if qb else {}
     if btih not in tengo and (not qb or metodo() == "engine"):
         carpeta = os.path.join(carpeta_motor(), "donated")
         _comprobar_carpeta(carpeta)
         nombre = (urllib.parse.parse_qs(magnet.partition("?")[2]).get("dn") or [h])[0]
-        nuevo = motor().agregar_completo(nombre, h, magnet, carpeta, donado=True)
+        nuevo = motor().add_whole(nombre, h, magnet, carpeta, donated=True)
         guardados = _guardados()
         guardados.setdefault(f"{h}:0", {"de": 1, "via": "motor", "bytes": 0})
         guardar_json("bloques_donados.json", guardados)
@@ -1189,10 +1189,10 @@ def _avisar_bloques(inst):
         if v.get("via") == "motor":
             if not m:
                 continue  # el motor aún no arranca: no sé cuánto llevo
-            if h not in m.trabajos:
+            if h not in m.jobs:
                 del guardados[k]  # lo quitaste
                 continue
-            prog = (m.progreso(h) if v["de"] == 1 else m.progreso_rangos(h)) or 0
+            prog = (m.progress(h) if v["de"] == 1 else m.ranges_progress(h)) or 0
         else:
             if h not in hay:
                 del guardados[k]  # lo quitaste de qBittorrent
@@ -1240,11 +1240,11 @@ def _piezas_motor():
                 if not hd.is_valid() or not hd.status().has_metadata:
                     continue
                 ti = hd.torrent_file()
-                tengo = m.tengo(hd)
+                tengo = m.have(hd)
                 if any(tengo):
-                    out[h] = {"btih": h, "nombre": m.trabajos.get(h, {}).get("ruta", h).rsplit("/", 1)[-1],
+                    out[h] = {"btih": h, "nombre": m.jobs.get(h, {}).get("ruta", h).rsplit("/", 1)[-1],
                               "total": ti.num_pieces(), "pieza": ti.piece_length(), "rangos": _a_rangos(tengo),
-                              "via": "motor", "subido": hd.status().all_time_upload, "ruta": m.trabajos.get(h, {}).get("ruta", "")}
+                              "via": "motor", "subido": hd.status().all_time_upload, "ruta": m.jobs.get(h, {}).get("ruta", "")}
             except Exception:  # noqa: BLE001 - un torrent raro no tumba la lista
                 continue
     for x in out.values():
@@ -1568,10 +1568,10 @@ def nombre_legible(libro, ext):
 def renombrar_motor(escribir=print):
     """Nombres legibles para los archivos sueltos que bajó el motor propio (los sigue compartiendo)."""
     m = _MOTOR["m"]
-    if m is None or not m.hay_sueltos():
+    if m is None or not m.has_loose():
         return 0
     with _RENOMBRAR["lock"]:
-        xs = m.archivos()
+        xs = m.files()
         if not any(x["clave"] and fa.key_of(os.path.basename(x["ruta"])) == x["clave"] and x["progreso"] >= 1
                    and not x["donado"] for x in xs):
             return 0  # todos tienen ya su nombre
@@ -1594,7 +1594,7 @@ def renombrar_motor(escribir=print):
                 destino = os.path.join(carpeta, nuevo)
             dentro = x["nombre"].rsplit("/", 1)[0] + "/" if "/" in x["nombre"] else ""
             try:
-                if not m.renombrar(x["btih"], x["indice"], dentro + nuevo):
+                if not m.rename(x["btih"], x["indice"], dentro + nuevo):
                     continue
             except OSError as e:
                 escribir(f"  no pude renombrar {archivo}: error {e.errno}")
@@ -2307,7 +2307,7 @@ class Local(BaseHTTPRequestHandler):
             if u.path == "/api/piezas":
                 import motor_piezas as mp
                 m = _MOTOR["m"]
-                e = m.estado() if m else {"torrents": [], "subido_total": 0}
+                e = m.status() if m else {"torrents": [], "subido_total": 0}
                 md5s = md5_de_piezas(m) if m else {}
                 bloques = {}  # qué bloque de cuántos donas de cada torrent, para nombrarlo en la tabla
                 for k, v in _guardados().items():
@@ -2316,7 +2316,7 @@ class Local(BaseHTTPRequestHandler):
                 for x in e["torrents"]:
                     x["libros_md5"] = md5s.get(x["btih"], [])
                     x["bloques"] = sorted(bloques.get(x["btih"].lower(), []))
-                e.update(disponible=mp.disponible(), encendido=m is not None, log=_MOTOR["log"][-50:],
+                e.update(disponible=mp.available(), encendido=m is not None, log=_MOTOR["log"][-50:],
                          carpeta=carpeta_piezas())
                 return self.responder(e)
             if u.path == "/api/adoptar":
@@ -2408,7 +2408,7 @@ class Local(BaseHTTPRequestHandler):
                     hay_qbit()
                 q = {k: _HAY_QBIT[k] for k in ("ok", "version", "error")} if _HAY_QBIT["ok"] is not None else None
                 return self.responder({"elegido": config().get("metodo_descarga") or "auto", "activo": activo,
-                                       "motor": mp.disponible(), "qbit_usado": qbit_usado(), "qbit": q,
+                                       "motor": mp.available(), "qbit_usado": qbit_usado(), "qbit": q,
                                        "carpeta": carpeta_motor()})
             if u.path == "/api/qbit/estado":
                 c = config()
@@ -2515,7 +2515,7 @@ class Local(BaseHTTPRequestHandler):
                 abrir_archivo(str(b.get("ruta") or ""), bool(b.get("carpeta")))
                 return self.responder({"ok": True})
             if u.path == "/api/piezas/quitar":
-                carpeta = motor().quitar(str(b.get("btih") or "").lower())
+                carpeta = motor().remove(str(b.get("btih") or "").lower())
                 _MIS_PIEZAS["t"] = 0
                 if carpeta and os.path.isdir(carpeta):  # los libros se quedan: que sigan en «Mis libros»
                     cs = leer_json("carpetas.json", [])
@@ -2849,7 +2849,7 @@ def iniciar(puerto=8765, abrir=True, host="127.0.0.1", fondo=False, updated=Fals
     with contextlib.suppress(KeyboardInterrupt):
         srv.serve_forever()
     if _MOTOR["m"]:
-        _MOTOR["m"].cerrar()
+        _MOTOR["m"].close()
     if _MINE["m"]:
         _MINE["m"].close()
     closed.set()
@@ -2908,7 +2908,7 @@ def _del_motor():
     los paquetes ni los bloques: se sigue contando como siempre."""
     m = _MOTOR["m"]
     own = [(x["btih"], x["books"], x["shared"]) for x in (_MINE["m"].status() if _MINE["m"] else ()) if x["shared"]]
-    return (m.totales(solo_sueltos=metodo() == "qbittorrent") if m else []) + own
+    return (m.totals(only_loose=metodo() == "qbittorrent") if m else []) + own
 
 
 def _cuanto_comparto():
