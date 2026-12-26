@@ -84,6 +84,7 @@ class Engine:
         for d in (self.packages_dir, self.resume_dir):
             os.makedirs(d, exist_ok=True)
         self.lock = threading.RLock()
+        self.retry_at = {}  # (btih, md5) -> when to try again to take that book out of its package
         self.jobs = {}  # btih -> {"ruta" (path), "magnet", "libros": {md5: book}}
         self.handles = {}
         self.applied = set()
@@ -106,17 +107,17 @@ class Engine:
         return os.path.join(self.dir, "piezas.json")
 
     def _save(self):
-        with self.lock:
+        with self.lock:  # until it is written: the engine and a request of yours can save at the same time
             data = {h: {"ruta": t["ruta"], "magnet": t["magnet"], "libros": list(t["libros"].values()),
-                         "rangos": t.get("rangos") or {}, **{k: t[k] for k in SAVED_KEYS if t.get(k)}}
-                     for h, t in self.jobs.items()}
+                        "rangos": t.get("rangos") or {}, **{k: t[k] for k in SAVED_KEYS if t.get(k)}}
+                    for h, t in self.jobs.items()}
+            tmp = self._state_path() + ".tmp"
+            self.dirty = True  # in case it cannot be written
+            with open(tmp, "w", encoding="utf-8") as fh:
+                fh.write(json.dumps(data, ensure_ascii=False))
+            os.replace(tmp, self._state_path())
             self.dirty = False
-            text = json.dumps(data, ensure_ascii=False)
-        tmp = self._state_path() + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as fh:
-            fh.write(text)
-        os.replace(tmp, self._state_path())
-        self.last_save = time.time()
+            self.last_save = time.time()
 
     def _load(self):
         try:
@@ -472,6 +473,8 @@ class Engine:
         p = t.get("pedido")
         if not p:
             return True
+        if not self._folder_missing(h):
+            self._mark_deleted(h)  # you may have deleted one while we were open, and that is why you ask for it
         keys, names = set(p["claves"]), set(p["nombres"])
         files, n = t.setdefault("archivos", {}), 0
         for i, (_, size, name) in enumerate(layout):
@@ -894,13 +897,15 @@ class Engine:
                 pend = [book for book in self.jobs.get(h, {}).get("libros", {}).values()
                         if book["estado"] == "bajando" and "_p" in book]
             for book in pend:
-                if all(hd.have_piece(p) for p in book["_p"]):
+                if time.time() >= self.retry_at.get((h, book["md5"]), 0) and all(hd.have_piece(p) for p in book["_p"]):
                     try:
                         book["ruta_local"] = self._extract(h, book)
                         book["estado"] = "listo"
                         self.log(f"Listo (por piezas): {os.path.basename(book['ruta_local'])}")
                     except Exception as e:  # noqa: BLE001
                         book["intentos"] = book.get("intentos", 0) + 1
+                        # the disk can take a while to write the last pieces: a good book looks broken until then
+                        self.retry_at[h, book["md5"]] = time.time() + (2 if book["intentos"] == 1 else 10)
                         if book["intentos"] >= 3:
                             book["estado"], book["error"] = "error", str(e)
                             self.log(f"ERROR con {book['md5']}: {e}")
@@ -910,6 +915,8 @@ class Engine:
                 try:
                     changed |= self._find_extras(h, hd)
                 except Exception as e:  # noqa: BLE001 - the server may not be there
+                    if h not in self.jobs:  # you removed it meanwhile
+                        continue
                     self.extras_checked[h] = -1
                     self.log(f"no pude buscar libros de regalo: {e}")
         if changed:
