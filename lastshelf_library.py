@@ -41,7 +41,7 @@ def from_folders(folders, known, notices, limit=200_000):
     books = []
     for root in folders:
         if not os.path.isdir(root):
-            notices.append(f"No encuentro la carpeta {root}")
+            notices.append(f"Can't find the folder {root}")
             continue
         pending = [os.path.normpath(root)]
         while pending:
@@ -65,7 +65,7 @@ def from_folders(folders, known, notices, limit=200_000):
                                "carpeta": root, "tamano": st.st_size, "progreso": 1, "existe": True,
                                "_st": (st.st_size, st.st_mtime)})
                 if len(books) >= limit:
-                    notices.append(f"Hay más de {limit:,} archivos en tus carpetas; muestro los primeros.")
+                    notices.append(f"There are more than {limit:,} files in your folders; showing the first ones.")
                     return books
     return books
 

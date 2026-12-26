@@ -37,7 +37,7 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
 import lastshelf_library as library  # noqa: E402
 import lastshelf_nucleo as fa  # noqa: E402
-from lastshelf_plans import Planes  # noqa: E402
+from lastshelf_plans import Plans  # noqa: E402
 import lastshelf_reader as reader  # noqa: E402
 
 # LastShelf.exe (see windows/): your data goes next to the exe. RUNTIME says which Python and libraries it carries;
@@ -696,7 +696,7 @@ def _free_for_books():
 
 def _unfinished():
     """[(hash, bytes left)] of the torrents of this plan that are still downloading."""
-    sent, out = set(PLANES.enviados()), []
+    sent, out = set(PLANS.sent()), []
     if not sent:
         return out
     m = _MOTOR["m"]
@@ -720,7 +720,7 @@ def tarea_descargar(t, max_torrents, only=None):
     plan = leer_json("plan.json", None)
     if not plan:
         raise RuntimeError("Primero calcula el plan.")
-    if plan.get("reglas") != PLANES.reglas_finales():
+    if plan.get("reglas") != PLANS.final_rules():
         raise RuntimeError("Tus reglas o listas cambiaron desde que calculaste el plan: vuelve a calcularlo.")
     c = config()
     todos = plan["torrents"] if only is None else [x for x in plan["torrents"] if (x.get("btih") or "").lower() in only]
@@ -758,7 +758,7 @@ def tarea_descargar(t, max_torrents, only=None):
     t.escribir("qBittorrent bajará solo lo elegido y después lo seguirá compartiendo mientras esté abierto.")
 
 
-PLANES = Planes(leer_json, guardar_json, ruta, config, remoto, _free_for_books, _unfinished, tarea_descargar)
+PLANS = Plans(leer_json, guardar_json, ruta, config, remoto, _free_for_books, _unfinished, tarea_descargar)
 
 
 def _repartir(t, torrents):
@@ -864,7 +864,7 @@ def _my_torrents(t, md5s):
         skip = []
         while not t.parar.is_set():
             t.datos = {"mine": {"step": "find", "done": i, "of": len(md5s)}}
-            plan = PLANES.pedir(t, {"reglas": {"incluir": [], "excluir": [], "siempre": [{"md5": md5s[i:i + 10_000]}]},
+            plan = PLANS.ask(t, {"reglas": {"incluir": [], "excluir": [], "siempre": [{"md5": md5s[i:i + 10_000]}]},
                                  "contenedores": False, "piezas": False, **({"skip": skip} if skip else {})})
             for x in plan["torrents"]:
                 h = (x.get("btih") or "").lower()
@@ -2301,7 +2301,7 @@ class Local(BaseHTTPRequestHandler):
             if u.path == "/api/tarea":
                 return self.responder(TAREA.estado())
             if u.path == "/api/plan":
-                return self.responder(PLANES.resumen())
+                return self.responder(PLANS.summary())
             if u.path == "/api/transferencia":  # velocidad total para la cabecera; la interfaz lo pide cada 5 s
                 return self.responder(transferencia())
             if u.path == "/api/piezas":
@@ -2525,16 +2525,16 @@ class Local(BaseHTTPRequestHandler):
             if u.path == "/api/qbit/probar":
                 return self.responder({"version": qbit().version})
             if u.path == "/api/plan/auto":
-                PLANES.auto(on=bool(b.get("on")), state="downloading" if b.get("on") else "stopped", moved=time.time())
+                PLANS.auto(on=bool(b.get("on")), state="downloading" if b.get("on") else "stopped", moved=time.time())
                 return self.responder({"ok": True})
             if u.path == "/api/plan":
-                TAREA.empezar("Calcular plan", lambda t: PLANES.calcular(t, bool(b.get("contenedores"))))
+                TAREA.empezar("Calcular plan", lambda t: PLANS.calculate(t, bool(b.get("contenedores"))))
                 return self.responder({"ok": True})
             if u.path == "/api/descargar":
                 nombre = "Enviar a qBittorrent" if metodo(True) == "qbittorrent" else "Descargar libros"
                 n = int(b.get("max_torrents") or 0)
 
-                TAREA.empezar(nombre, lambda t: PLANES.enviar(t, n))
+                TAREA.empezar(nombre, lambda t: PLANS.send(t, n))
                 return self.responder({"ok": True, "tarea": nombre})
             if u.path == "/api/donar":
                 gb = gb_donar(b.get("gb"))  # un número >= 0 o 400, antes de empezar nada
@@ -2898,7 +2898,7 @@ def main():
     migrar_datos()
     threading.Thread(target=_latidos, daemon=True).start()
     threading.Thread(target=_follow_mine, daemon=True).start()
-    threading.Thread(target=PLANES.seguir_en_segundo_plano, args=(TAREA,), daemon=True).start()
+    threading.Thread(target=PLANS.follow, args=(TAREA,), daemon=True).start()
     threading.Timer(4, lambda: _sin_error(lista_libros)).start()  # «Mis libros» lista antes de que entres
     iniciar(a.puerto, not (a.no_abrir or a.fondo), a.host, a.detached, a.updated)
 

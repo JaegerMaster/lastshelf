@@ -126,8 +126,6 @@ const MSG = [
   ["^en cola$", "queued", "na fila"],
   ["^calculando$", "calculating", "calculando"],
   ["^listo$", "ready", "pronto"],
-  ["^No encuentro la carpeta (.+)$", "Can't find the folder $1", "Não encontro a pasta $1"],
-  ["^Hay más de ([\\d.,]+) archivos en tus carpetas; muestro los primeros\\.$", "There are more than $1 files in your folders; showing the first ones.", "Há mais de $1 arquivos nas suas pastas; mostro os primeiros."],
   ["^Sin conexión con el catálogo: algunos libros salen sin título\\.$", "No connection to the catalog: some books show without a title.", "Sem conexão com o catálogo: alguns livros aparecem sem título."],
   ["^sin portada$", "no cover", "sem capa"],
   ["^formato no soportado$", "unsupported format", "formato não suportado"],
@@ -151,6 +149,8 @@ const MSG = [
 ].map(([p, en, pt]) => [new RegExp(p), {en, pt}]);
 // Mensajes que ya llegan en inglés (servidor del catálogo): se traducen a es/pt. [regex, es, pt]
 const MSG_EN = [
+  [/^Can't find the folder (.+)$/, "No encuentro la carpeta $1", "Não encontro a pasta $1"],
+  [/^There are more than ([\d.,]+) files in your folders; showing the first ones\.$/, "Hay más de $1 archivos en tus carpetas; muestro los primeros.", "Há mais de $1 arquivos nas suas pastas; mostro os primeiros."],
   [/^too many requests in a row: wait a moment$/, "demasiadas peticiones seguidas: espera un momento", "muitas requisições seguidas: espere um pouco"],
   [/^this server needs a key: set it in Settings → Server key$/, "este servidor pide clave: ponla en Ajustes → Clave del servidor", "este servidor pede chave: coloque em Ajustes → Chave do servidor"],
   [/^no cover$/, "sin portada", "sem capa"],
