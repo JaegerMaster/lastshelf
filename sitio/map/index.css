@@ -10,7 +10,7 @@ main {
   margin: 24px 0 16px;
 }
 .filters button {
-  flex: 1 1 170px;
+  flex: 1 1 145px;
   padding: 12px 14px;
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -191,7 +191,7 @@ canvas:focus-visible {
   width: 12px;
   height: 12px;
   border-radius: 2px;
-  background: var(--border);
+  background: var(--line);
 }
 @media (max-width: 760px) {
   .panel {

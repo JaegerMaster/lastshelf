@@ -333,6 +333,7 @@ $("#details").addEventListener("click", async (e) => {
     e.target.textContent = BOOK.md5;
   }
 });
+$("#close-dialog").innerHTML = CLOSE_ICON;
 startLanguage(() => {
   $("#q").placeholder = t("placeholder");
   $("#q").setAttribute("aria-label", t("placeholder"));

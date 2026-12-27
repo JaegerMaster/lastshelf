@@ -13,7 +13,7 @@ addTexts({
     your_torrent: "yours",
     your_piece: "yours",
     you: "you",
-    covered: "{p}%, by {n} people",
+    covered: "{p}%, kept by {n}",
     "panel.has": "{n} pieces ({p}%)",
     nobody_yet: "nobody from The Last Shelf keeps it yet",
     kept_by: "kept by: {q}",
@@ -90,7 +90,7 @@ addTexts({
     your_torrent: "tuyo",
     your_piece: "tuya",
     you: "tú",
-    covered: "{p} %, entre {n} personas",
+    covered: "{p} %, por {n}",
     "panel.has": "{n} piezas ({p} %)",
     title: "Todos los torrents, hoy",
     intro:
@@ -178,7 +178,7 @@ addTexts({
     your_torrent: "deiner",
     your_piece: "deins",
     you: "du",
-    covered: "{p} %, von {n} Personen",
+    covered: "{p} %, von {n}",
     "panel.has": "{n} Teile ({p} %)",
     title: "Alle Torrents, heute",
     intro:
@@ -265,7 +265,7 @@ addTexts({
     your_torrent: "seu",
     your_piece: "sua",
     you: "você",
-    covered: "{p}%, por {n} pessoas",
+    covered: "{p}%, por {n}",
     "panel.has": "{n} peças ({p} %)",
     title: "Todos os torrents, hoje",
     intro:

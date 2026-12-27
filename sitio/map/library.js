@@ -7,7 +7,7 @@ const BOOK_HEIGHT = 3.2;
 const SHELF_HEIGHT = 3.7;
 const MAX_SCALE = 40; // pixels per book width
 const PICK_SCALE = 5; // from here on a book is big enough to click it
-const NAME_SCALE = 13; // …and here its name fits on the spine
+const NAME_SCALE = 20; // …and here its name fits on the spine
 
 let MAP = null,
   FILTER = "", // "" or one of LEVELS / "kept": the rest fades out
@@ -165,8 +165,7 @@ function fitText(ctx, text, width) {
   return end > 1 ? text.slice(0, end) + "…" : "";
 }
 
-function drawMap() {
-  if (!MAP || !view.scale) return;
+function paint() {
   const { clientWidth: width, clientHeight: height } = canvas;
   const ratio = window.devicePixelRatio || 1;
   canvas.width = width * ratio;
@@ -201,7 +200,7 @@ function drawMap() {
   canvas.style.touchAction = view.scale > fitScale * 1.01 ? "none" : "pan-y";
   $("#zoom-out").disabled = $("#zoom-all").disabled = view.scale <= fitScale * 1.01;
   $("#zoom-in").disabled = view.scale >= MAX_SCALE;
-  $("#go-to").value = view.scale > fitScale * 1.3 ? (bookcaseAtCenter()?.path ?? "") : "";
+  $("#go-to").value = view.scale > fitScale * 1.3 ? mainBookcase().path : "";
 }
 
 function drawSign(ctx, bookcase, left, top, theme) {
@@ -227,7 +226,7 @@ function drawBooks(ctx, bookcase, { width, height, theme, colors }) {
   const { scale } = view;
   const firstShelf = (bookcase.y + bookcase.sign - view.y) * scale;
   const left = (bookcase.x - view.x) * scale;
-  const spine = scale > 3 ? scale * 0.84 : scale;
+  const spine = scale * (1 - 0.16 * fadeIn(scale, 2, 5)); // the gap between books opens little by little
   const tall = BOOK_HEIGHT * scale;
   const shelves = Math.ceil(bookcase.books.length / bookcase.columns);
   const from = Math.max(0, Math.floor(-firstShelf / (SHELF_HEIGHT * scale)));
@@ -249,17 +248,21 @@ function drawBooks(ctx, bookcase, { width, height, theme, colors }) {
         ctx.fillStyle = theme.ink; // the label of the library, on the books someone keeps with the app
         ctx.fillRect(x, y + tall * 0.8, spine, tall * 0.12);
       }
-      if (scale >= NAME_SCALE) drawSpineName(ctx, cell, x + spine / 2, y, scale);
+      if (scale > NAME_SCALE) drawSpineName(ctx, cell, x + spine / 2, y, scale);
     }
   }
   ctx.globalAlpha = 1;
 }
 
+/** 0 up to `from`, 1 from `to` on, and in between little by little. */
+const fadeIn = (value, from, to) => Math.min(1, Math.max(0, (value - from) / (to - from)));
+
 function drawSpineName(ctx, cell, x, y, scale) {
   ctx.save();
+  ctx.globalAlpha *= fadeIn(scale, NAME_SCALE, NAME_SCALE + 6);
   ctx.translate(x, y + scale * 0.2);
   ctx.rotate(Math.PI / 2);
-  ctx.font = `600 ${Math.min(14, scale * 0.52)}px system-ui, sans-serif`;
+  ctx.font = `600 ${Math.min(14, scale * 0.36)}px system-ui, sans-serif`;
   ctx.textBaseline = "middle";
   ctx.fillStyle = levelOf(cell).id === "few" ? "#1c1300" : "#fff";
   ctx.fillText(fitText(ctx, spineName(cell[4] || ""), BOOK_HEIGHT * scale * 0.72), 0, 0);
@@ -288,42 +291,93 @@ function drawMarker(ctx, index, theme) {
 
 /* ---------------------------------------------------------------- moving around */
 
-function setView(x, y, scale) {
+const clampScale = (scale) => Math.min(MAX_SCALE, Math.max(fitScale, scale));
+/** The nearest view that doesn't leave the library. */
+function clampView(x, y, scale) {
   const { clientWidth, clientHeight } = canvas;
-  view.scale = Math.min(MAX_SCALE, Math.max(fitScale, scale));
-  const width = clientWidth / view.scale;
-  const height = clientHeight / view.scale;
-  const worldWidth = clientWidth / fitScale;
-  view.x = Math.min(Math.max(0, x), worldWidth - width);
-  view.y = height >= worldHeight ? 0 : Math.min(Math.max(0, y), worldHeight - height);
+  const clamped = clampScale(scale);
+  const width = clientWidth / clamped;
+  const height = clientHeight / clamped;
+  return {
+    x: Math.min(Math.max(0, x), clientWidth / fitScale - width),
+    y: height >= worldHeight ? 0 : Math.min(Math.max(0, y), worldHeight - height),
+    scale: clamped,
+  };
+}
+function setView(x, y, scale) {
+  Object.assign(view, clampView(x, y, scale));
   drawMap();
 }
 /** Zooms so that what is under (px, py) stays there. */
 function zoomAt(px, py, scale) {
-  const next = Math.min(MAX_SCALE, Math.max(fitScale, scale));
+  const next = clampScale(scale);
   setView(view.x + px / view.scale - px / next, view.y + py / view.scale - py / next, next);
 }
 
-let flight = 0;
+// One loop for everything that moves: at most one drawing per frame, however many events arrive.
+let motion = null; // moves the view one frame: motion(now, elapsed) returns true while it has to go on
+let needsPaint = false;
+let frame = 0;
+let lastFrame = 0;
+function tick(now) {
+  frame = 0;
+  const elapsed = Math.min(50, now - lastFrame); // after a pause, don't jump
+  lastFrame = now;
+  if (motion && !motion(now, elapsed)) motion = null;
+  if (needsPaint) paint();
+  needsPaint = false;
+  if (motion) wake();
+}
+function wake() {
+  if (!frame) frame = requestAnimationFrame(tick);
+}
+function drawMap() {
+  if (!MAP || !view.scale) return;
+  needsPaint = true;
+  wake();
+}
+function move(step) {
+  if (!motion) lastFrame = performance.now();
+  motion = step;
+  wake();
+}
+const stopMoving = () => (motion = zoomGoal = null);
+const prefersStill = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** Zooms towards a goal. More wheel or more clicks move the goal, and the view glides after it. */
+let zoomGoal = null;
+function zoomTowards(px, py, factor) {
+  const scale = clampScale((zoomGoal?.scale ?? view.scale) * factor);
+  if (prefersStill()) return zoomAt(px, py, scale);
+  zoomGoal = { px, py, scale };
+  move((now, elapsed) => {
+    const left = Math.log(zoomGoal.scale / view.scale) * Math.exp(-elapsed / 85);
+    const arrived = Math.abs(left) < 0.002;
+    zoomAt(zoomGoal.px, zoomGoal.py, arrived ? zoomGoal.scale : zoomGoal.scale / Math.exp(left));
+    if (arrived) zoomGoal = null;
+    return !arrived;
+  });
+}
+const zoomBy = (factor) => zoomTowards(canvas.clientWidth / 2, canvas.clientHeight / 2, factor);
+
+/** Travels to another place. The longer the way, the longer it takes. */
 function flyTo(x, y, scale) {
-  cancelAnimationFrame(flight);
+  stopMoving();
   const start = { ...view };
-  const end = Math.min(MAX_SCALE, Math.max(fitScale, scale));
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return setView(x, y, end);
+  const end = clampView(x, y, scale);
+  if (prefersStill()) return setView(end.x, end.y, end.scale);
+  const zoom = end.scale / start.scale;
+  const duration = Math.min(1000, 450 + 130 * Math.abs(Math.log2(zoom)));
   const began = performance.now();
-  const step = (now) => {
-    const time = Math.min(1, Math.max(0, now - began) / 550);
-    const eased = time < 0.5 ? 4 * time ** 3 : 1 - (2 - 2 * time) ** 3 / 2;
-    const current = start.scale * (end / start.scale) ** eased;
+  move((now) => {
+    const time = Math.min(1, Math.max(0, now - began) / duration);
+    const eased = time * time * time * (time * (6 * time - 15) + 10); // starts and stops softly
+    const current = start.scale * zoom ** eased;
     // moving in step with the zoom keeps the target from sliding out of the window on the way
-    const moved =
-      Math.abs(end - start.scale) < 0.001
-        ? eased
-        : (1 / start.scale - 1 / current) / (1 / start.scale - 1 / end);
-    setView(start.x + (x - start.x) * moved, start.y + (y - start.y) * moved, current);
-    if (time < 1) flight = requestAnimationFrame(step);
-  };
-  flight = requestAnimationFrame(step);
+    const moved = Math.abs(zoom - 1) < 0.001 ? eased : (1 - start.scale / current) / (1 - 1 / zoom);
+    setView(start.x + (end.x - start.x) * moved, start.y + (end.y - start.y) * moved, current);
+    return time < 1;
+  });
 }
 const centerOn = (x, y, scale) =>
   flyTo(x - canvas.clientWidth / scale / 2, y - canvas.clientHeight / scale / 2, scale);
@@ -331,23 +385,16 @@ const scaleToFit = ({ width, height }) =>
   Math.min(MAX_SCALE, (canvas.clientWidth * 0.94) / width, (canvas.clientHeight * 0.94) / height);
 
 function flyToBookcase(bookcase) {
-  centerOn(bookcase.x + bookcase.width / 2, bookcase.y + bookcase.height / 2, scaleToFit(bookcase));
+  const scale = scaleToFit(bookcase);
+  const x = bookcase.x + bookcase.width / 2 - canvas.clientWidth / scale / 2;
+  flyTo(x, bookcase.y - 8 / scale, scale); // its sign at the top of the window
 }
 function flyToBook(index) {
   const bookcase = bookcaseOf(index);
   const { x, y } = bookPosition(bookcase, bookcase.books.indexOf(index));
-  centerOn(x + 0.5, y + BOOK_HEIGHT / 2, Math.max(view.scale, 18));
+  centerOn(x + 0.5, y + BOOK_HEIGHT / 2, Math.max(view.scale, 26));
 }
 const flyHome = () => flyTo(0, 0, fitScale);
-const zoomBy = (factor) => {
-  const { clientWidth, clientHeight } = canvas;
-  centerOn(
-    view.x + clientWidth / view.scale / 2,
-    view.y + clientHeight / view.scale / 2,
-    Math.min(MAX_SCALE, Math.max(fitScale, view.scale * factor)),
-  );
-};
-
 /* ---------------------------------------------------------------- pointing at things */
 
 function thingAt(px, py) {
@@ -359,10 +406,14 @@ function thingAt(px, py) {
   const index = shelf < 0 ? undefined : bookcase.books[shelf * bookcase.columns + Math.floor(x - bookcase.x)];
   return { bookcase, index: view.scale >= PICK_SCALE ? index : undefined };
 }
-function bookcaseAtCenter() {
-  const x = view.x + canvas.clientWidth / view.scale / 2;
-  const y = view.y + canvas.clientHeight / view.scale / 2;
-  return bookcases.find((b) => x >= b.x && x < b.x + b.width && y >= b.y && y < b.y + b.height);
+/** The bookcase that takes up most of the window. */
+function mainBookcase() {
+  const overlap = (start, size, from, length) =>
+    Math.max(0, Math.min(start + size, from + length) - Math.max(start, from));
+  const visibleArea = (b) =>
+    overlap(b.x, b.width, view.x, canvas.clientWidth / view.scale) *
+    overlap(b.y, b.height, view.y, canvas.clientHeight / view.scale);
+  return bookcases.reduce((best, b) => (visibleArea(b) > visibleArea(best) ? b : best));
 }
 
 function showTooltip(event) {
@@ -408,7 +459,7 @@ function listenToPointers() {
     return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, distance: Math.hypot(a.x - b.x, a.y - b.y) || 1 };
   };
   canvas.addEventListener("pointerdown", (event) => {
-    cancelAnimationFrame(flight);
+    stopMoving();
     if (!pointers.size) travelled = 0;
     pointers.set(event.pointerId, { x: event.offsetX, y: event.offsetY });
     canvas.setPointerCapture(event.pointerId);
@@ -438,7 +489,10 @@ function listenToPointers() {
 }
 
 function listenToKeys() {
-  const pan = (dx, dy) => () => setView(view.x + dx / view.scale, view.y + dy / view.scale, view.scale);
+  const pan = (dx, dy) => () => {
+    stopMoving();
+    setView(view.x + dx / view.scale, view.y + dy / view.scale, view.scale);
+  };
   const keys = {
     "+": () => zoomBy(1.8),
     "=": () => zoomBy(1.8),
@@ -448,7 +502,7 @@ function listenToKeys() {
     ArrowRight: pan(80, 0),
     ArrowUp: pan(0, -80),
     ArrowDown: pan(0, 80),
-    Enter: () => openPanel((bookcaseAtCenter() || bookcases[0]).books[0]),
+    Enter: () => openPanel(mainBookcase().books[0]),
   };
   canvas.addEventListener("keydown", (event) => {
     if (!keys[event.key] || event.ctrlKey || event.metaKey || !MAP) return;
@@ -512,19 +566,35 @@ function renderLibrary() {
   drawMap();
 }
 
+function listenToWheel() {
+  const onWheel = (event) => {
+    if (!event.ctrlKey && !event.metaKey) return; // a plain wheel keeps scrolling the page
+    event.preventDefault();
+    const pixels = event.deltaMode === 1 ? event.deltaY * 33 : event.deltaY;
+    // a notch of a mouse wheel is worth 100 or more, a trackpad sends many small steps
+    zoomTowards(event.offsetX, event.offsetY, Math.exp(-Math.min(45, Math.max(-45, pixels)) * 0.01));
+  };
+  canvas.addEventListener("wheel", onWheel, { passive: false });
+
+  // Safari on a Mac tells about trackpad pinches with its own events. On a touch screen the pointers already do it.
+  if (navigator.maxTouchPoints) return;
+  let startScale = 1;
+  canvas.addEventListener("gesturestart", (event) => {
+    event.preventDefault();
+    stopMoving();
+    startScale = view.scale;
+  });
+  canvas.addEventListener("gesturechange", (event) => {
+    event.preventDefault();
+    const box = canvas.getBoundingClientRect();
+    if (event.scale) zoomAt(event.clientX - box.left, event.clientY - box.top, startScale * event.scale);
+  });
+}
+
 function startLibrary() {
   listenToPointers();
   listenToKeys();
-  canvas.addEventListener(
-    "wheel",
-    (event) => {
-      if (!event.ctrlKey && !event.metaKey) return; // a plain wheel keeps scrolling the page
-      event.preventDefault();
-      cancelAnimationFrame(flight);
-      zoomAt(event.offsetX, event.offsetY, view.scale * Math.exp(-event.deltaY * 0.01));
-    },
-    { passive: false },
-  );
+  listenToWheel();
   $("#zoom-in").addEventListener("click", () => zoomBy(1.8));
   $("#zoom-out").addEventListener("click", () => zoomBy(1 / 1.8));
   $("#zoom-all").addEventListener("click", flyHome);
@@ -543,6 +613,7 @@ function startLibrary() {
   });
   new ResizeObserver(() => {
     if (!MAP || !canvas.clientWidth) return;
+    stopMoving();
     const zoom = view.scale / fitScale;
     const [x, y] = [view.x * fitScale, view.y * fitScale];
     layoutLibrary();
