@@ -260,26 +260,30 @@ const FORMS = {
     await api("/api/c/edit", { id: commentId(form), texto: text });
     await renderPage();
   },
-  async join({ nickname }, form) {
-    if (!nickname) return;
+  async join({ identity }, form) {
+    if (!identity) return;
+    if (looksLikeToken(identity)) return signIn(identity);
     const button = form.querySelector("button");
     button.textContent = t("checking");
     try {
-      const { reto, dificultad } = await api("/api/c/challenge");
-      const nonce = await solveChallenge(reto, dificultad);
-      const account = await api("/api/c/join", { apodo: nickname, reto, nonce });
-      await changeSession(account.token, true);
+      await createAccount(identity);
     } finally {
-      button.textContent = t("create_nickname");
+      button.textContent = joinLabel(identity);
     }
   },
-  async token({ token }) {
-    if (!token) return;
-    await changeSession(token);
-    if (ME) $("#account-dialog").close();
-    else toast(t("bad_token"));
-  },
 };
+
+async function createAccount(nickname) {
+  const { reto, dificultad } = await api("/api/c/challenge");
+  const nonce = await solveChallenge(reto, dificultad);
+  const account = await api("/api/c/join", { apodo: nickname, reto, nonce });
+  await changeSession(account.token, true);
+}
+async function signIn(token) {
+  await changeSession(token);
+  if (ME) $("#account-dialog").close();
+  else toast(t("bad_token"));
+}
 
 /* ---------------------------------------------------------------- events */
 
@@ -310,6 +314,10 @@ document.addEventListener("submit", (e) => {
 });
 document.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) e.target.closest(".editor")?.requestSubmit();
+});
+document.addEventListener("input", (e) => {
+  if (e.target.name === "identity")
+    e.target.form.querySelector("button").textContent = joinLabel(e.target.value.trim());
 });
 document.addEventListener("change", (e) => {
   if (e.target.id !== "show-on-board") return;

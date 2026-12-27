@@ -253,20 +253,18 @@ const noticesView = (notices) =>
 const closeButton = () =>
   `<button type="button" class="close" data-action="close" aria-label="${esc(t("cancel"))}">${CLOSE_ICON}</button>`;
 
+const MAX_NICKNAME = 24;
+/** Too long for a nickname counts as a token too: a badly copied one must never become a public nickname. */
+const looksLikeToken = (text) => /^tls_/i.test(text) || text.length > MAX_NICKNAME;
+const joinLabel = (text) => t(looksLikeToken(text) ? "use_token" : "create_nickname");
+
 const joinView = () => `${closeButton()}
   <h2>${esc(t("join"))}</h2>
   <p>${esc(t("join.p"))}</p>
   <form data-form="join" novalidate>
-    <input class="field" name="nickname" maxlength="24" autocomplete="off" aria-label="${esc(t("nickname"))}" placeholder="${esc(t("nickname"))}">
-    <div class="dialog-buttons"><button class="button primary">${esc(t("create_nickname"))}</button></div>
-  </form>
-  <details>
-    <summary>${esc(t("have_token"))}</summary>
-    <form data-form="token" novalidate>
-      <input class="field" name="token" autocomplete="off" aria-label="Token" placeholder="tls_…">
-      <div class="dialog-buttons"><button class="button">${esc(t("use_token"))}</button></div>
-    </form>
-  </details>`;
+    <input class="field" name="identity" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="${esc(t("nickname_or_token"))}" placeholder="${esc(t("nickname_or_token"))}">
+    <div class="dialog-buttons"><button class="button primary">${esc(joinLabel(""))}</button></div>
+  </form>`;
 
 const accountView = (unread, token, showToken) => `${closeButton()}
   <h2>${esc(t("hello", { a: ME.apodo }))}</h2>
