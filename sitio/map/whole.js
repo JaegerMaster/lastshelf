@@ -349,6 +349,30 @@ const WHOLE = (() => {
   }
   const zoomBy = (factor) => zoomTowards(canvas.clientWidth / 2, canvas.clientHeight / 2, factor);
 
+  /** From one shelf to another far away: zooms out, crosses the library and zooms in there. (van Wijk & Nuij, 2003) */
+  function hopTo(end) {
+    const { clientWidth: width, clientHeight: height } = canvas;
+    const middle = ({ x, y, scale }) => [x + width / scale / 2, y + height / scale / 2];
+    const [[x0, y0], [x1, y1]] = [middle(view), middle(end)];
+    const [w0, w1] = [width / view.scale, width / end.scale];
+    const bend = 1.4; // the higher, the further out it goes
+    const way = bend ** 2 * Math.hypot(x1 - x0, y1 - y0);
+    const from = -Math.asinh((w1 ** 2 - w0 ** 2 + way ** 2) / (2 * w0 * way));
+    const to = -Math.asinh((w1 ** 2 - w0 ** 2 - way ** 2) / (2 * w1 * way));
+    const duration = Math.min(1900, 900 + 110 * (to - from));
+    const began = performance.now();
+    move((now) => {
+      const time = Math.min(1, Math.max(0, now - began) / duration);
+      if (time === 1) return setView(end.x, end.y, end.scale), false;
+      const eased = time * time * (3 - 2 * time);
+      const at = from + (to - from) * eased;
+      const moved = (w0 / way) * (Math.cosh(from) * Math.tanh(at) - Math.sinh(from));
+      const scale = clampScale((width / w0) * (Math.cosh(at) / Math.cosh(from)));
+      const [x, y] = [x0 + (x1 - x0) * moved, y0 + (y1 - y0) * moved];
+      setView(x - width / scale / 2, y - height / scale / 2, scale);
+      return true;
+    });
+  }
   /** Travels to another place. The longer the way, the longer it takes. */
   function flyTo(x, y, scale) {
     hideTooltip(); // what it was about moves away
@@ -357,12 +381,7 @@ const WHOLE = (() => {
     if (prefersStill()) return setView(end.x, end.y, end.scale);
     const [aside, down] = [end.x - view.x, end.y - view.y];
     const far = Math.hypot(aside, down) / (canvas.clientWidth / end.scale);
-    // from one shelf to another far away the trip would be a blur: it fades in there, and only the last bit is a trip
-    if (far > 1.5 && Math.min(view.scale, end.scale) >= PICK_SCALE) {
-      const rest = 0.25 / far;
-      setView(end.x - aside * rest, end.y - down * rest, end.scale);
-      canvas.animate([{ opacity: 0 }, { opacity: 1 }], 350);
-    }
+    if (far > 1.5 && Math.min(view.scale, end.scale) >= PICK_SCALE) return hopTo(end);
     const start = { ...view };
     const zoom = end.scale / start.scale;
     const duration = Math.min(1000, 450 + 130 * Math.abs(Math.log2(zoom)));
