@@ -138,6 +138,7 @@ async function paintMine() {
     lines.push(t(c.can ? "sm.ready" : "sm.none", {c: n(c.can), b: n(c.books)}));
     if (c.can) lines.push(c.edges ? t("sm.edges", {x: humano(c.edges)}) : t("sm.noedges"));
     if (c.small) lines.push(t("sm.small", {n: n(c.small)}));
+    if (c.silent) lines.push(t("sm.silent", {n: n(c.silent)}));
     if (c.left_out) lines.push(t("sm.left", {n: n(c.left_out)}));
   }
   $("#sm-state").innerHTML = lines.map(x => `<p style="margin:4px 0">${esc(x)}</p>`).join("");

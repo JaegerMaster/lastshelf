@@ -16,6 +16,7 @@ import html
 import csv
 import gzip
 import io
+import itertools
 import json
 import ssl
 import socket
@@ -283,6 +284,10 @@ def _network_reason(e):
     return str(r)
 
 
+class NoAnswer(RuntimeError):
+    """The catalog did not answer: asking again later can work."""
+
+
 def ask_server(route, body=None, timeout=120, headers=None, as_bytes=False):
     """Asks the catalog server. Settings can have several (separated by spaces): if one does not answer, the next one
     is tried."""
@@ -318,7 +323,7 @@ def ask_server(route, body=None, timeout=120, headers=None, as_bytes=False):
             raise RuntimeError(f"servidor: {msg}")
         except (urllib.error.URLError, OSError) as e:
             last = f"no puedo conectar con {base} ({_network_reason(e)})"
-    raise RuntimeError(last)
+    raise NoAnswer(last)
 
 
 # ----------------------------------------------------------------------------- comunidad
@@ -894,7 +899,8 @@ def _my_files_in(ti, x, books, by_size):
 
 
 def _torrent_info(h):
-    """The data of a torrent, from the catalog. Kept while the scan is waiting for your decision."""
+    """The data of a torrent, from the catalog. Kept while the scan is waiting for your decision. None if the catalog does
+    not have it; NoAnswer if the catalog did not answer after several tries."""
     h = core.torrent_id(h)
     if not h:
         return None
@@ -902,17 +908,22 @@ def _torrent_info(h):
     with contextlib.suppress(OSError):
         with open(path, "rb") as fh:
             return fh.read()
-    for wait in (5, 20, 60, 120, 200, 200, 0):  # the catalog gives 600 every 10 minutes: wait, do not leave it out
+    waits, silent = [5, 20, 60, 120, 200, 200], 0  # the catalog gives 600 every 10 minutes: wait, do not leave it out
+    while True:
         try:
-            info = ask_server(f"/api/torrent-info?btih={h}", as_bytes=True)
+            info = ask_server(f"/api/torrent-info?btih={h}", as_bytes=True, timeout=20)
             break
+        except NoAnswer:
+            silent += 1
+            if silent == 4:
+                raise
+            wait = 2 * silent
         except RuntimeError as e:
-            if "too many" not in str(e) or not wait:
+            if "too many" not in str(e) or not waits:
                 return None
-            for _ in range(wait):
-                if TASK.stop.is_set():
-                    return None
-                time.sleep(1)
+            wait = waits.pop(0)
+        if TASK.stop.wait(wait):
+            return None
     import hashlib
     if hashlib.sha1(info).hexdigest() != h:
         return None  # not the data of that torrent
@@ -920,6 +931,21 @@ def _torrent_info(h):
     with open(path, "wb") as fh:
         fh.write(info)
     return info
+
+
+def _ahead(work, items, n=4):
+    """work(item) of each one, in order, with the next ones already on their way. An error comes as the result."""
+    from concurrent.futures import ThreadPoolExecutor
+    pool, items, going = ThreadPoolExecutor(n), iter(items), []
+    try:
+        while True:
+            going += [pool.submit(work, x) for x in itertools.islice(items, n - len(going))]
+            if not going:
+                return
+            first = going.pop(0)
+            yield first.exception() or first.result()
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
 
 
 def task_scan_mine(t):
@@ -941,7 +967,12 @@ def task_scan_mine(t):
     # rest are only counted: with a big library there are thousands, and their data is not small
     hashes.sort(key=lambda h: (torrents[h].get("seeders") or 0, -sum(size.get(k.lower(), 0) for k in torrents[h]["claves"])))
     room = max(0, sm.MAX_TORRENTS - (len(mine().jobs) if mine() else 0))
-    chosen, small, left_out = [], 0, 0
+
+    def fits(h):  # worth asking for its data? Not if none of your books fills a piece
+        plen, sizes = pieces.get(h), [size[k.lower()] for k in torrents[h]["claves"] if k.lower() in size]
+        return bool(plen) and not (plen > sm.SMALL_PIECE and sizes and max(sizes) * sm.MAX_RATIO < plen and sum(sizes) < plen)
+    chosen, small, left_out, silent = [], 0, 0, 0
+    data = _ahead(_torrent_info, [h for h in hashes if fits(h)])
     for n, h in enumerate(hashes):
         if t.stop.is_set():
             raise RuntimeError("stopped")
@@ -949,14 +980,18 @@ def task_scan_mine(t):
             left_out += len(torrents[h]["claves"])
             continue
         t.data = {"mine": {"step": "torrents", "done": n, "of": len(hashes)}}
-        x, plen = torrents[h], pieces.get(h)
-        sizes = [size[k.lower()] for k in x["claves"] if k.lower() in size]
-        if not plen:
+        x = torrents[h]
+        if not fits(h):
+            small += sum(k.lower() in size for k in x["claves"]) if pieces.get(h) else 0
             continue
-        if plen > sm.SMALL_PIECE and sizes and max(sizes) * sm.MAX_RATIO < plen and sum(sizes) < plen:
-            small += len(sizes)  # not worth asking for its data: none of these books fills a piece
+        info = next(data)
+        if isinstance(info, NoAnswer):
+            silent += 1
+            if silent == 20 and not chosen:  # there is no connection: do not spend hours finding out
+                raise info
             continue
-        info = _torrent_info(h)
+        if isinstance(info, Exception):
+            raise info
         if not info:
             continue
         ti = sm.torrent_from(info, h)
@@ -967,7 +1002,8 @@ def task_scan_mine(t):
             continue
         chosen.append({"btih": h, "magnet": x["magnet"], "name": x["ruta"].rsplit("/", 1)[-1], "files": files,
                        "now": sm.piece_bytes(ti, whole), "edges": sm.piece_bytes(ti, want), "seeders": x.get("seeders") or 0})
-    summary = {"step": "ready", "books": total, "shared": shared, "torrents": len(chosen),
+    data.close()
+    summary = {"step": "ready", "books": total, "shared": shared, "torrents": len(chosen), "silent": silent,
                "can": sum(len(x["files"]) for x in chosen), "now": sum(x["now"] for x in chosen),
                "edges": sum(x["edges"] for x in chosen), "small": small, "left_out": left_out, "t": int(time.time())}
     save_json("share_scan.json", {"summary": summary, "torrents": chosen})
@@ -2899,6 +2935,7 @@ def run(port=8765, open_browser=True, host="127.0.0.1", background=False, update
         threading.Timer(0.8, lambda: webbrowser.open(url)).start()
     with contextlib.suppress(KeyboardInterrupt):
         srv.serve_forever()
+    TASK.stop.set()  # whatever is under way stops waiting
     if _ENGINE["m"]:
         _ENGINE["m"].close()
     if _MINE["m"]:
