@@ -75,8 +75,12 @@ async function renderAccount(showToken = false) {
       () => 0,
     );
   }
-  $("#account-button").textContent = ME ? ME.apodo + (unread ? ` (${num(unread)})` : "") : t("enter");
-  $("#account-dialog").innerHTML = ME ? accountView(unread, TOKEN, showToken) : joinView();
+  const button = $("#account-button");
+  button.innerHTML = accountButtonView(unread);
+  button.classList.toggle("signed-in", Boolean(ME));
+  const dialog = $("#account-dialog");
+  dialog.innerHTML = ME ? accountView(unread, TOKEN, showToken) : joinView();
+  if (dialog.open) dialog.querySelector("[autofocus]").focus(); // what had the focus is gone
 }
 
 let toastTimer;
@@ -281,8 +285,7 @@ async function createAccount(nickname) {
 }
 async function signIn(token) {
   await changeSession(token);
-  if (ME) $("#account-dialog").close();
-  else toast(t("bad_token"));
+  if (!ME) toast(t("bad_token"));
 }
 
 /* ---------------------------------------------------------------- events */
