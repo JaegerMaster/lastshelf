@@ -204,6 +204,19 @@ canvas:focus-visible {
     border-radius: 8px 8px 0 0;
   }
 }
+.torrent-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+}
+.torrent-actions p {
+  flex-basis: 100%;
+  margin: 0;
+}
+.torrent-actions p:empty {
+  display: none;
+}
 .panel h2 {
   font-size: 18px;
   line-height: 1.3;

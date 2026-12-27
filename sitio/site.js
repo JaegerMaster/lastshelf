@@ -171,5 +171,5 @@ document.addEventListener("click", async (e) => {
     button.dataset.copy || button.parentElement.querySelector("code").textContent,
   );
   button.textContent = t("copied");
-  setTimeout(() => (button.textContent = t("copy")), 1800);
+  setTimeout(() => (button.textContent = t(button.dataset.t || "copy")), 1800);
 });
