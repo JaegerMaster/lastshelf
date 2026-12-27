@@ -1372,16 +1372,37 @@ def task_inventory(t, folder):
 
 # ----------------------------------------------------------------------------- portadas
 
-COVER_HOSTS = ("libgen.li", "libgen.rs", "libgen.is", "archive.org", "covers.openlibrary.org",
-                 "od-cdn.com", "z-lib", "zlibrary", "amazon.com", "media-amazon.com", "googleusercontent.com")
+COVER_HOSTS = ("libgen.li", "libgen.rs", "libgen.is", "archive.org", "openlibrary.org", "od-cdn.com", "amazon.com",
+               "media-amazon.com", "googleusercontent.com")
+
+
+def _cover_url(url):
+    """Is it an address of one of those sites? The name has to end there: amazon.com.example.net is not Amazon."""
+    try:
+        p = urllib.parse.urlparse(url)
+        host = (p.hostname or "").lower().rstrip(".")
+        return p.scheme in ("http", "https") and p.port in (None, 80, 443) and any(host == h or host.endswith("." + h) for h in COVER_HOSTS)
+    except ValueError:
+        return False
+
+
+class _CoverRedirect(urllib.request.HTTPRedirectHandler):
+    """A site can send us to another address: it has to be one of those sites too, never your own network."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not _cover_url(newurl):
+            raise urllib.error.URLError("the cover is somewhere else")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_COVER_OPENER = urllib.request.build_opener(urllib.request.HTTPSHandler(context=_tls_context()), _CoverRedirect)
 
 
 def get_cover(url):
     """Downloads the cover from here (without the browser's headers, which some sites block) and keeps it in data/covers.
     Returns (bytes, type) or None."""
     import hashlib
-    p = urllib.parse.urlparse(url)
-    if p.scheme not in ("http", "https") or not any(h in (p.hostname or "") for h in COVER_HOSTS):
+    if not _cover_url(url):
         return None
     folder = os.path.join(DATA, FILES["portadas"])
     os.makedirs(folder, exist_ok=True)
@@ -1392,7 +1413,7 @@ def get_cover(url):
     else:
         try:
             req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0", "Accept": "image/*"})
-            with urllib.request.urlopen(req, timeout=12) as r:
+            with _COVER_OPENER.open(req, timeout=12) as r:
                 data = r.read(3_000_000) if (r.headers.get("Content-Type") or "").startswith("image/") else b""
         except (urllib.error.URLError, OSError, ValueError):
             return None  # a passing failure: it is not kept, another day it is tried again
@@ -2205,6 +2226,25 @@ BOOK_CSP = "default-src 'self' data:; script-src 'none'; object-src 'none'; styl
 class Local(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
+    def end_headers(self):
+        # another website cannot put the app inside its own page to make you click on it without knowing
+        self.send_header("X-Frame-Options", "SAMEORIGIN")
+        self.send_header("Content-Security-Policy", "frame-ancestors 'self'")
+        super().end_headers()
+
+    def foreign(self):
+        """Does another website ask? Browsers say so in Sec-Fetch-Site; the ones that do not, at least in Origin."""
+        site, origin = self.headers.get("Sec-Fetch-Site"), self.headers.get("Origin")
+        if site or not origin:
+            return site in ("cross-site", "same-site")
+        try:
+            p = urllib.parse.urlparse(origin)
+            name = p.netloc.lower()
+        except ValueError:
+            return True
+        ours = {(self.headers.get(h) or "").strip().lower() for h in ("Host", "X-Forwarded-Host")}
+        return name not in ours - {""} and (p.hostname or "") not in os.environ.get("LASTSHELF_ALLOWED_HOSTS", "").lower().split()
+
     def handle(self):
         with contextlib.suppress(ConnectionError):  # the page went away before the answer: nothing is wrong
             super().handle()
@@ -2258,6 +2298,8 @@ class Local(BaseHTTPRequestHandler):
         if not self.authorized():
             return
         u = urllib.parse.urlparse(self.path)
+        if u.path.startswith("/api/") and self.foreign():
+            return self.respond({"error": "petición de otra página"}, 403)
         try:
             if u.path in ("/", "/index.html"):
                 return self.respond(ui_page(), kind="text/html; charset=utf-8")
@@ -2438,7 +2480,7 @@ class Local(BaseHTTPRequestHandler):
         self.path = inner_route(self.path)
         if not self.authorized():
             return
-        if self.headers.get("Sec-Fetch-Site") in ("cross-site", "same-site"):
+        if self.foreign():
             return self.respond({"error": "petición de otra página"}, 403)  # another open website cannot drive your program
         u = urllib.parse.urlparse(self.path)
         try:
