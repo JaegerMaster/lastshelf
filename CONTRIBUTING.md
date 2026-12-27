@@ -22,7 +22,9 @@ The interface translation dictionary `TXT` lives in `ui/translations.js`.
 3. Add the language to `LOCALES` in `ui/translations.js` and to the `#idioma` selector in `ui/index.html`.
 4. Open The Last Shelf, pick your language and check nothing overflows.
 
-The website (`sitio/`) and the forum (`sitio/community/`) have their own small dictionaries at the bottom of each page.
+The website is in `sitio/`. Each page is a folder with `index.html`, `index.css`, `index.js` and `texts.js`, the texts in
+every language (English can also be in the HTML). `sitio/site.css` and `sitio/site.js` are shared by every page, and
+`site.js` has the texts of the header and footer. To add a language, add it in all of them and in the menu in `site.js`.
 
 ## Coding
 

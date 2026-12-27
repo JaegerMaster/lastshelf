@@ -1,0 +1,33 @@
+/* The Last Shelf · guardians · SPDX-License-Identifier: AGPL-3.0-or-later */
+main {
+  padding-top: 48px;
+}
+th:nth-child(-n + 2),
+td:nth-child(-n + 2) {
+  text-align: left;
+}
+td.rank {
+  width: 48px;
+  color: var(--faint);
+  font: 500 20px var(--serif);
+}
+.how {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 36px;
+  margin-top: 56px;
+}
+.how p {
+  color: var(--muted);
+  font-size: 15px;
+  margin: 6px 0 0;
+}
+#board {
+  overflow-x: auto;
+}
+@media (max-width: 820px) {
+  .how {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+}
