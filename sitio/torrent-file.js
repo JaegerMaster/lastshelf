@@ -47,6 +47,20 @@ async function torrentFile(info, btih, magnet) {
   return new Blob(["d", ...announce, "4:info", info, "e"], { type: "application/x-bittorrent" });
 }
 
+function saveFile(blob, name) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+}
+
+const torrentName = (ruta) =>
+  ruta
+    .split("/")
+    .pop()
+    .replace(/(\.torrent)?$/, ".torrent");
+
 async function downloadTorrent(button) {
   const { btih, magnet, name } = button.dataset;
   const status = button.closest(".torrent-actions").querySelector("[role=status]");
@@ -59,11 +73,7 @@ async function downloadTorrent(button) {
       return;
     }
     if (!response.ok) throw new Error(response.status);
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(await torrentFile(await response.arrayBuffer(), btih, magnet));
-    link.download = name;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+    saveFile(await torrentFile(await response.arrayBuffer(), btih, magnet), name);
     status.textContent = "";
   } catch (_) {
     status.textContent = t("torrent.failed");
@@ -74,12 +84,8 @@ async function downloadTorrent(button) {
 
 /** The ways to get this torrent. `kind` is the class of the first button. */
 function actionsView(torrent, magnet, kind = "primary") {
-  const name = torrent.ruta
-    .split("/")
-    .pop()
-    .replace(/(\.torrent)?$/, ".torrent");
   return `<div class="torrent-actions">
-      <button class="button small ${kind}" data-btih="${esc(torrent.btih)}" data-magnet="${esc(magnet)}" data-name="${esc(name)}" onclick="downloadTorrent(this)">${esc(t("torrent.download"))}</button>
+      <button class="button small ${kind}" data-btih="${esc(torrent.btih)}" data-magnet="${esc(magnet)}" data-name="${esc(torrentName(torrent.ruta))}" onclick="downloadTorrent(this)">${esc(t("torrent.download"))}</button>
       <button class="button small" data-copy="${esc(magnet)}" data-t="torrent.copy">${esc(t("torrent.copy"))}</button>
       <a href="${esc(magnet)}">${esc(t("open_torrent"))}</a>
       <p class="details" role="status"></p>

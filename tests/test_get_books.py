@@ -1,7 +1,9 @@
 """The books the website sends to the app, and how the website chooses them."""
+import io
 import shutil
 import subprocess
 import unittest
+import zipfile
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -50,14 +52,27 @@ assert.strictEqual(chooseExtras("o0", books("o", 9999), books("r", 0), 1e9).leng
 """)
 
     def test_space_to_give(self):
-        self.node("map/give.js", before="const $ = () => ({ addEventListener() {} });", check="""
+        self.node("give.js", before="const BASE = '', addTexts = () => {}, $ = () => ({ addEventListener() {} }), document = { querySelectorAll: () => [] };", check="""
 const cells = [...Array(300).fill([1, 10]), ...Array(300).fill([3, 10]), [9, 1], [0, 1], [1, 0]];
 const people = (xs) => [1, 3].map((n) => xs.filter((i) => cells[i][0] === n).length);
 assert.deepStrictEqual(people(chooseTorrents(cells, 105, "rarest")), [10, 0]);
 assert.deepStrictEqual(people(chooseTorrents(cells, 100, "mixed")), [5, 5]);
 assert.deepStrictEqual(people(chooseTorrents(cells, 1e6, "mixed")), [100, 100]);
 assert.strictEqual(chooseTorrents(cells, 5, "rarest").length, 0);
+assert.deepStrictEqual(chooseTorrents([[1, 10], [1, 10], [2, 10]], 30, "mixed", new Set([1])).sort(), [0, 2]);
 """)
+
+    def test_zip(self):
+        code = (SITE / "zip.js").read_text(encoding="utf-8") + """
+const files = [["ñ.torrent", "d4:infoe"], ["magnets.txt", "x".repeat(70000)]];
+zip(files.map(([name, text]) => ({ name, bytes: new TextEncoder().encode(text) })))
+  .arrayBuffer().then((data) => process.stdout.write(Buffer.from(data)));
+"""
+        data = subprocess.run(["node", "-"], input=code.encode(), capture_output=True, check=True).stdout
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            self.assertIsNone(z.testzip())
+            self.assertEqual(z.namelist(), ["ñ.torrent", "magnets.txt"])
+            self.assertEqual(z.read("ñ.torrent"), b"d4:infoe")
 
 
 if __name__ == "__main__":

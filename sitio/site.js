@@ -72,6 +72,11 @@ const t = (k, v) => {
   for (const [a, b] of Object.entries(v || {})) s = s.split("{" + a + "}").join(b);
   return s;
 };
+const getJson = async (url) => {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error("error " + response.status);
+  return response.json();
+};
 const CLOSE_ICON = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13"/></svg>`;
 const num = (x) => Number(x || 0).toLocaleString(LANG);
 const formatBytes = (b) => {

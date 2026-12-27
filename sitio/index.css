@@ -131,6 +131,16 @@ section > h2 {
     gap: 24px;
   }
 }
+/* the picker of give.js, in a panel of its own */
+.give-panel {
+  padding: clamp(20px, 3.5vw, 36px);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg-soft);
+}
+.give-panel .give-cards {
+  max-width: none;
+}
 .headline-figures {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

@@ -5,6 +5,7 @@ let PRESERVATION = null,
   INFO = null;
 
 function render() {
+  renderGive();
   $("#q").placeholder = t("placeholder");
   $("#q").setAttribute("aria-label", t("placeholder"));
   if (PRESERVATION) renderPreservation();

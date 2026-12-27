@@ -28,45 +28,10 @@ const LEVELS = [
   { id: "few", color: "--s2", matches: (people) => people === 2 || people === 3 },
   { id: "safe", color: "--s3", matches: (people) => people >= 4 },
 ];
-const sharedBy = (people) =>
-  t("shared_by." + (people <= 0 ? 0 : people === 1 ? 1 : "many"), { n: num(people) });
 const levelOf = (cell) => LEVELS.find((level) => level.matches(cell[0]));
 const passesFilter = (cell) =>
   !FILTER || (FILTER === "kept" ? cell[2] > 0 : LEVELS.find((level) => level.id === FILTER).matches(cell[0]));
 
-const KNOWN_NAMES = {
-  duxiu: "DuXiu",
-  hathitrust: "HathiTrust",
-  ia: "Internet Archive",
-  ia2_acsmpdf: "Internet Archive (PDF)",
-  zlib: "Z-Library",
-  zlib3: "Z-Library 3",
-  scihub: "Sci-Hub",
-  aa_misc_data: "Misc data",
-};
-/** aacid/upload_files_r_journals → R journals */
-function collectionName(path) {
-  const id = path
-    .split("/")
-    .pop()
-    .replace(/^upload_files_/, "")
-    .replace(/_files$/, "");
-  if (KNOWN_NAMES[id]) return KNOWN_NAMES[id];
-  const name = id
-    .replace(/^libgen_(li|rs)_/, "libgen.$1 ")
-    .replace("academia_edu", "academia.edu")
-    .replace("non_fic", "non-fiction")
-    .replace(/fic$/, "fiction")
-    .replace("standarts", "standards")
-    .replace(/_/g, " ");
-  return name[0].toUpperCase() + name.slice(1);
-}
-const shortName = (path) =>
-  String(path || "")
-    .split("/")
-    .pop()
-    .replace(/\.torrent$/, "")
-    .replace(/annas_archive_(data|meta)__aacid__/, "");
 /** What fits on a spine: the date of an AACID torrent, or its name. */
 const spineName = (name) => name.replace(/^.*?__(\d{4})(\d\d)(\d\d)T.*$/, "$1-$2-$3");
 

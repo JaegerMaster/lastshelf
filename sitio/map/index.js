@@ -1,11 +1,6 @@
 // The Last Shelf · torrent map: loads the data and starts the page · SPDX-License-Identifier: AGPL-3.0-or-later
 // library.js draws the bookcases, panel.js the details of a torrent and charts.js the numbers below.
 
-const getJson = async (url) => {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error("error " + response.status);
-  return response.json();
-};
 // the content above a section grows when its data arrives, so the page has to go to its #section again
 function keepPlace() {
   if (["#shelf", "#time", "#urgent", "#give"].includes(location.hash))
@@ -30,7 +25,6 @@ async function loadMap() {
     return;
   }
   renderUrgent();
-  $("#give-submit").disabled = false;
   keepPlace();
   await openMyTorrent().catch(() => {}); // it may no longer be in the map
 }
