@@ -14,7 +14,7 @@ class DownloadPlansTest(unittest.TestCase):
         self.download = Mock()
         self.space = Mock(return_value=None)
         self.plans = self.make_planner()
-        self.task = SimpleNamespace(escribir=Mock(), parar=threading.Event())
+        self.task = SimpleNamespace(write=Mock(), stop=threading.Event())
 
     def make_planner(self):
         def read(name, default):

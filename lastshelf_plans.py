@@ -7,7 +7,7 @@ import re
 import threading
 import time
 
-import lastshelf_nucleo as fa
+import lastshelf_nucleo as core
 
 
 # which collection a torrent comes from, by a bit of its path (the first that matches wins)
@@ -141,11 +141,11 @@ class Plans:
         now = self._that_fit(rest)
         if not now:
             self.auto(state="full", checked=time.time())
-            t.escribir("The disk is almost full: the plan goes on by itself when there is room.")
+            t.write("The disk is almost full: the plan goes on by itself when there is room.")
             return
         books = sum(x.get("archivos") or 0 for x in rest if x["btih"].lower() in set(now))
         self._download(t, 0, set(now))
-        if t.parar.is_set():
+        if t.stop.is_set():
             self.auto(on=False, state="stopped")
             return
         self._mark_sent(now)
@@ -158,7 +158,7 @@ class Plans:
             time.sleep(120)
             try:
                 a = self.auto()
-                if not a.get("on") or task.activa:
+                if not a.get("on") or task.active:
                     continue
                 if a.get("state") == "full":
                     if time.time() - (a.get("checked") or 0) < 1800:
@@ -174,7 +174,7 @@ class Plans:
                     if not near and not stuck:
                         continue
                 with contextlib.suppress(RuntimeError):  # another task started meanwhile
-                    task.empezar("Seguir el plan", self.go_on)
+                    task.start("Seguir el plan", self.go_on)
             except Exception as e:  # noqa: BLE001 - no network or no qBittorrent now: next time
                 self.auto(note=str(e)[:200])
 
@@ -185,16 +185,16 @@ class Plans:
             r = self._server(f"/api/job/{tid}", timeout=600)
             if r["estado"] == "listo":
                 plan = r["resultado"]
-                good = [x for x in plan["torrents"] if not x.get("btih") or fa.torrent_id(x["btih"], x.get("magnet"))]
+                good = [x for x in plan["torrents"] if not x.get("btih") or core.torrent_id(x["btih"], x.get("magnet"))]
                 if len(good) < len(plan["torrents"]):
-                    t.escribir(f"The server sent {len(plan['torrents']) - len(good)} torrent(s) with a wrong id: skipped.")
+                    t.write(f"The server sent {len(plan['torrents']) - len(good)} torrent(s) with a wrong id: skipped.")
                     plan["torrents"] = good
                 return plan
             if r["estado"] == "error":
                 raise RuntimeError(r.get("error"))
             line = f"  {r['estado']}: {r['leidos']:,} registros revisados, {r['elegidos']:,} elegidos"
             if line != last:
-                t.escribir(line)
+                t.write(line)
                 last = line
             time.sleep(2)
 
@@ -204,7 +204,7 @@ class Plans:
             with contextlib.suppress(OSError):
                 os.remove(self._path("plan.json"))  # do not leave an old plan in sight
             raise RuntimeError("No has elegido nada todavía: marca libros con «Quiero» o crea reglas.")
-        t.escribir("Enviando tus reglas al servidor...")
+        t.write("Enviando tus reglas al servidor...")
         import motor_piezas as mp
         pieces = bool(self._config().get("piezas", True)) and mp.available() and not packages
         query = {"reglas": rules, "contenedores": packages, "piezas": pieces}
@@ -215,8 +215,8 @@ class Plans:
         plan["metodo"] = self._config().get("metodo_descarga")  # plans from older versions do not have it (see qbit_usado)
         self._save_json("plan.json", plan)
         res = plan["resumen"]
-        t.datos = {"resumen": res, "torrents": [{k: v for k, v in x.items() if k not in ("claves", "libros")} for x in plan["torrents"][:200]]}
-        t.escribir(f"Plan listo: {res['archivos']:,} archivos, {fa.human(res['bytes'])}, {res['torrents']:,} torrents.")
+        t.data = {"resumen": res, "torrents": [{k: v for k, v in x.items() if k not in ("claves", "libros")} for x in plan["torrents"][:200]]}
+        t.write(f"Plan listo: {res['archivos']:,} archivos, {core.human(res['bytes'])}, {res['torrents']:,} torrents.")
 
     def summary(self):
         plan = self._read_json("plan.json", None)

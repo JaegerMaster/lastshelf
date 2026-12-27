@@ -4,7 +4,7 @@
 import contextlib
 import os
 
-import lastshelf_nucleo as fa
+import lastshelf_nucleo as core
 
 
 READABLE = {"epub", "pdf", "mobi", "azw", "azw3", "djvu", "djv", "fb2", "cbz", "cbr", "cb7", "txt", "rtf",
@@ -61,7 +61,7 @@ def from_folders(folders, known, notices, limit=200_000):
                 except OSError:
                     continue
                 known.add(e.path)
-                books.append({"clave": fa.key_of(n), "archivo": n, "ruta": e.path, "origen": "carpeta",
+                books.append({"clave": core.key_of(n), "archivo": n, "ruta": e.path, "origen": "carpeta",
                                "carpeta": root, "tamano": st.st_size, "progreso": 1, "existe": True,
                                "_st": (st.st_size, st.st_mtime)})
                 if len(books) >= limit:

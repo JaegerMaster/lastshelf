@@ -30,7 +30,7 @@ class ServerDataTest(unittest.TestCase):
             self.assertEqual(core.file_ext(good), good.lower().lstrip("."))
         for bad in ("exe", "BAT", "lnk", "", None, "a/b", "..\\x", "pdf/../../x.bat", "pdf\n.bat", "x" * 30):
             self.assertEqual(core.file_ext(bad), "bin", bad)
-        self.assertEqual(lastshelf.nombre_legible({"titulo": "A Book", "autor": "Someone"}, "/../x.bat"), "Someone - A Book.bin")
+        self.assertEqual(lastshelf.readable_name({"titulo": "A Book", "autor": "Someone"}, "/../x.bat"), "Someone - A Book.bin")
 
     def test_engine_stays_in_its_folder(self):
         import motor_piezas
@@ -58,8 +58,8 @@ class ServerDataTest(unittest.TestCase):
                 engine.close()
 
     def test_torrent_data_is_checked_before_it_is_saved(self):
-        with tempfile.TemporaryDirectory() as folder, patch.object(lastshelf, "ruta", lambda n: os.path.join(folder, n)):
-            with patch.object(lastshelf, "remoto", Mock(return_value=b"data")) as server:
+        with tempfile.TemporaryDirectory() as folder, patch.object(lastshelf, "data_path", lambda n: os.path.join(folder, n)):
+            with patch.object(lastshelf, "ask_server", Mock(return_value=b"data")) as server:
                 self.assertIsNone(lastshelf._torrent_info("../../x"))
                 server.assert_not_called()
                 self.assertIsNone(lastshelf._torrent_info(ID))
@@ -72,22 +72,22 @@ class ServerDataTest(unittest.TestCase):
         ours, donated, private = "1" * 40, "2" * 40, "3" * 40
         offered = [{"ruta": "a/x.torrent", "btih": h, "magnet": "magnet:?xt=urn:btih:" + h, "bytes": 5, "seeders": 1}
                    for h in (private, "4" * 40)] + [{"ruta": "bad", "btih": "../x", "magnet": MAGNET, "bytes": 5, "seeders": 1}]
-        qb, task = Mock(), SimpleNamespace(escribir=Mock(), parar=threading.Event(), datos=None)
+        qb, task = Mock(), SimpleNamespace(write=Mock(), stop=threading.Event(), data=None)
         qb.get.side_effect = lambda path: json.dumps([] if "category=" in path else [
             {"hash": ours, "category": "lastshelf"}, {"hash": donated, "category": "lastshelf-donated"},
             {"hash": private.upper(), "category": "holidays"}, {"hash": "5" * 40, "category": ""}])
         settings = {"categoria": "", "carpeta": "", "piezas": False}
         with contextlib.ExitStack() as fakes:
-            for name, value in {"config": lambda: settings, "metodo": lambda *a: "qbittorrent", "qbit_para_leer": lambda: qb,
-                                "_guardados": dict, "leer_json": lambda n, d: d, "guardar_json": Mock(), "marcar_qbit_usado": Mock(),
-                                "remoto": Mock(return_value={"torrents": offered, "bytes": 15})}.items():
+            for name, value in {"config": lambda: settings, "method": lambda *a: "qbittorrent", "qbit_to_read": lambda: qb,
+                                "_kept_blocks": dict, "read_json": lambda n, d: d, "save_json": Mock(), "mark_qbit_used": Mock(),
+                                "ask_server": Mock(return_value={"torrents": offered, "bytes": 15})}.items():
                 fakes.enter_context(patch.object(lastshelf, name, value))
-            fakes.enter_context(patch.dict(lastshelf._MOTOR, {"m": None}))
-            lastshelf.tarea_donar(task, 1)
-            path, body = lastshelf.remoto.call_args.args
+            fakes.enter_context(patch.dict(lastshelf._ENGINE, {"m": None}))
+            lastshelf.task_donate(task, 1)
+            path, body = lastshelf.ask_server.call_args.args
         self.assertEqual((path, body["tengo"]), ("/api/donate", [ours, donated]))
         self.assertEqual([c.args[1]["urls"][-40:] for c in qb.post.call_args_list], ["4" * 40])  # not the one you had
-        self.assertEqual(task.datos["bytes"], 5)
+        self.assertEqual(task.data["bytes"], 5)
 
 
 if __name__ == "__main__":
