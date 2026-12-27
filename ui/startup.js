@@ -122,7 +122,7 @@ async function iniciar() {
     checkUpdate().catch(() => {});
     if (!enDescargas()) await revisarQbit(); // en Descargas ya lo consulta refrescarD
     else await revisarMetodo();
-    if (!localStorage.getItem("bienvenida_vista")) abrirBienvenida();
+    if (!localStorage.getItem("bienvenida_vista") && !$(".get-list")) abrirBienvenida();
   }
 }
 /* cabecera en una fila si cabe; si no, el menú pasa a una fila propia debajo (depende del idioma, la pastilla y la velocidad) */

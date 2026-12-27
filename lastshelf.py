@@ -73,7 +73,7 @@ DEFAULTS = {
     # GB you lend with "Donate space": the last time is remembered. 0 = you never chose it
     "donar_gb": 0,
 }
-VERSION = "1.4.9"
+VERSION = "1.5.0"
 DONATED = "-donated"  # suffix of the qBittorrent category for what you lend
 
 
