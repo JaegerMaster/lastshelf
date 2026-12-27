@@ -3,6 +3,7 @@
 import hashlib
 import os
 import sys
+import shutil
 import tempfile
 import threading
 import time
@@ -30,12 +31,12 @@ def torrent(md5):
 @unittest.skipUnless(lt, "needs libtorrent")
 class ShareScanTest(unittest.TestCase):
     def setUp(self):
-        folder = tempfile.TemporaryDirectory()
-        self.addCleanup(folder.cleanup)
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, True)  # a request on its way can still write there
         self.books, self.info, self.torrents, self.asked, self.slow, self.fails = {}, {}, {}, [], 0, {}
         for i in range(12):
             md5 = f"{i:032x}"
-            self.books[md5] = os.path.join(folder.name, md5)
+            self.books[md5] = os.path.join(folder, md5)
             with open(self.books[md5], "wb") as fh:
                 fh.write(bytes(SIZE))
             h, info = torrent(md5)
@@ -55,7 +56,7 @@ class ShareScanTest(unittest.TestCase):
             if left > 0:
                 raise lastshelf.NoAnswer("no answer")
             return self.info[h]
-        for name, value in {"data_path": lambda n: os.path.join(folder.name, n), "read_json": lambda n, d: ["x"], "mine": lambda: None,
+        for name, value in {"data_path": lambda n: os.path.join(folder, n), "read_json": lambda n, d: ["x"], "mine": lambda: None,
                             "save_json": lambda n, v: self.saved.update({n: v}), "ask_server": server,
                             "_my_loose_books": lambda t: (self.books, 12, 0), "_my_torrents": lambda t, b: self.torrents,
                             "TASK": SimpleNamespace(stop=Mock(wait=Mock(return_value=False)))}.items():

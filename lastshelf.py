@@ -2306,6 +2306,30 @@ def ui_page():
         return re.sub(rb"^<!-- include: ([a-z][a-z0-9.-]*) -->\n", include, fh.read(), flags=re.M)
 
 
+def book_ids(md5s):
+    """The books of a link from the website (#get/…): your book first, then the ones that come with it."""
+    if not isinstance(md5s, list) or not 0 < len(md5s) <= 501 \
+            or not all(isinstance(m, str) and re.fullmatch(r"[0-9a-f]{32}", m) for m in md5s):
+        raise ValueError("md5s: 1 to 501 ids of 32 hexadecimal characters")
+    return list(dict.fromkeys(md5s))
+
+
+def want_books(md5s):
+    """Adds them to «Want». Of the ones that come with your book, those you marked «No» are left out."""
+    md5s = book_ids(md5s)
+    info = ask_server("/api/identify", {"claves": md5s})
+    with _LISTS:  # two changes at once: neither is lost
+        lists = read_json("listas.json", {})
+        want, no = lists.setdefault("quiero", {}), lists.setdefault("no_quiero", {})
+        no.pop(md5s[0], None)
+        for m in md5s:
+            if m not in no and m not in want:
+                x = info.get(m) or {}
+                want[m] = f"{x.get('titulo') or ''} — {x.get('autor') or ''}"[:120]
+        save_json("listas.json", lists)
+    return lists
+
+
 # What comes inside a book cannot run anything on this page.
 BOOK_CSP = "default-src 'self' data:; script-src 'none'; object-src 'none'; style-src 'self' 'unsafe-inline' data:; img-src 'self' data:; font-src 'self' data:"
 
@@ -2583,6 +2607,8 @@ class Local(BaseHTTPRequestHandler):
             if u.path.startswith("/api/c/") and u.path != "/api/c/registro":
                 return self.respond(community(u.path, b))
             if u.path == "/api/listas":
+                if "md5s" in b:
+                    return self.respond(want_books(b["md5s"]))
                 md5, listing = str(b.get("md5") or "").lower(), b.get("lista")
                 if not re.fullmatch(r"[0-9a-f]{32}", md5):
                     raise ValueError("md5: 32 caracteres hexadecimales")
@@ -2594,6 +2620,8 @@ class Local(BaseHTTPRequestHandler):
                         lists[listing][md5] = b.get("desc", "")
                     save_json("listas.json", lists)
                 return self.respond(lists)
+            if u.path == "/api/titles":
+                return self.respond(ask_server("/api/identify", {"claves": book_ids(b.get("md5s"))}))
             if u.path == "/api/reglas":
                 rules = {k: b.get(k) or [] for k in ("incluir", "excluir", "siempre")}
                 core.Rules(rules)  # valida

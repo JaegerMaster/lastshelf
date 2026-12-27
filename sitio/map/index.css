@@ -1,0 +1,308 @@
+/* The Last Shelf · torrent map · SPDX-License-Identifier: AGPL-3.0-or-later */
+main {
+  padding-top: 48px;
+}
+.library {
+  scroll-margin-top: 80px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  padding: clamp(16px, 3vw, 28px);
+}
+.library-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.library-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-bottom: 22px;
+  color: var(--muted);
+  font-size: 15px;
+}
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.choices [aria-pressed="true"] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  color: var(--accent);
+}
+.choices small {
+  color: var(--muted);
+  font-weight: 400;
+}
+/* the filters are also the legend */
+.choices :is(.lost, .risk, .safe, .kept)::before {
+  content: "";
+  width: 10px;
+  height: 16px;
+  border-radius: 2px;
+  background: var(--s1);
+}
+.choices .risk::before {
+  background: var(--s2);
+}
+.choices .safe::before {
+  background: var(--s3);
+}
+.choices .kept::before {
+  height: 4px;
+  background: var(--ink);
+}
+.hint {
+  flex: 1;
+  min-width: 200px;
+}
+canvas {
+  display: block;
+  width: 100%;
+  height: clamp(420px, 70vh, 720px);
+  cursor: grab;
+}
+canvas:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+.totals {
+  margin-top: 12px;
+  font-size: 14.5px;
+}
+.tooltip {
+  position: fixed;
+  pointer-events: none;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 7px 10px;
+  font-size: 13px;
+  z-index: 30;
+  max-width: 340px;
+  display: none;
+}
+.tooltip b {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.panel {
+  position: fixed;
+  top: 74px;
+  right: 18px;
+  width: min(440px, calc(100vw - 36px));
+  max-height: calc(100vh - 92px);
+  overflow: hidden auto;
+  z-index: 20;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 18px;
+  display: none;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.18);
+  overflow-wrap: anywhere;
+}
+.panel-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 14px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.panel-top .close {
+  margin-left: auto;
+}
+.health {
+  display: flex;
+  gap: 10px;
+  margin: 12px 0;
+  line-height: 1.45;
+}
+.health i {
+  flex: none;
+  width: 10px;
+  border-radius: 2px;
+}
+.panel dl {
+  margin: 0 0 14px;
+  font-size: 14.5px;
+}
+.panel dl div {
+  display: grid;
+  grid-template-columns: 108px 1fr;
+  gap: 10px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+.panel dt {
+  color: var(--muted);
+}
+.panel dd {
+  margin: 0;
+  min-width: 0;
+}
+.blocks-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.blocks-legend span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.blocks-legend b {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  background: var(--line);
+}
+/* when the open book is on the right, so as not to cover it */
+.panel.left {
+  right: auto;
+  left: 18px;
+}
+@media (max-width: 760px) {
+  .panel,
+  .panel.left {
+    top: auto;
+    bottom: 0;
+    right: 0;
+    left: 0;
+    width: auto;
+    max-height: 62vh;
+    border-radius: 8px 8px 0 0;
+  }
+}
+.panel h2 {
+  font-size: 18px;
+  line-height: 1.3;
+  margin: 0 0 4px;
+  word-break: break-all;
+}
+.blocks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--size, 16px), 1fr));
+  gap: 3px;
+  margin: 10px 0;
+}
+.blocks b {
+  height: var(--size, 16px);
+  border-radius: 2px;
+  background: var(--line);
+}
+.blocks b.kept,
+.blocks-legend b.kept {
+  background: var(--good);
+}
+.blocks b.mine,
+.blocks-legend b.mine {
+  background: #f59e0b;
+  box-shadow: 0 0 0 1px var(--ink) inset;
+}
+.blocks b.partial {
+  background: linear-gradient(90deg, var(--good) var(--share), var(--line) var(--share));
+}
+.blocks b:hover {
+  outline: 2px solid var(--accent);
+}
+.list {
+  font-size: 14px;
+  color: var(--muted);
+}
+.list li {
+  margin: 2px 0;
+}
+.loading {
+  color: var(--faint);
+  padding: 40px;
+  text-align: center;
+}
+.section {
+  margin-top: 64px;
+  scroll-margin-top: 80px;
+}
+.line-chart svg {
+  display: block;
+  margin: 18px 0 10px;
+}
+.line-chart text {
+  fill: var(--faint);
+  font: 13px var(--sans);
+}
+.line-chart text.value {
+  fill: var(--ink);
+  font-weight: 600;
+}
+.line-chart rect {
+  fill: transparent;
+}
+.line-chart rect:hover {
+  fill: var(--ink);
+  fill-opacity: 0.06;
+}
+.urgent-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.urgent-list li {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr) 150px;
+  gap: 4px 20px;
+  align-items: center;
+  padding: 9px 0;
+}
+.urgent-list i {
+  height: 18px;
+  width: var(--share);
+  background: var(--s1);
+  border-radius: 0 4px 4px 0;
+}
+.urgent-list span {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+@media (max-width: 640px) {
+  .urgent-list li {
+    grid-template-columns: 1fr auto;
+  }
+  .urgent-list i {
+    grid-row: 2;
+    grid-column: 1/3;
+  }
+}
+#collections td:nth-child(n + 3) {
+  white-space: nowrap;
+}
+.source {
+  color: var(--muted);
+}
+.risk {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.risk i {
+  flex: 0 1 110px;
+  height: 6px;
+  background: linear-gradient(90deg, var(--good) var(--share), var(--line) var(--share));
+}
+#more-collections {
+  margin-top: 18px;
+}
+.panel h3 {
+  margin: 14px 0 4px;
+  font-size: 16px;
+}

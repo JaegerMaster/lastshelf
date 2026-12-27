@@ -195,6 +195,12 @@ function setList(md5, list, on, desc = "") {
   return sent.then(saved => { if (turn === setList.last) LISTAS = saved; },
     async e => { LISTAS = await api("/api/lists").catch(() => LISTAS); throw e; }).finally(() => { SENDING--; CHANGES++; });
 }
+/** Several books at once to «Want», after the changes that are still on their way. */
+async function wantAll(md5s) {
+  const sent = listQueue.then(() => api("/api/lists", {md5s}));
+  listQueue = sent.catch(() => {});
+  LISTAS = await sent;
+}
 async function call(ruta, cuerpo) {
   const r = await fetch(ruta, cuerpo === undefined ? {} : {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(cuerpo)});
   const j = await r.json().catch(() => ({error: r.statusText || "?"}));
@@ -350,6 +356,7 @@ function ir() {
   const nombre = pag.split("?")[0];
   if (nombre === "lists" || nombre === "listas") { location.replace("#download"); return; }  // «Mis listas» vive ahora en Descargas
   if (VIEJAS[nombre]) { location.replace("#" + VIEJAS[nombre] + h.slice(nombre.length)); return; }  // enlaces viejos
+  if (nombre === "get") { receiveBooks(arg); return; }  // a link from the website
   const p = RUTAS[nombre] || "buscar";
   document.querySelectorAll("main > section").forEach(s => s.classList.add("oculto"));
   ($("#p-" + p) || $("#p-buscar")).classList.remove("oculto");

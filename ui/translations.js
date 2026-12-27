@@ -775,4 +775,7 @@ Object.assign(TXT.pt, {"p.descargas":"Downloads","p.ok.quiero":"Adicionado. Aind
   "p.m.no.conf":"«{n}» continua no seu disco: nada é apagado. Marcar «Não quero» evita que volte em próximos downloads. Continuar?",
   "p.gu.torrents":"Torrents que você guarda","p.gu.res":"{n} torrents · {b}","p.gu.res.1":"1 torrent · {b}","p.gu.subido":"Enviado","p.aj.bajar":"Download","p.aj.donar":"Doe espaço",
   "p.aj.donar.p":"Quanto disco o Last Shelf pode ocupar com blocos doados. Downloads usa isso para preencher até o limite. 0 = não definido.","p.aj.donar.gb":"Limite (GB)"});
+Object.assign(TXT.es, {"get.title": "¿Añadir {n} libros a «Quiero»?", "get.title1": "¿Añadir este libro a «Quiero»?", "get.p": "Los mandó una página web. El primero es el que elegiste; si hay más, se guardan con él para que no se pierdan. Añádelos solo si los pediste tú.", "get.add": "Añadir"});
+Object.assign(TXT.en, {"get.title": "Add {n} books to “Want”?", "get.title1": "Add this book to “Want”?", "get.p": "A website sent this. The first is the one you chose; any others are kept with it so they don't disappear. Only add them if you asked for this.", "get.add": "Add"});
+Object.assign(TXT.pt, {"get.title": "Adicionar {n} livros a «Quero»?", "get.title1": "Adicionar este livro a «Quero»?", "get.p": "Uma página da web enviou isto. O primeiro é o que você escolheu; se houver outros, eles são guardados junto para não se perderem. Adicione só se foi você que pediu.", "get.add": "Adicionar"});
 const LOCALES = {es:"es", en:"en", pt:"pt-BR"};
