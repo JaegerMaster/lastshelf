@@ -8,9 +8,9 @@ import sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, REPO)
-from lastshelf import pagina_ui  # noqa: E402
+from lastshelf import ui_page  # noqa: E402
 
-page = pagina_ui()
+page = ui_page()
 if b"<!-- include:" in page:
     sys.exit("The page is not complete: check the include lines of ui/index.html")
 with open(os.path.join(REPO, "ui.html"), "wb") as fh:

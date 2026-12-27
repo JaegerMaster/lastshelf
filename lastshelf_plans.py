@@ -212,7 +212,7 @@ class Plans:
             query["skip"] = self.sent()
         plan = self.ask(t, query)
         plan["reglas"] = rules
-        plan["metodo"] = self._config().get("metodo_descarga")  # plans from older versions do not have it (see qbit_usado)
+        plan["metodo"] = self._config().get("metodo_descarga")  # plans from older versions do not have it (see qbit_used)
         self._save_json("plan.json", plan)
         res = plan["resumen"]
         t.data = {"resumen": res, "torrents": [{k: v for k, v in x.items() if k not in ("claves", "libros")} for x in plan["torrents"][:200]]}

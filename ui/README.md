@@ -1,7 +1,7 @@
 # Desktop interface
 
 The desktop app is one page, split into files by feature so each part is easy to find and change.
-`index.html` is the shell. When the app starts, `pagina_ui()` in `lastshelf.py` replaces every
+`index.html` is the shell. When the app starts, `ui_page()` in `lastshelf.py` replaces every
 `<!-- include: name -->` line with that file, so the browser still gets a single page. There is no
 build step: edit a file and reload.
 
@@ -18,7 +18,7 @@ All the scripts run in that one page and share its helpers and state. A change t
 | My Books | `library.*` | `lastshelf_library.py` for local inventory, `lastshelf.py` for qBittorrent, catalog data, and refreshes |
 | Reader | `reader.*` | `lastshelf_reader.py` for book content, `lastshelf.py` for file lookup and response headers |
 | Settings and sharing | `settings.*`, `keeping.*`, `account.js` | Settings, community, and sharing routes in `lastshelf.py` |
-| Shared desktop UI | `index.html` (with the SVG icon sprite), `shared.js` (icons, section headers, sortable tables, status labels, callouts and the in-app dialogs), `startup.js`, `base.css`, `components.css`, `kit.css`, `theme.css`, `translations.js` | `pagina_ui()` in `lastshelf.py` |
+| Shared desktop UI | `index.html` (with the SVG icon sprite), `shared.js` (icons, section headers, sortable tables, status labels, callouts and the in-app dialogs), `startup.js`, `base.css`, `components.css`, `kit.css`, `theme.css`, `translations.js` | `ui_page()` in `lastshelf.py` |
 
 Route aliases (English and Spanish API paths) are in `lastshelf.py`. The Windows build, the source
 archive and the Docker image package the whole `` folder.
