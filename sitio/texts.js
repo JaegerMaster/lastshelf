@@ -1,6 +1,7 @@
 // The Last Shelf · landing: texts in every language · SPDX-License-Identifier: AGPL-3.0-or-later
 addTexts({
   es: {
+    mission: "Ayuda a preservar un pedazo de la literatura humana.",
     "preservation.p":
       "Las bibliotecas comparten sus libros en paquetes grandes llamados torrents. Cuando se va la última persona que comparte uno, sus libros ya no se pueden bajar.",
     "stats.one": "de los torrents los comparte una sola persona.",
@@ -83,6 +84,7 @@ addTexts({
     "faq.4.more": "Mira todo lo que manda",
   },
   de: {
+    mission: "Hilf mit, ein Stück menschlicher Literatur zu bewahren.",
     "preservation.p":
       "Bibliotheken teilen ihre Bücher in großen Paketen, den Torrents. Wenn die letzte Person geht, die eines davon teilt, lassen sich seine Bücher nicht mehr herunterladen.",
     "stats.one": "der Torrents werden nur von einer einzigen Person geteilt.",
@@ -167,6 +169,7 @@ addTexts({
     "faq.4.more": "Alles ansehen, was sie sendet",
   },
   pt: {
+    mission: "Ajude a preservar um pedaço da literatura humana.",
     "preservation.p":
       "As bibliotecas compartilham seus livros em pacotes grandes chamados torrents. Quando a última pessoa que compartilha um deles sai, os livros não podem mais ser baixados.",
     "stats.one": "dos torrents são compartilhados por uma única pessoa.",

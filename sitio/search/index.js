@@ -230,10 +230,113 @@ async function openBook(md5) {
   } catch (e) {
     d = { md5, error: T.en[e.message] ? e.message : "offline" };
   }
-  if (v === bookTurn) {
-    BOOK = d;
-    renderBook();
+  if (v !== bookTurn) return;
+  BOOK = d;
+  EXTRAS = null;
+  renderBook();
+  if (!canGet(d)) return;
+  const own = looseTorrents(d)[0];
+  const [ownBooks, rare] = await Promise.all([own ? loadBooks(own.btih).catch(() => []) : [], loadRareBooks()]);
+  if (v !== bookTurn) return;
+  EXTRAS = {
+    own: { books: ownBooks, start: ownBooks.findIndex((x) => x.md5 === md5) + 1 },
+    rare: { books: rare, start: Math.floor(Math.random() * rare.length) },
+    off: new Set(),
+    titles: {},
+  };
+  renderExtras();
+}
+
+// the other books that come with this one
+let EXTRAS = null,
+  MULTIPLE = 5;
+try {
+  const saved = localStorage.getItem("extra");
+  if (saved !== null && MULTIPLES.includes(+saved)) MULTIPLE = +saved;
+} catch (_) {}
+const isTorrent = (x) => /^[0-9a-f]{40}$/i.test(x.btih || "") && /^magnet:\?/.test(x.magnet || "");
+/** The torrents that have the book as a file, the ones with the fewest people first. */
+const looseTorrents = (l) =>
+  (l.torrents || [])
+    .filter((x) => !x.obsoleto && !x.contenedor && isTorrent(x))
+    .sort((a, b) => (a.seeders ?? 0) - (b.seeders ?? 0));
+const canGet = (l) => !l.error && (l.torrents || []).some((x) => !x.obsoleto);
+const chosenExtras = () =>
+  EXTRAS ? chooseExtras(BOOK.md5, EXTRAS.own, EXTRAS.rare, extraSpace(BOOK.tamano, MULTIPLE)) : [];
+
+/** What depends on the ticks: the link to the app and the count. */
+function renderSelection(books) {
+  const on = books.filter((x) => !EXTRAS.off.has(x.md5));
+  $("#get").href = APP_LINK + [BOOK.md5, ...on.map((x) => x.md5)].join(".");
+  const summary = $("#extra-books summary");
+  if (summary)
+    summary.textContent = t("extra.summary", {
+      n: num(on.length),
+      b: formatBytes(on.reduce((sum, x) => sum + x.bytes, 0)),
+    });
+}
+function renderExtras() {
+  const box = $("#extra-books");
+  if (!box) return;
+  const books = chosenExtras(),
+    open = box.querySelector("details")?.open;
+  if (!books.length) {
+    box.innerHTML = MULTIPLE ? `<p>${esc(t(EXTRAS ? "extra.none" : "extra.loading"))}</p>` : "";
+    $("#get").href = APP_LINK + BOOK.md5;
+    return;
   }
+  box.innerHTML = `<details><summary></summary><p>${esc(t("extra.p"))}</p><ul></ul></details>`;
+  renderSelection(books);
+  const details = box.querySelector("details");
+  details.addEventListener("toggle", () => details.open && listExtras(books));
+  details.open = Boolean(open);
+}
+/** The titles are asked for only when you open the list. */
+async function listExtras(books) {
+  const list = $("#extra-books ul"),
+    { titles, off } = EXTRAS,
+    missing = books.map((x) => x.md5).filter((md5) => !titles[md5]);
+  if (missing.length) {
+    list.innerHTML = `<li>${esc(t("searching"))}</li>`;
+    try {
+      const x = await fetch(API + "/api/identify", { method: "POST", body: JSON.stringify({ claves: missing }) });
+      if (x.ok) Object.assign(titles, await x.json());
+    } catch (_) {} // without titles, their codes are shown
+  }
+  if (!list.isConnected) return;
+  list.innerHTML = books
+    .map(({ md5, bytes }) => {
+      const { titulo, autor } = titles[md5] || {};
+      return `<li><label><input type="checkbox" value="${esc(md5)}" ${off.has(md5) ? "" : "checked"}><span>${esc(titulo || md5)}${autor ? ` <small>${esc(autor)}</small>` : ""}</span><small>${formatBytes(bytes)}</small></label></li>`;
+    })
+    .join("");
+}
+$("#details").addEventListener("change", (e) => {
+  if (e.target.id === "multiple") {
+    MULTIPLE = +e.target.value;
+    try {
+      localStorage.setItem("extra", MULTIPLE);
+    } catch (_) {}
+    renderExtras();
+  } else if (e.target.type === "checkbox") {
+    e.target.checked ? EXTRAS.off.delete(e.target.value) : EXTRAS.off.add(e.target.value);
+    renderSelection(chosenExtras());
+  }
+});
+/** Your book with the app, and the whole torrent with any other. */
+function getView(l) {
+  const loose = looseTorrents(l),
+    home = loose[0] || l.torrents.find((x) => !x.obsoleto);
+  const option = (x) =>
+    `<option value="${x}" ${x === MULTIPLE ? "selected" : ""}>${esc(t(x ? "extra.x" : "extra.0", { n: x }))}</option>`;
+  return `<h3>${esc(t("how"))}</h3>
+    <p class="why">${esc(t(loose.length ? "get.torrent" : "get.package", { b: formatBytes(home.tamano) }))}</p>
+    <div class="extras"><label for="multiple">${esc(t("extra.label"))}</label><select id="multiple">${MULTIPLES.map(option).join("")}</select><div id="extra-books" role="status"></div></div>
+    <div class="actions"><a class="button primary" id="get" target="_blank" rel="noopener" href="${APP_LINK}${esc(l.md5)}">${esc(t("get.button"))}</a><a class="button" href="../#download">${esc(t("get_app"))}</a><button class="button" id="copy-code">${esc(t("copy"))}</button></div>
+    <p class="get-hint">${esc(t("get.hint"))}</p>
+    ${loose.length ? `<h3>${esc(t("whole"))}</h3>` : ""}
+    ${loose.map((x) => `<p class="get-hint">${esc(t("whole.p", { b: formatBytes(x.tamano) }))}</p>${actionsView(x, x.magnet, "")}`).join("")}
+    <p class="get-hint"><a href="../map/#give">${esc(t("give_space"))} →</a></p>`;
 }
 function renderBook() {
   const l = BOOK;
@@ -277,9 +380,10 @@ function renderBook() {
               return `<div class="torrent"><i class="${color(x.seeders)}"></i><div><b>${esc(sharedBy(x.seeders))}</b><small title="${esc(r)}">Torrent · ${formatBytes(x.tamano)} · ${esc(r.replace(/\.torrent$/, "").replace(/annas_archive_(data|meta)__aacid__/, ""))}</small></div>${/^[0-9a-f]{40}$/.test(x.btih || "") ? `<a href="../map/#t=${x.btih}">${esc(t("see_map"))} →</a>` : ""}</div>`;
             })
             .join("") +
-          `<h3>${esc(t("how"))}</h3><ol class="steps"><li>${esc(t("how.1"))}</li><li>${esc(t("how.2"))}</li><li>${esc(t("how.3"))}</li></ol><div class="actions"><a class="button primary" href="../#download">${esc(t("get_app"))}</a><button class="button" id="copy-code">${esc(t("copy"))}</button></div>`
+          getView(l)
         : `<p class="notice">${esc(t("unavailable"))}</p>`
     }`;
+  renderExtras();
   const de = $("#desc");
   if (de && de.scrollHeight <= de.clientHeight + 2) $("#more").remove();
 }

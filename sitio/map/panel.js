@@ -99,20 +99,6 @@ function factsView(torrent, bookcase, keptText) {
   return `<dl>${facts.filter(Boolean).map(row).join("")}</dl>`;
 }
 
-/** The ways to get this torrent. */
-function actionsView(torrent, magnet) {
-  const name = torrent.ruta
-    .split("/")
-    .pop()
-    .replace(/(\.torrent)?$/, ".torrent");
-  return `<div class="torrent-actions">
-      <button class="button small primary" data-btih="${esc(torrent.btih)}" data-magnet="${esc(magnet)}" data-name="${esc(name)}" onclick="downloadTorrent(this)">${esc(t("torrent.download"))}</button>
-      <button class="button small" data-copy="${esc(magnet)}" data-t="torrent.copy">${esc(t("torrent.copy"))}</button>
-      <a href="${esc(magnet)}">${esc(t("open_torrent"))}</a>
-      <p class="details" role="status"></p>
-    </div>`;
-}
-
 function squaresView(torrent, pieces, myRanges, blockCount) {
   const byPiece = pieces.quien.length > 0;
   const { squares, size } = byPiece
@@ -147,7 +133,7 @@ function panelView(torrent, index) {
   const keptText = cell[2] > 0 ? t("covered", { p: cell[2], n: cell[3] }) : t("kept_none");
   const magnet = /^magnet:\?/.test(torrent.magnet || "") ? torrent.magnet : "";
   return `<h2>${esc(shortName(torrent.ruta))}</h2>
-    <p class="health"><i style="background:var(${level.color})"></i><span><b>${esc(t("shared_by", { n: num(people) }))}</b> ${esc(t("health." + level.id))}</span></p>
+    <p class="health"><i style="background:var(${level.color})"></i><span><b>${esc(sharedBy(people))}</b> ${esc(t("health." + level.id))}</span></p>
     ${factsView(torrent, bookcaseOf(index), keepers.length ? keptText : t("kept_none"))}
     ${magnet ? actionsView(torrent, magnet) : ""}
     ${squaresView(torrent, pieces, myRanges, blockCount)}

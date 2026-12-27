@@ -53,6 +53,43 @@
       </div>
       <div class="loading" id="loading" data-t="loading">Opening the library…</div>
       <p class="sub totals" id="totals"></p>
+      <section class="section" id="give">
+        <h2 data-t="give.title">Got space to give?</h2>
+        <p class="sub" data-t="give.p">
+          Say how much, and get the magnets of the torrents that need you most. They work in any torrent app.
+        </p>
+        <form id="give-form">
+          <div class="give-row" id="give-presets">
+            <button type="button" class="button small" data-gb="100">100 GB</button>
+            <button type="button" class="button small" data-gb="500">500 GB</button>
+            <button type="button" class="button small" data-gb="1000">1 TB</button>
+            <button type="button" class="button small" data-gb="4000">4 TB</button>
+          </div>
+          <div class="give-row">
+            <input class="field" id="give-amount" type="number" min="0" step="any" value="100" required aria-labelledby="give-amount-label" />
+            <span id="give-amount-label" hidden data-t="give.amount">Space to give</span>
+            <select id="give-unit" aria-labelledby="give-unit-label">
+              <option value="1">GB</option>
+              <option value="1000">TB</option>
+            </select>
+            <span id="give-unit-label" hidden data-t="give.unit">Unit</span>
+            <select id="give-strategy" aria-labelledby="give-strategy-label">
+              <option value="rarest" data-t="give.rarest">Rarest first</option>
+              <option value="mixed" data-t="give.mixed">Mixed rescue</option>
+            </select>
+            <span id="give-strategy-label" hidden data-t="give.strategy">How to choose</span>
+            <button class="button primary" id="give-submit" data-t="give.submit" disabled>Choose torrents for me</button>
+          </div>
+        </form>
+        <p class="details" data-t="give.explain">
+          Rarest first takes torrents that one person shares. Mixed rescue leaves half for those with 2 or 3.
+        </p>
+        <div id="give-result" role="status"></div>
+        <p class="details">
+          <span data-t="give.small">Only a few GB? Donate space in the app hands out blocks of about 1 GB.</span>
+          <a href="../#download" data-t="give.app">Get the app</a>
+        </p>
+      </section>
       <section class="section" id="urgent">
         <h2 data-t="urgent.title">Most urgent</h2>
         <p class="sub" data-t="urgent.p">
@@ -97,9 +134,10 @@
     </main>
     <div class="tooltip" id="tooltip"></div>
     <script src="library.js"></script>
-    <script src="torrent-file.js"></script>
+    <script src="../torrent-file.js"></script>
     <script src="panel.js"></script>
     <script src="charts.js"></script>
+    <script src="give.js"></script>
     <script src="index.js"></script>
   </body>
 </html>

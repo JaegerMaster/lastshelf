@@ -8,7 +8,7 @@ const getJson = async (url) => {
 };
 // the content above a section grows when its data arrives, so the page has to go to its #section again
 function keepPlace() {
-  if (["#shelf", "#time", "#urgent"].includes(location.hash))
+  if (["#shelf", "#time", "#urgent", "#give"].includes(location.hash))
     $(location.hash).scrollIntoView({ behavior: "instant" });
 }
 
@@ -30,6 +30,7 @@ async function loadMap() {
     return;
   }
   renderUrgent();
+  $("#give-submit").disabled = false;
   keepPlace();
   await openMyTorrent().catch(() => {}); // it may no longer be in the map
 }
@@ -63,6 +64,7 @@ startLanguage(() => {
   }
   if (PRESERVATION) renderDays();
   renderCollections();
+  renderGive();
 });
 loadMap();
 loadDays();

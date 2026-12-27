@@ -331,6 +331,7 @@ function ir() {
   const nombre = pag.split("?")[0];
   if (nombre === "lists" || nombre === "listas") { location.replace("#download"); return; }  // «Mis listas» vive ahora en Descargas
   if (VIEJAS[nombre]) { location.replace("#" + VIEJAS[nombre] + h.slice(nombre.length)); return; }  // enlaces viejos
+  if (nombre === "get") { receiveBooks(arg); return; }  // a link from the website
   const p = RUTAS[nombre] || "buscar";
   document.querySelectorAll("main > section").forEach(s => s.classList.add("oculto"));
   ($("#p-" + p) || $("#p-buscar")).classList.remove("oculto");

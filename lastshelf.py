@@ -2194,6 +2194,29 @@ def pagina_ui():
         return re.sub(rb"^<!-- include: ([a-z][a-z0-9.-]*) -->\n", incluir, fh.read(), flags=re.M)
 
 
+def book_ids(md5s):
+    """The books of a link from the website (#get/…): your book first, then the ones that come with it."""
+    if not isinstance(md5s, list) or not 0 < len(md5s) <= 501 \
+            or not all(isinstance(m, str) and re.fullmatch(r"[0-9a-f]{32}", m) for m in md5s):
+        raise ValueError("md5s: 1 to 501 ids of 32 hexadecimal characters")
+    return list(dict.fromkeys(md5s))
+
+
+def want_books(md5s):
+    """Adds them to «Want». Of the ones that come with your book, those you marked «No» are left out."""
+    md5s = book_ids(md5s)
+    info = remoto("/api/identify", {"claves": md5s})
+    lists = leer_json("listas.json", {})
+    want, no = lists.setdefault("quiero", {}), lists.setdefault("no_quiero", {})
+    no.pop(md5s[0], None)
+    for m in md5s:
+        if m not in no and m not in want:
+            x = info.get(m) or {}
+            want[m] = f"{x.get('titulo') or ''} — {x.get('autor') or ''}"[:120]
+    guardar_json("listas.json", lists)
+    return lists
+
+
 # Lo que viene dentro de un libro no puede ejecutar nada en esta página.
 CSP_LIBRO = "default-src 'self' data:; script-src 'none'; object-src 'none'; style-src 'self' 'unsafe-inline' data:; img-src 'self' data:; font-src 'self' data:"
 
@@ -2446,6 +2469,8 @@ class Local(BaseHTTPRequestHandler):
             if u.path.startswith("/api/c/") and u.path != "/api/c/registro":
                 return self.responder(comunidad(u.path, b))
             if u.path == "/api/listas":
+                if "md5s" in b:
+                    return self.responder(want_books(b["md5s"]))
                 listas = leer_json("listas.json", {"quiero": {}, "no_quiero": {}})
                 md5, lista = str(b.get("md5") or "").lower(), b.get("lista")
                 if not re.fullmatch(r"[0-9a-f]{32}", md5):
@@ -2456,6 +2481,8 @@ class Local(BaseHTTPRequestHandler):
                     listas[lista][md5] = b.get("desc", "")
                 guardar_json("listas.json", listas)
                 return self.responder(listas)
+            if u.path == "/api/titles":
+                return self.responder(remoto("/api/identify", {"claves": book_ids(b.get("md5s"))}))
             if u.path == "/api/reglas":
                 reglas = {k: b.get(k) or [] for k in ("incluir", "excluir", "siempre")}
                 fa.Reglas(reglas, permitir_archivos=False)  # valida

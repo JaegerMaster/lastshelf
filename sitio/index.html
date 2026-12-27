@@ -31,6 +31,7 @@
         <div class="wrap">
           <div class="copy">
             <h1 data-t="title">The last shelf standing.</h1>
+            <p class="mission" data-t="mission">Help preserve a piece of human literature.</p>
             <p class="sub" data-t="intro">
               Find the book you want and download only that one. Then leave the app open so the next person
               can get it too.
@@ -53,15 +54,29 @@
             </p>
           </div>
           <svg class="books" viewBox="0 0 132 116" aria-hidden="true">
-            <g transform="rotate(12 38 100)">
-              <rect x="13" y="35" width="25" height="65" rx="3" fill="#3b82f6" />
-              <rect x="18" y="45" width="15" height="3.5" fill="#1e3a8a" opacity=".5" />
+            <!-- .place stays still while its book moves, so that the pointer does not lose it -->
+            <g class="book leaning" transform="rotate(12 38 100)">
+              <rect class="place" x="13" y="35" width="25" height="65" />
+              <g>
+                <rect x="13" y="35" width="25" height="65" rx="3" fill="#3b82f6" />
+                <rect x="18" y="45" width="15" height="3.5" fill="#1e3a8a" opacity=".5" />
+              </g>
             </g>
-            <rect x="52" y="0" width="32" height="100" rx="4" fill="#f59e0b" />
-            <rect x="58" y="12" width="20" height="5" fill="#78350f" opacity=".55" />
-            <rect x="58" y="80" width="20" height="5" fill="#78350f" opacity=".55" />
-            <rect x="87" y="80" width="37" height="20" rx="3.5" fill="#10b981" />
-            <rect x="92" y="86" width="27" height="3.5" fill="#065f46" opacity=".5" />
+            <g class="book standing">
+              <rect class="place" x="52" y="0" width="32" height="100" />
+              <g>
+                <rect x="52" y="0" width="32" height="100" rx="4" fill="#f59e0b" />
+                <rect x="58" y="12" width="20" height="5" fill="#78350f" opacity=".55" />
+                <rect x="58" y="80" width="20" height="5" fill="#78350f" opacity=".55" />
+              </g>
+            </g>
+            <g class="book lying">
+              <rect class="place" x="87" y="80" width="37" height="20" />
+              <g>
+                <rect x="87" y="80" width="37" height="20" rx="3.5" fill="#10b981" />
+                <rect x="92" y="86" width="27" height="3.5" fill="#065f46" opacity=".5" />
+              </g>
+            </g>
             <rect x="0" y="100" width="132" height="8" rx="3" fill="#a16207" />
             <rect x="10" y="108" width="8" height="8" rx="1.5" fill="#854d0e" />
             <rect x="114" y="108" width="8" height="8" rx="1.5" fill="#854d0e" />

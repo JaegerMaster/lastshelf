@@ -28,6 +28,8 @@ const LEVELS = [
   { id: "few", color: "--s2", matches: (people) => people === 2 || people === 3 },
   { id: "safe", color: "--s3", matches: (people) => people >= 4 },
 ];
+const sharedBy = (people) =>
+  t("shared_by." + (people <= 0 ? 0 : people === 1 ? 1 : "many"), { n: num(people) });
 const levelOf = (cell) => LEVELS.find((level) => level.matches(cell[0]));
 const passesFilter = (cell) =>
   !FILTER || (FILTER === "kept" ? cell[2] > 0 : LEVELS.find((level) => level.id === FILTER).matches(cell[0]));
@@ -431,7 +433,7 @@ function showTooltip(event) {
     lines = [bookcase.name, facts.join(" · ")];
   } else {
     const [people, gigabytes, percent, keepers, name] = MAP.celdas[index];
-    const facts = [t("shared_by", { n: num(people) }), formatBytes(1e9 * gigabytes)];
+    const facts = [sharedBy(people), formatBytes(1e9 * gigabytes)];
     if (percent > 0) facts.push(t("covered", { p: percent, n: keepers }));
     lines = [name || bookcase.name, facts.join(" · ")];
   }

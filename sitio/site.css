@@ -479,3 +479,18 @@ td:last-child {
   color: var(--ink);
   text-decoration: underline;
 }
+
+/* the buttons to get a torrent (torrent-file.js) */
+.torrent-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+}
+.torrent-actions p {
+  flex-basis: 100%;
+  margin: 0;
+}
+.torrent-actions p:empty {
+  display: none;
+}

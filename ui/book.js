@@ -42,3 +42,24 @@ async function verLibro(md5) {
   } catch (e) { $("#ficha").innerHTML = `<div class="vacio">${esc(e.message)}</div>`; }
 }
 
+
+/* ================================================================ books sent by the website: #get/<md5>.<md5>… */
+/** Your book first, then the ones that come with it. Any website can make such a link, so nothing is added until you accept. */
+function receiveBooks(arg) {
+  const md5s = [...new Set((arg || "").toLowerCase().split("."))].filter(m => ES_MD5.test(m)).slice(0, 501);
+  history.replaceState(null, "", md5s.length ? "#book/" + md5s[0] : "#search");  // reloading the page does not ask again
+  ir();
+  if (!md5s.length || !INFO.local) return;
+  const v = ventana(`<h2>${esc(t(md5s.length > 1 ? "get.title" : "get.title1", {n: miles(md5s.length)}))}</h2>
+    <p class="dialogo-texto">${esc(t("get.p"))}</p><ul class="get-list">${cargandoHtml("cargando")}</ul>
+    <div class="modal-pie"><button class="btn" type="button" data-cerrar>${esc(t("kit.cancelar"))}</button><button class="btn pri" type="button" data-add>${esc(t("get.add"))}</button></div>`);
+  const list = v.querySelector(".get-list"), add = v.querySelector("[data-add]");
+  const row = (m, x = {}) => `<li><b>${esc(x.titulo || m)}</b> <span class="gris">${esc([x.autor, x.tamano ? humanoE(x.tamano) : ""].filter(Boolean).join(" · "))}</span></li>`;
+  api("/api/titles", {md5s}).catch(() => ({})).then(info => { list.innerHTML = md5s.map(m => row(m, info[m])).join(""); });
+  add.onclick = async () => {
+    add.disabled = true;
+    try { LISTAS = await api("/api/lists", {md5s}); }
+    catch (err) { add.disabled = false; return aviso(err.message); }
+    v.cerrar(); aviso(t("p.ok.quiero")); location.hash = "#download";
+  };
+}

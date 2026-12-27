@@ -244,13 +244,49 @@ dialog::backdrop {
   flex: none;
   font-size: 15px;
 }
-.steps {
-  margin: 0 0 22px;
-  padding-left: 22px;
-  color: var(--muted);
+.why {
+  max-width: 62ch;
+  margin: 0 0 16px;
 }
-.steps li {
+.extras {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0 0 18px;
+}
+#extra-books {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 15px;
+}
+#extra-books p {
   margin: 6px 0;
+}
+#extra-books ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 260px;
+  overflow: auto;
+}
+#extra-books label {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 5px 0;
+}
+#extra-books label span {
+  flex: 1;
+  min-width: 0;
+}
+#extra-books small {
+  color: var(--faint);
+}
+.get-hint {
+  color: var(--muted);
+  font-size: 14.5px;
+  margin: 12px 0;
 }
 .actions {
   display: flex;
