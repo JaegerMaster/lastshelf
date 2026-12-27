@@ -13,6 +13,7 @@ lastshelf.py - The program that each person runs. It opens its page in the brows
 import argparse
 import contextlib
 import html
+import http.client
 import csv
 import gzip
 import io
@@ -261,7 +262,57 @@ def _tls_context():
     return ctx
 
 
-urllib.request.install_opener(urllib.request.build_opener(urllib.request.HTTPSHandler(context=_tls_context())))
+_CONNECT_WAIT = 4  # seconds for each address of a site before trying the next one
+_FAMILY = {"works": None}  # IPv4 or IPv6, the one that answered last
+
+
+def _connect(address, timeout=None, source_address=None):
+    """Opens a connection without getting stuck. A site has several addresses, usually IPv6 first, and Python waits the
+    whole timeout on each one: where IPv6 is broken, every request lost minutes. Browsers and curl move on by
+    themselves. Here each address gets a few seconds, and the kind that worked goes first the next time."""
+    if not isinstance(timeout, (int, float)):
+        timeout = socket.getdefaulttimeout()
+    found = socket.getaddrinfo(*address, 0, socket.SOCK_STREAM)
+    found.sort(key=lambda a: a[0] != _FAMILY["works"])  # keeps the order of the system inside each kind
+    waits = [_CONNECT_WAIT, timeout] if timeout is None or timeout > _CONNECT_WAIT else [timeout]
+    last, slow = OSError("no address"), False
+    for wait in waits:  # a slow line gets a second round with all the time
+        for family, kind, protocol, _, where in found:
+            sock = None
+            try:
+                sock = socket.socket(family, kind, protocol)
+                sock.settimeout(wait)
+                if source_address:
+                    sock.bind(source_address)
+                sock.connect(where)
+                sock.settimeout(timeout)
+                _FAMILY["works"] = family
+                return sock
+            except OSError as e:
+                last, slow = e, slow or isinstance(e, socket.timeout)
+                if sock is not None:
+                    sock.close()
+        if not slow:
+            break
+    raise last
+
+
+class _Connection(http.client.HTTPSConnection):
+    def __init__(self, *a, **k):
+        super().__init__(*a, **k)
+        self._create_connection = _connect
+
+
+class _Https(urllib.request.HTTPSHandler):
+    def __init__(self):
+        self.tls = _tls_context()
+        super().__init__(context=self.tls)
+
+    def https_open(self, req):
+        return self.do_open(_Connection, req, context=self.tls)
+
+
+urllib.request.install_opener(urllib.request.build_opener(_Https()))
 
 
 _GOOD = {"url": None}  # the last server that answered
@@ -1431,7 +1482,7 @@ class _CoverRedirect(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-_COVER_OPENER = urllib.request.build_opener(urllib.request.HTTPSHandler(context=_tls_context()), _CoverRedirect)
+_COVER_OPENER = urllib.request.build_opener(_Https(), _CoverRedirect)
 
 
 def get_cover(url):
