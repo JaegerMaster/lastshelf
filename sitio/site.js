@@ -14,14 +14,15 @@ const REPO = "https://git.thelastshelf.org/thelastshelf/lastshelf";
 const T = {
   en: { copy: "Copy", copied: "Copied" },
   es: {
+    "nav.find": "Buscar libro",
+    "nav.preserve": "Preservar",
+    "nav.donate": "Donar dinero",
     copy: "Copiar",
     copied: "Copiado",
     "nav.search": "Buscar",
     "nav.map": "Mapa",
     "nav.community": "Comunidad",
-    "nav.download": "Descargar",
     "nav.guardians": "Guardianes",
-    "nav.donate": "Donar",
     "nav.source": "Código fuente",
     "nav.contact": "Contacto",
     "footer.notice":
@@ -29,14 +30,15 @@ const T = {
     "footer.thanks": "Gracias a esas bibliotecas y a toda la gente que comparte.",
   },
   de: {
+    "nav.find": "Finden",
+    "nav.preserve": "Bewahren",
+    "nav.donate": "Geld spenden",
     copy: "Kopieren",
     copied: "Kopiert",
     "nav.search": "Suche",
     "nav.map": "Karte",
     "nav.community": "Community",
-    "nav.download": "Download",
     "nav.guardians": "Hüter",
-    "nav.donate": "Spenden",
     "nav.source": "Quellcode",
     "nav.contact": "Kontakt",
     "footer.notice":
@@ -44,14 +46,15 @@ const T = {
     "footer.thanks": "Danke an diese Bibliotheken und an alle, die teilen.",
   },
   pt: {
+    "nav.find": "Achar livro",
+    "nav.preserve": "Preservar",
+    "nav.donate": "Doar dinheiro",
     copy: "Copiar",
     copied: "Copiado",
     "nav.search": "Buscar",
     "nav.map": "Mapa",
     "nav.community": "Comunidade",
-    "nav.download": "Baixar",
     "nav.guardians": "Guardiões",
-    "nav.donate": "Doar",
     "nav.source": "Código-fonte",
     "nav.contact": "Contato",
     "footer.notice":
@@ -122,7 +125,7 @@ function startLanguage(repaint) {
     `<footer class="footer"><div class="wrap">
     <p><span data-t="footer.notice">The Last Shelf is an independent project, not affiliated with Anna's Archive, Library Genesis, Z-Library, Sci-Hub or any other library. It hosts no books. Everyone downloads and shares over BitTorrent at their own responsibility.</span>
     <span data-t="footer.thanks">Thanks to those libraries and to everyone who shares.</span></p>
-    <nav aria-label="Footer"><a href="${BASE}#support" data-t="nav.donate">Donate</a>
+    <nav aria-label="Footer"><a href="${BASE}guardians/" data-t="nav.guardians">Guardians</a><a href="${BASE}#support" data-t="nav.donate">Donate money</a>
     <a href="${REPO}" data-t="nav.source">Source code</a><a href="mailto:thelastshelf@qrypty.com" data-t="nav.contact">Contact</a></nav></div></footer>`,
   );
   const menu = $("#language"),
@@ -157,8 +160,8 @@ document.currentScript.insertAdjacentHTML(
   "afterend",
   `<header class="topbar"><div class="wrap">
   <a class="brand" href="${BASE}"><img src="${BASE}icons/logo.svg" alt="">The Last Shelf</a>
-  <nav class="menu" aria-label="Main"><a href="${BASE}search/" data-t="nav.search">Search</a><a href="${BASE}map/" data-t="nav.map">Map</a>
-    <a href="${BASE}community/" data-t="nav.community">Community</a><a href="${BASE}guardians/" data-t="nav.guardians">Guardians</a><a href="${BASE}#download" data-t="nav.download">Download</a></nav>
+  <nav class="menu" aria-label="Main"><a href="${BASE}search/" data-t="nav.find">Find</a><a href="${BASE}preserve/" data-t="nav.preserve">Preserve</a>
+    <a href="${BASE}map/" data-t="nav.map">Map</a><a href="${BASE}community/" data-t="nav.community">Community</a><a href="${BASE}setup/" data-t="nav.app">App</a></nav>
   <details class="language" id="language"><summary aria-label="Language"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3Z"/></svg><span id="language-code">EN</span><svg class="arrow" viewBox="0 0 12 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 1.5l5 5 5-5"/></svg></summary>
     <div><button lang="en">English</button><button lang="de">Deutsch</button><button lang="es">Español</button><button lang="pt">Português</button></div></details>
 </div></header>`,

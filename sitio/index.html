@@ -32,26 +32,7 @@
           <div class="copy">
             <h1 data-t="title">The last shelf standing.</h1>
             <p class="mission" data-t="mission">Help preserve a piece of human literature.</p>
-            <p class="sub" data-t="intro">
-              Find the book you want and download only that one. Then leave the app open so the next person
-              can get it too.
-            </p>
-            <form class="searchbox" id="search-form" role="search" action="search/">
-              <input
-                class="field"
-                id="q"
-                type="search"
-                maxlength="200"
-                autocomplete="off"
-                placeholder="Title, author or ISBN"
-                aria-label="Title, author or ISBN"
-              />
-              <button class="button primary" data-t="nav.search">Search</button>
-            </form>
-            <p class="get-app">
-              <a class="button small" href="#download" data-t="get_app">Download the app</a>
-              <span data-t="free">Free and open source, no account needed</span>
-            </p>
+            <p class="sub" data-t="free">Free and open source, no account needed</p>
           </div>
           <svg class="books" viewBox="0 0 132 116" aria-hidden="true">
             <!-- .place stays still while its book moves, so that the pointer does not lose it -->
@@ -81,42 +62,60 @@
             <rect x="10" y="108" width="8" height="8" rx="1.5" fill="#854d0e" />
             <rect x="114" y="108" width="8" height="8" rx="1.5" fill="#854d0e" />
           </svg>
+          <div class="doors">
+            <div class="door">
+              <h2 data-t="door.find">Find a book</h2>
+              <p data-t="door.find.p">Search 157 million books and papers, and download only the one you want.</p>
+              <form class="searchbox" id="search-form" role="search" action="search/">
+                <input
+                  class="field"
+                  id="q"
+                  type="search"
+                  maxlength="200"
+                  autocomplete="off"
+                  placeholder="Title, author or ISBN"
+                  aria-label="Title, author or ISBN"
+                />
+                <button class="button primary" data-t="nav.search">Search</button>
+              </form>
+            </div>
+            <div class="door">
+              <h2 data-t="door.save">Preserve books</h2>
+              <p data-t="door.save.p">
+                Some books are almost gone. How much disk space can you lend them?
+              </p>
+              <form class="searchbox" id="space-form" action="preserve/">
+                <span class="space">
+                  <input
+                    class="field"
+                    id="space"
+                    type="number"
+                    min="1"
+                    step="any"
+                    value="50"
+                    required
+                    aria-label="Space in GB"
+                  /><span aria-hidden="true">GB</span>
+                </span>
+                <button class="button primary" data-t="door.save.go">Preserve books</button>
+              </form>
+            </div>
+          </div>
         </div>
       </section>
 
-      <section id="how" class="wrap how">
-        <div>
-          <h2 data-t="how">How it works</h2>
-          <ol class="steps">
-            <li>
-              <h3 data-t="how.1.title">Find</h3>
-              <p data-t="how.1.p">
-                Search 157 million books and papers. You can also set a rule, such as everything by one
-                author.
-              </p>
-            </li>
-            <li>
-              <h3 data-t="how.2.title">Download</h3>
-              <p data-t="how.2.p">
-                You get the books you picked. If one is packed inside an archive of several terabytes, the app
-                downloads only the parts that hold it.
-              </p>
-            </li>
-            <li>
-              <h3 data-t="how.3.title">Read and share</h3>
-              <p data-t="how.3.p">
-                Read your books in the app. As long as it’s open, other people can download them from you.
-              </p>
-            </li>
-          </ol>
-        </div>
-        <img
-          src="screenshots/hero.jpg"
-          alt="My books, in the app: a shelf of covers"
-          width="658"
-          height="524"
-          loading="lazy"
-        />
+      <section id="preservation" class="wrap">
+        <h2 data-t="preservation">Some books are almost gone</h2>
+        <p class="sub">
+          <span data-t="preservation.p">
+            Libraries share their books in big bundles called torrents. When the last person sharing one
+            leaves, its books can’t be downloaded.
+          </span>
+        </p>
+        <div id="preservation-stats" hidden></div>
+        <p style="margin-top: 22px">
+          <a class="button small" href="map/" data-t="preservation.map">See every torrent on the map</a>
+        </p>
       </section>
 
       <section id="story" class="wrap">
@@ -157,70 +156,6 @@
         </ol>
       </section>
 
-      <section id="preservation" class="wrap">
-        <h2 data-t="preservation">Some books are almost gone</h2>
-        <p class="sub">
-          <span data-t="preservation.p">
-            Libraries share their books in big bundles called torrents. When the last person sharing one
-            leaves, its books can’t be downloaded.
-          </span>
-          <span data-t="preservation.lend">
-            If you lend 1 GB of disk, the app fills it with a part that few other people keep.
-          </span>
-        </p>
-        <div id="preservation-stats" hidden></div>
-        <p style="margin-top: 22px">
-          <a class="button small" href="map/" data-t="preservation.map">See every torrent on the map</a>
-        </p>
-      </section>
-
-      <section id="give" class="wrap">
-        <div class="give-panel">
-          <h2 data-t="give.title">Got space to give?</h2>
-          <div id="give-picker"></div>
-        </div>
-      </section>
-
-      <section id="download" class="wrap">
-        <h2>
-          <span data-t="download">Download</span>
-          <span class="version" id="version">v1.4.9</span>
-        </h2>
-        <div class="download-row">
-          <h3>Docker</h3>
-          <p data-t="download.docker">For a server or NAS, with qBittorrent included.</p>
-          <div class="download-links">
-            <a class="button primary" href="setup/#docker" data-t="download.guide">Setup guide</a>
-          </div>
-        </div>
-        <div class="download-row">
-          <h3>Windows</h3>
-          <p data-t="download.windows">
-            Nothing to install. It runs next to the clock and can update itself.
-          </p>
-          <div class="download-links">
-            <a
-              class="button"
-              href="https://git.thelastshelf.org/thelastshelf/lastshelf/releases/latest"
-              data-t="download.exe"
-              >Download .exe</a
-            ><a href="setup/#windows" data-t="download.guide">Setup guide</a>
-          </div>
-        </div>
-        <div class="download-row">
-          <h3>macOS · Linux</h3>
-          <p data-t="download.source">Needs Python 3.9 to 3.13 and one command in the terminal.</p>
-          <div class="download-links">
-            <a
-              class="button"
-              href="https://git.thelastshelf.org/thelastshelf/lastshelf/releases/latest"
-              data-t="download.zip"
-              >Download .tar.gz</a
-            ><a href="setup/#macos-linux" data-t="download.guide">Setup guide</a>
-          </div>
-        </div>
-      </section>
-
       <section id="faq" class="wrap">
         <h2 data-t="faq">Questions</h2>
         <div class="answers">
@@ -259,7 +194,7 @@
       </section>
 
       <section id="support" class="wrap">
-        <h2 data-t="donate">Support the project</h2>
+        <h2 data-t="nav.donate">Donate money</h2>
         <p class="sub" data-t="donate.p">
           The app is free and will stay free. Leaving it open is the best way to help. Donations only pay for
           servers, domains and disks, and they don’t unlock anything.
@@ -273,10 +208,6 @@
       </section>
     </main>
 
-    <script src="collections.js"></script>
-    <script src="torrent-file.js"></script>
-    <script src="zip.js"></script>
-    <script src="give.js"></script>
     <script src="index.js"></script>
   </body>
 </html>

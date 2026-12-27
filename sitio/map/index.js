@@ -1,9 +1,11 @@
 // The Last Shelf · torrent map: loads the data and starts the page · SPDX-License-Identifier: AGPL-3.0-or-later
 // library.js has the bookcases and whole.js draws them, panel.js the details of a torrent and charts.js the numbers below.
 
+if (location.hash === "#give") location.replace("../preserve/"); // it moved there
+
 // the content above a section grows when its data arrives, so the page has to go to its #section again
 function keepPlace() {
-  if (["#shelf", "#time", "#urgent", "#give"].includes(location.hash))
+  if (["#shelf", "#time", "#urgent"].includes(location.hash))
     $(location.hash).scrollIntoView({ behavior: "instant" });
 }
 
@@ -58,7 +60,6 @@ startLanguage(() => {
   }
   if (PRESERVATION) renderDays();
   renderCollections();
-  renderGive();
 });
 loadMap();
 loadDays();

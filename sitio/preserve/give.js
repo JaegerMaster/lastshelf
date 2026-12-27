@@ -1,7 +1,12 @@
-// The Last Shelf · landing and torrent map: which torrents to share with the space you have · SPDX-License-Identifier: AGPL-3.0-or-later
+// The Last Shelf · preserve books: which torrents to share with the space you have · SPDX-License-Identifier: AGPL-3.0-or-later
 
 addTexts({
   en: {
+    "give.little": "Few endangered torrents are this small.",
+    "give.little.app": "With our app, even 1 GB helps the big ones.",
+    "give.step.1": "Open your torrent app and add them. In qBittorrent, choose File → Add torrent link and paste them all.",
+    "give.step.get": "No torrent app yet? Get qBittorrent, it's free.",
+    "give.step.2": "Leave it open. As long as it runs, these books have one more copy.",
     "give.no_adult": "No adult content",
     "give.no_adult.p": "Leaves out collections that are clearly adult. Single adult books in other collections can't be detected.",
     "give.what": "You are saving",
@@ -19,16 +24,12 @@ addTexts({
     "give.files.none": "The catalog doesn't have the .torrent files of these yet. Copy the magnets instead.",
     "give.files.failed": "That didn't work. Try again, or copy the magnets.",
     "give.searching": "Looking for torrents…",
-    "give.title": "Got space to give?",
-    "give.p": "Say how much, and get the magnets of the torrents that need you most. They work in any torrent app.",
     "give.amount": "Space to give",
     "give.unit": "Unit",
     "give.strategy": "How to choose",
     "give.rarest": "Rarest first",
     "give.mixed": "Mixed rescue",
     "give.submit": "Choose torrents for me",
-    "give.small": "Only a few GB? Donate space in the app hands out blocks of about 1 GB.",
-    "give.app": "Get the app",
     "give.loading": "Getting the magnets… {a} of {b}",
     "give.none": "No endangered torrent fits in that space. Try more, or donate space in the app.",
     "give.failed": "The magnets aren't available right now. Try again later.",
@@ -38,6 +39,11 @@ addTexts({
     "give.limit": "Each list has up to {n} torrents. For more, ask for another one.",
   },
   es: {
+    "give.little": "Pocos torrents en peligro son tan pequeños.",
+    "give.little.app": "Con nuestra app, hasta 1 GB ayuda a los grandes.",
+    "give.step.1": "Abre tu app de torrents y añádelos. En qBittorrent, elige Archivo → Añadir enlace torrent y pégalos todos.",
+    "give.step.get": "¿Aún no tienes una? Descarga qBittorrent, es gratis.",
+    "give.step.2": "Déjala abierta. Mientras funcione, estos libros tienen una copia más.",
     "give.no_adult": "Sin contenido para adultos",
     "give.no_adult.p": "Deja fuera las colecciones claramente para adultos. No podemos detectar libros sueltos en las demás.",
     "give.what": "Estás salvando",
@@ -55,16 +61,12 @@ addTexts({
     "give.files.none": "El catálogo aún no tiene los archivos .torrent de estos. Copia los magnets.",
     "give.files.failed": "No se pudo. Prueba otra vez o copia los magnets.",
     "give.searching": "Buscando torrents…",
-    "give.title": "¿Tienes espacio para dar?",
-    "give.p": "Di cuánto y recibe los magnets de los torrents que más te necesitan. Sirven en cualquier app de torrents.",
     "give.amount": "Espacio para dar",
     "give.unit": "Unidad",
     "give.strategy": "Cómo elegir",
     "give.rarest": "Los más raros primero",
     "give.mixed": "Rescate mixto",
     "give.submit": "Elegir torrents por mí",
-    "give.small": "¿Solo unos GB? «Donar espacio», en la app, reparte bloques de ~1 GB.",
-    "give.app": "Descargar la app",
     "give.loading": "Buscando los magnets… {a} de {b}",
     "give.none": "Ningún torrent en peligro cabe en ese espacio. Prueba con más o dona espacio en la app.",
     "give.failed": "Los magnets no están disponibles ahora. Prueba más tarde.",
@@ -74,6 +76,11 @@ addTexts({
     "give.limit": "Cada lista tiene hasta {n} torrents. Si quieres más, pide otra.",
   },
   de: {
+    "give.little": "Nur wenige gefährdete Torrents sind so klein.",
+    "give.little.app": "Mit unserer App hilft schon 1 GB bei den großen.",
+    "give.step.1": "Öffne dein Torrent-Programm und füge sie hinzu. In qBittorrent geht das über Datei → Torrent-Link hinzufügen, dort alle auf einmal einfügen.",
+    "give.step.get": "Noch keins? qBittorrent ist kostenlos.",
+    "give.step.2": "Lass es offen. Solange es läuft, gibt es von diesen Büchern eine Kopie mehr.",
     "give.no_adult": "Keine Inhalte für Erwachsene",
     "give.no_adult.p": "Lässt Sammlungen weg, die eindeutig nur für Erwachsene sind. Einzelne solche Bücher in anderen Sammlungen lassen sich nicht erkennen.",
     "give.what": "Das rettest du",
@@ -91,16 +98,12 @@ addTexts({
     "give.files.none": "Für diese hat der Katalog noch keine .torrent-Dateien. Kopiere stattdessen die Magnet-Links.",
     "give.files.failed": "Das hat nicht geklappt. Versuch es noch einmal oder kopiere die Magnet-Links.",
     "give.searching": "Torrents werden gesucht …",
-    "give.title": "Hast du Speicherplatz übrig?",
-    "give.p": "Sag, wie viel, und du bekommst die Magnet-Links der Torrents, die dich am meisten brauchen. Sie funktionieren in jeder Torrent-App.",
     "give.amount": "Speicherplatz",
     "give.unit": "Einheit",
     "give.strategy": "Auswahl",
     "give.rarest": "Seltenste zuerst",
     "give.mixed": "Gemischte Rettung",
     "give.submit": "Torrents für mich auswählen",
-    "give.small": "Nur ein paar GB? „Donate space“ in der App verteilt Blöcke von etwa 1 GB.",
-    "give.app": "App herunterladen",
     "give.loading": "Magnet-Links werden geholt … {a} von {b}",
     "give.none": "Kein gefährdeter Torrent passt in diesen Platz. Nimm mehr oder spende Speicher in der App.",
     "give.failed": "Die Magnet-Links sind gerade nicht verfügbar. Versuch es später noch einmal.",
@@ -110,6 +113,11 @@ addTexts({
     "give.limit": "Jede Liste hat höchstens {n} Torrents. Für mehr hol dir noch eine.",
   },
   pt: {
+    "give.little": "Poucos torrents em perigo são tão pequenos.",
+    "give.little.app": "Com o nosso app, até 1 GB ajuda os grandes.",
+    "give.step.1": "Abra seu app de torrents e adicione todos. No qBittorrent, escolha Arquivo → Adicionar link de torrent e cole todos.",
+    "give.step.get": "Ainda não tem um? Baixe o qBittorrent, é grátis.",
+    "give.step.2": "Deixe aberto. Enquanto ele estiver rodando, estes livros têm uma cópia a mais.",
     "give.no_adult": "Sem conteúdo adulto",
     "give.no_adult.p": "Deixa de fora as coleções claramente adultas. Não dá para detectar livros avulsos nas outras.",
     "give.what": "Você está salvando",
@@ -127,16 +135,12 @@ addTexts({
     "give.files.none": "O catálogo ainda não tem os arquivos .torrent destes. Copie os magnets.",
     "give.files.failed": "Não deu certo. Tente de novo ou copie os magnets.",
     "give.searching": "Procurando torrents…",
-    "give.title": "Tem espaço para doar?",
-    "give.p": "Diga quanto e receba os magnets dos torrents que mais precisam de você. Funcionam em qualquer app de torrents.",
     "give.amount": "Espaço para doar",
     "give.unit": "Unidade",
     "give.strategy": "Como escolher",
     "give.rarest": "Os mais raros primeiro",
     "give.mixed": "Resgate misto",
     "give.submit": "Escolher torrents para mim",
-    "give.small": "Só alguns GB? «Doar espaço», no app, distribui blocos de ~1 GB.",
-    "give.app": "Baixar o app",
     "give.loading": "Buscando os magnets… {a} de {b}",
     "give.none": "Nenhum torrent em perigo cabe nesse espaço. Tente mais ou doe espaço no app.",
     "give.failed": "Os magnets não estão disponíveis agora. Tente mais tarde.",
@@ -193,7 +197,7 @@ function givenView(torrents) {
   const bytes = (list) => list.reduce((sum, torrent) => sum + torrent.bytes, 0);
   const row = (torrent) => `<li>
       <b>${esc(shortName(torrent.ruta))}</b>
-      <small>${formatBytes(torrent.bytes)} · ${esc(sharedBy(torrent.seeders))}${typeof MAP === "undefined" ? ` <a href="${BASE}map/#t=${esc(torrent.btih)}">${esc(t("give.on_map"))}</a>` : ""}</small>
+      <small>${formatBytes(torrent.bytes)} · ${esc(sharedBy(torrent.seeders))} <a href="${BASE}map/#t=${esc(torrent.btih)}">${esc(t("give.on_map"))}</a></small>
       ${actionsView(torrent, torrent.magnet, "")}
     </li>`;
   const group = ([path, list]) => `<details>
@@ -224,15 +228,16 @@ function renderGive() {
       <button class="button" id="give-files">${esc(t("give.files"))}</button>
     </div>
     <p class="details" id="give-files-status"></p>
+    <ol class="give-steps">
+      <li>${esc(t("give.step.1"))} <a href="https://www.qbittorrent.org/download" rel="noopener">${esc(t("give.step.get"))}</a></li>
+      <li>${esc(t("give.step.2"))}</li>
+    </ol>
     <p class="details">${esc(notes.filter(Boolean).join(" "))}</p>`;
 }
 
 let givingMap = null;
-/** The torrents of the map, which the map page already has. They are 200 KB: the landing asks for them only here. */
-async function loadMapData() {
-  if (typeof MAP !== "undefined" && MAP) return MAP;
-  return (givingMap ||= await getJson(API + "/api/c/map"));
-}
+/** The torrents of the map. They are 200 KB, so they are asked for only here. */
+const loadMapData = async () => (givingMap ||= await getJson(API + "/api/c/map"));
 
 /** Does `work` with each item, a few at once, until another list is asked for. */
 async function inTurns(items, turn, work) {
@@ -316,14 +321,12 @@ async function give(gb, strategy, noAdult) {
   renderGive();
 }
 
-// both pages with the picker have an empty #give-picker
 const strategyCard = (id, people) => `<label class="give-card">
     <input type="radio" name="strategy" value="${id}" ${id === "mixed" ? "checked" : ""}>
     <span class="give-books" aria-hidden="true">${people.map((n) => `<i style="background:var(--s${n})"></i>`).join("")}</span>
     <span><b data-t="give.${id}"></b><small data-t="give.${id}.p"></small></span>
   </label>`;
-$("#give-picker").innerHTML = `<p class="sub" data-t="give.p"></p>
-  <form id="give-form">
+$("#give-picker").innerHTML = `<form id="give-form">
     <div class="give-row" id="give-presets">
       <button type="button" class="button small" data-gb="10">10 GB</button>
       <button type="button" class="button small" data-gb="50">50 GB</button>
@@ -337,6 +340,7 @@ $("#give-picker").innerHTML = `<p class="sub" data-t="give.p"></p>
         <span id="give-unit-label" hidden data-t="give.unit"></span>
       </span>
     </div>
+    <p class="details" id="give-little" hidden><span data-t="give.little"></span> <a href="#app" data-t="give.little.app"></a></p>
     <div class="give-cards" role="radiogroup" aria-labelledby="give-strategy-label">
       <span id="give-strategy-label" hidden data-t="give.strategy"></span>
       ${strategyCard("mixed", [1, 1, 2, 2])}${strategyCard("rarest", [1, 1, 1, 1])}
@@ -347,29 +351,32 @@ $("#give-picker").innerHTML = `<p class="sub" data-t="give.p"></p>
     </label>
     <div class="give-row">
       <button class="button primary" data-t="give.submit"></button>
-      ${typeof MAP === "undefined" ? `<a class="give-map" href="${BASE}map/" data-t="give.map"></a>` : ""}
+      <a class="give-map" href="${BASE}map/" data-t="give.map"></a>
     </div>
   </form>
   <div id="give-result" role="status"></div>
-  <div id="give-list"></div>
-  <p class="details"><span data-t="give.small"></span> <a href="${BASE}#download" data-t="give.app"></a></p>`;
+  <div id="give-list"></div>`;
 
+const LITTLE = 10; // GB: about 1 in 6 of the torrents that 1 to 3 people share fit in it
 const givenSpace = () => Number($("#give-amount").value) * Number($("#give-unit").value);
 function markPreset() {
   for (const button of document.querySelectorAll("#give-presets button"))
     button.setAttribute("aria-pressed", Number(button.dataset.gb) === givenSpace());
+  $("#give-little").hidden = givenSpace() > LITTLE;
 }
-markPreset();
+function setSpace(gb) {
+  $("#give-unit").value = gb >= 1000 ? "1000" : "1";
+  $("#give-amount").value = gb >= 1000 ? gb / 1000 : gb;
+  markPreset();
+}
+setSpace(Number(new URLSearchParams(location.hash.slice(1)).get("gb")) || 50); // the landing asks how much
 $("#give-presets").addEventListener("input", markPreset);
 $("#give-result").addEventListener("click", (event) => {
   if (event.target.id === "give-files") downloadFiles(event.target);
 });
 $("#give-presets").addEventListener("click", (event) => {
   const gb = Number(event.target.dataset.gb);
-  if (!gb) return;
-  $("#give-unit").value = gb >= 1000 ? "1000" : "1";
-  $("#give-amount").value = gb >= 1000 ? gb / 1000 : gb;
-  markPreset();
+  if (gb) setSpace(gb);
 });
 $("#give-form").addEventListener("submit", (event) => {
   event.preventDefault();

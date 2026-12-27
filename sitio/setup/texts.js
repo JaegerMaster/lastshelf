@@ -1,8 +1,29 @@
 // The Last Shelf · setup guides: texts in every language · SPDX-License-Identifier: AGPL-3.0-or-later
 addTexts({
   es: {
-    title: "Instala el programa",
-    intro: "Elige dónde quieres usarlo.",
+    title: "La app de The Last Shelf",
+    intro: "Una app para las dos cosas: baja libros sueltos y mantiene vivos otros con el espacio que prestas.",
+    "how.4.title": "Preserva",
+    "download.docker": "Siempre encendido, para un servidor o NAS. Incluye qBittorrent.",
+    guide: "Instálala paso a paso",
+    how: "Qué hace la app",
+    "how.1.title": "Busca",
+    "how.1.p":
+      "Busca entre 157 millones de libros y artículos. También puedes poner una regla, como todo lo de un autor.",
+    "how.2.title": "Descarga",
+    "how.2.p":
+      "Recibes los libros que elegiste. Si uno está dentro de un paquete de varios terabytes, el programa baja solo las partes que lo contienen.",
+    "how.3.title": "Lee y comparte",
+    "how.3.p": "Lee tus libros en el programa. Mientras esté abierto, otras personas pueden bajarlos de ti.",
+    "preservation.lend":
+      "Si prestas 1 GB de disco, el programa lo llena con una parte que poca gente más guarda.",
+    download: "Consigue la app",
+    "download.windows": "No hay que instalar nada. Queda junto al reloj y puede actualizarse solo.",
+    "download.exe": "Descargar .exe",
+    "download.source": "Necesita Python 3.9 a 3.13 y un comando en la terminal.",
+    "download.zip": "Descargar .tar.gz",
+    "download.guide": "Guía de instalación",
+    systems: "Elige dónde quieres usarlo.",
     more: "Conviene saber",
     verify: "Comprueba tu descarga",
     "verify.p":
@@ -44,8 +65,31 @@ addTexts({
     "faq.4.q": "¿Qué manda el programa, y a quién?",
   },
   de: {
-    title: "Die App einrichten",
-    intro: "Wähle, wo du sie nutzen willst.",
+    title: "Die App von The Last Shelf",
+    intro: "Eine App für beides: Sie lädt einzelne Bücher herunter und hält mit dem Speicherplatz, den du gibst, andere am Leben.",
+    "how.4.title": "Bewahren",
+    "download.docker": "Immer an, für einen Server oder ein NAS. qBittorrent ist dabei.",
+    guide: "Schritt für Schritt einrichten",
+    how: "Was die App kann",
+    "how.1.title": "Finden",
+    "how.1.p":
+      "Durchsuche 157 Millionen Bücher und Artikel. Du kannst auch eine Regel festlegen, zum Beispiel alles von einem Autor.",
+    "how.2.title": "Herunterladen",
+    "how.2.p":
+      "Du bekommst die Bücher, die du ausgewählt hast. Steckt eins in einem Archiv von mehreren Terabyte, lädt die App nur die Teile, in denen es liegt.",
+    "how.3.title": "Lesen und teilen",
+    "how.3.p":
+      "Lies deine Bücher in der App. Solange sie offen ist, können andere sie von dir herunterladen.",
+    "preservation.lend":
+      "Wenn du 1 GB Speicher zur Verfügung stellst, füllt die App ihn mit einem Teil, den kaum jemand sonst aufbewahrt.",
+    download: "Hol dir die App",
+    "download.windows":
+      "Keine Installation nötig. Die App läuft neben der Uhr und kann sich selbst aktualisieren.",
+    "download.exe": ".exe herunterladen",
+    "download.source": "Braucht Python 3.9 bis 3.13 und einen Befehl im Terminal.",
+    "download.zip": ".tar.gz herunterladen",
+    "download.guide": "Anleitung",
+    systems: "Wähle, wo du sie nutzen willst.",
     more: "Gut zu wissen",
     verify: "Download überprüfen",
     "verify.p":
@@ -87,8 +131,30 @@ addTexts({
     "faq.4.q": "Was sendet die App, und an wen?",
   },
   pt: {
-    title: "Instale o app",
-    intro: "Escolha onde quer usar.",
+    title: "O app do The Last Shelf",
+    intro: "Um app para as duas coisas: baixa livros avulsos e mantém outros vivos com o espaço que você empresta.",
+    "how.4.title": "Preserve",
+    "download.docker": "Sempre ligado, para um servidor ou NAS. Já vem com o qBittorrent.",
+    guide: "Instale passo a passo",
+    how: "O que o app faz",
+    "how.1.title": "Busque",
+    "how.1.p":
+      "Busque entre 157 milhões de livros e artigos. Você também pode criar uma regra, como tudo de um autor.",
+    "how.2.title": "Baixe",
+    "how.2.p":
+      "Você recebe os livros que escolheu. Se um deles está dentro de um pacote de vários terabytes, o programa baixa só as partes que o contêm.",
+    "how.3.title": "Leia e compartilhe",
+    "how.3.p":
+      "Leia seus livros no programa. Enquanto ele estiver aberto, outras pessoas podem baixá-los de você.",
+    "preservation.lend":
+      "Se você emprestar 1 GB de disco, o programa o preenche com uma parte que pouca gente mais guarda.",
+    download: "Baixe o app",
+    "download.windows": "Não precisa instalar nada. Fica ao lado do relógio e pode se atualizar sozinho.",
+    "download.exe": "Baixar .exe",
+    "download.source": "Precisa de Python 3.9 a 3.13 e de um comando no terminal.",
+    "download.zip": "Baixar .tar.gz",
+    "download.guide": "Guia de instalação",
+    systems: "Escolha onde quer usar.",
     more: "Bom saber",
     verify: "Confira seu download",
     "verify.p":

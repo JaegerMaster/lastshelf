@@ -1,6 +1,12 @@
 // The Last Shelf · landing: texts in every language · SPDX-License-Identifier: AGPL-3.0-or-later
 addTexts({
   es: {
+    "door.save.p": "Algunos libros casi han desaparecido. ¿Cuánto espacio en disco puedes prestarles?",
+    "door.save.go": "Preservar libros",
+    space: "Espacio en GB",
+    "door.save": "Preservar libros",
+    "door.find": "Buscar un libro",
+    "door.find.p": "Busca entre 157 millones de libros y artículos, y baja solo el que quieres.",
     mission: "Ayuda a preservar un pedazo de la literatura humana.",
     "preservation.p":
       "Las bibliotecas comparten sus libros en paquetes grandes llamados torrents. Cuando se va la última persona que comparte uno, sus libros ya no se pueden bajar.",
@@ -35,31 +41,10 @@ addTexts({
     "story.4.p":
       "Con este programa guardas los libros que te importan y compartes esos, mientras otras personas guardan otros.",
     title: "El último estante en pie.",
-    intro:
-      "Encuentra el libro que quieres y baja solo ese. Luego deja el programa abierto para que otra persona también pueda conseguirlo.",
     placeholder: "Título, autor o ISBN",
-    get_app: "Descargar el programa",
     free: "Gratis y de código abierto, sin crear cuenta",
-    how: "Cómo funciona",
-    "how.1.title": "Busca",
-    "how.1.p":
-      "Busca entre 157 millones de libros y artículos. También puedes poner una regla, como todo lo de un autor.",
-    "how.2.title": "Descarga",
-    "how.2.p":
-      "Recibes los libros que elegiste. Si uno está dentro de un paquete de varios terabytes, el programa baja solo las partes que lo contienen.",
-    "how.3.title": "Lee y comparte",
-    "how.3.p": "Lee tus libros en el programa. Mientras esté abierto, otras personas pueden bajarlos de ti.",
     preservation: "Algunos libros casi han desaparecido",
-    "preservation.lend":
-      "Si prestas 1 GB de disco, el programa lo llena con una parte que poca gente más guarda.",
     "preservation.map": "Ver todos los torrents en el mapa",
-    download: "Descargar",
-    "download.windows": "No hay que instalar nada. Queda junto al reloj y puede actualizarse solo.",
-    "download.exe": "Descargar .exe",
-    "download.source": "Necesita Python 3.9 a 3.13 y un comando en la terminal.",
-    "download.zip": "Descargar .tar.gz",
-    "download.docker": "Para un servidor o NAS, con qBittorrent incluido.",
-    "download.guide": "Guía de instalación",
     faq: "Preguntas",
     "faq.1.q": "¿Son parte de Anna's Archive, LibGen o Z-Library?",
     "faq.1.a":
@@ -71,7 +56,6 @@ addTexts({
     "faq.3.a":
       "Sí. La ven las personas de las que bajas y con las que compartes, como en cualquier torrent. Según dónde vivas, quizá quieras usar una VPN. Eres responsable de lo que bajas.",
     "faq.4.q": "¿Qué manda el programa, y a quién?",
-    donate: "Apoya el proyecto",
     "donate.p":
       "El programa es gratis y lo seguirá siendo. Dejarlo abierto es la mejor forma de ayudar. Las donaciones solo pagan servidores, dominios y discos, y no desbloquean nada.",
     "donate.offline": "Las direcciones para donar vienen de nuestro catálogo, que ahora no responde.",
@@ -84,6 +68,12 @@ addTexts({
     "faq.4.more": "Mira todo lo que manda",
   },
   de: {
+    "door.save.p": "Manche Bücher sind fast verschwunden. Wie viel Speicherplatz kannst du ihnen geben?",
+    "door.save.go": "Bücher bewahren",
+    space: "Speicherplatz in GB",
+    "door.save": "Bücher bewahren",
+    "door.find": "Ein Buch finden",
+    "door.find.p": "Durchsuche 157 Millionen Bücher und Artikel und lade nur das herunter, das du willst.",
     mission: "Hilf mit, ein Stück menschlicher Literatur zu bewahren.",
     "preservation.p":
       "Bibliotheken teilen ihre Bücher in großen Paketen, den Torrents. Wenn die letzte Person geht, die eines davon teilt, lassen sich seine Bücher nicht mehr herunterladen.",
@@ -118,33 +108,10 @@ addTexts({
     "story.4.p":
       "Mit dieser App bewahrst du die Bücher auf, die dir wichtig sind, und teilst sie. Andere kümmern sich um andere Bücher.",
     title: "Das letzte Regal, das noch steht.",
-    intro:
-      "Finde das Buch, das du suchst, und lade nur dieses eine herunter. Lass die App danach offen, damit die nächste Person es auch bekommt.",
     placeholder: "Titel, Autor oder ISBN",
-    get_app: "App herunterladen",
     free: "Kostenlos und Open Source, ohne Konto",
-    how: "So funktioniert es",
-    "how.1.title": "Finden",
-    "how.1.p":
-      "Durchsuche 157 Millionen Bücher und Artikel. Du kannst auch eine Regel festlegen, zum Beispiel alles von einem Autor.",
-    "how.2.title": "Herunterladen",
-    "how.2.p":
-      "Du bekommst die Bücher, die du ausgewählt hast. Steckt eins in einem Archiv von mehreren Terabyte, lädt die App nur die Teile, in denen es liegt.",
-    "how.3.title": "Lesen und teilen",
-    "how.3.p":
-      "Lies deine Bücher in der App. Solange sie offen ist, können andere sie von dir herunterladen.",
     preservation: "Manche Bücher sind fast verschwunden",
-    "preservation.lend":
-      "Wenn du 1 GB Speicher zur Verfügung stellst, füllt die App ihn mit einem Teil, den kaum jemand sonst aufbewahrt.",
     "preservation.map": "Alle Torrents auf der Karte ansehen",
-    download: "Download",
-    "download.windows":
-      "Keine Installation nötig. Die App läuft neben der Uhr und kann sich selbst aktualisieren.",
-    "download.exe": ".exe herunterladen",
-    "download.source": "Braucht Python 3.9 bis 3.13 und einen Befehl im Terminal.",
-    "download.zip": ".tar.gz herunterladen",
-    "download.docker": "Für Server oder NAS, qBittorrent ist dabei.",
-    "download.guide": "Anleitung",
     faq: "Fragen",
     "faq.1.q": "Gehört ihr zu Anna's Archive, LibGen oder Z-Library?",
     "faq.1.a":
@@ -156,7 +123,6 @@ addTexts({
     "faq.3.a":
       "Ja. Wie bei jedem Torrent ist sie für alle sichtbar, von denen du herunterlädst und mit denen du teilst. Je nachdem, wo du lebst, ist ein VPN sinnvoll. Du bist selbst dafür verantwortlich, was du herunterlädst.",
     "faq.4.q": "Was sendet die App, und an wen?",
-    donate: "Das Projekt unterstützen",
     "donate.p":
       "Die App ist kostenlos und bleibt es. Am meisten hilfst du, wenn du sie offen lässt. Spenden bezahlen nur Server, Domains und Festplatten und schalten nichts frei.",
     "donate.offline": "Die Spendenadressen kommen aus unserem Katalog, der gerade nicht antwortet.",
@@ -169,6 +135,12 @@ addTexts({
     "faq.4.more": "Alles ansehen, was sie sendet",
   },
   pt: {
+    "door.save.p": "Alguns livros quase sumiram. Quanto espaço em disco você pode emprestar?",
+    "door.save.go": "Preservar livros",
+    space: "Espaço em GB",
+    "door.save": "Preservar livros",
+    "door.find": "Encontrar um livro",
+    "door.find.p": "Busque entre 157 milhões de livros e artigos e baixe só o que você quer.",
     mission: "Ajude a preservar um pedaço da literatura humana.",
     "preservation.p":
       "As bibliotecas compartilham seus livros em pacotes grandes chamados torrents. Quando a última pessoa que compartilha um deles sai, os livros não podem mais ser baixados.",
@@ -203,32 +175,10 @@ addTexts({
     "story.4.p":
       "Com este programa você guarda os livros que importam para você e compartilha esses, enquanto outras pessoas guardam outros.",
     title: "A última estante de pé.",
-    intro:
-      "Encontre o livro que você quer e baixe só esse. Depois deixe o programa aberto para que outra pessoa também possa consegui-lo.",
     placeholder: "Título, autor ou ISBN",
-    get_app: "Baixar o programa",
     free: "Grátis e de código aberto, sem criar conta",
-    how: "Como funciona",
-    "how.1.title": "Busque",
-    "how.1.p":
-      "Busque entre 157 milhões de livros e artigos. Você também pode criar uma regra, como tudo de um autor.",
-    "how.2.title": "Baixe",
-    "how.2.p":
-      "Você recebe os livros que escolheu. Se um deles está dentro de um pacote de vários terabytes, o programa baixa só as partes que o contêm.",
-    "how.3.title": "Leia e compartilhe",
-    "how.3.p":
-      "Leia seus livros no programa. Enquanto ele estiver aberto, outras pessoas podem baixá-los de você.",
     preservation: "Alguns livros quase desapareceram",
-    "preservation.lend":
-      "Se você emprestar 1 GB de disco, o programa o preenche com uma parte que pouca gente mais guarda.",
     "preservation.map": "Ver todos os torrents no mapa",
-    download: "Baixar",
-    "download.windows": "Não precisa instalar nada. Fica ao lado do relógio e pode se atualizar sozinho.",
-    "download.exe": "Baixar .exe",
-    "download.source": "Precisa de Python 3.9 a 3.13 e de um comando no terminal.",
-    "download.zip": "Baixar .tar.gz",
-    "download.docker": "Para um servidor ou NAS, com qBittorrent incluído.",
-    "download.guide": "Guia de instalação",
     faq: "Perguntas",
     "faq.1.q": "Vocês fazem parte do Anna's Archive, LibGen ou Z-Library?",
     "faq.1.a":
@@ -240,7 +190,6 @@ addTexts({
     "faq.3.a":
       "Sim. As pessoas de quem você baixa e com quem compartilha podem vê-lo, como em qualquer torrent. Dependendo de onde você mora, talvez queira usar uma VPN. Você é responsável pelo que baixa.",
     "faq.4.q": "O que o programa envia, e para quem?",
-    donate: "Apoie o projeto",
     "donate.p":
       "O programa é grátis e vai continuar sendo. Deixá-lo aberto é a melhor forma de ajudar. As doações só pagam servidores, domínios e discos, e não desbloqueiam nada.",
     "donate.offline": "Os endereços para doação vêm do nosso catálogo, que não está respondendo agora.",
@@ -266,6 +215,7 @@ addTexts({
     "people.2": "2–3 people",
     "people.4": "4 or more",
     placeholder: "Title, author or ISBN",
+    space: "Space in GB",
     open: "Open",
     "accounts.title": "This month's accounts",
     "accounts.total": "Total per month",

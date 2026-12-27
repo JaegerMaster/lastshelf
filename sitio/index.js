@@ -1,13 +1,15 @@
 // The Last Shelf · landing · SPDX-License-Identifier: AGPL-3.0-or-later
-if (location.hash === "#shelf") location.replace("map/#shelf"); // the collections moved there
+// these sections moved to pages of their own
+const MOVED = { "#shelf": "map/#shelf", "#give": "preserve/", "#download": "setup/#download", "#how": "setup/" };
+if (MOVED[location.hash]) location.replace(MOVED[location.hash]);
 
 let PRESERVATION = null,
   INFO = null;
 
 function render() {
-  renderGive();
   $("#q").placeholder = t("placeholder");
   $("#q").setAttribute("aria-label", t("placeholder"));
+  $("#space").setAttribute("aria-label", t("space"));
   if (PRESERVATION) renderPreservation();
   if (INFO) {
     renderWallets(INFO.apoyo || []);
@@ -126,6 +128,10 @@ $("#search-form").addEventListener("submit", (e) => {
   e.preventDefault();
   const q = $("#q").value.trim();
   if (q) location.href = "search/#" + new URLSearchParams({ q });
+});
+$("#space-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  location.href = "preserve/#gb=" + $("#space").value;
 });
 startLanguage(render);
 fetch(API + "/api/info")

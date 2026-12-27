@@ -52,7 +52,7 @@ assert.strictEqual(chooseExtras("o0", books("o", 9999), books("r", 0), 1e9).leng
 """)
 
     def test_space_to_give(self):
-        self.node("give.js", before="const BASE = '', addTexts = () => {}, $ = () => ({ addEventListener() {} }), document = { querySelectorAll: () => [] };", check="""
+        self.node("preserve/give.js", before="const BASE = '', location = { hash: '' }, addTexts = () => {}, $ = () => ({ addEventListener() {} }), document = { querySelectorAll: () => [] };", check="""
 const cells = [...Array(300).fill([1, 10]), ...Array(300).fill([3, 10]), [9, 1], [0, 1], [1, 0]];
 const people = (xs) => [1, 3].map((n) => xs.filter((i) => cells[i][0] === n).length);
 assert.deepStrictEqual(people(chooseTorrents(cells, 105, "rarest")), [10, 0]);
@@ -63,7 +63,7 @@ assert.deepStrictEqual(chooseTorrents([[1, 10], [1, 10], [2, 10]], 30, "mixed", 
 """)
 
     def test_zip(self):
-        code = (SITE / "zip.js").read_text(encoding="utf-8") + """
+        code = (SITE / "preserve/zip.js").read_text(encoding="utf-8") + """
 const files = [["ñ.torrent", "d4:infoe"], ["magnets.txt", "x".repeat(70000)]];
 zip(files.map(([name, text]) => ({ name, bytes: new TextEncoder().encode(text) })))
   .arrayBuffer().then((data) => process.stdout.write(Buffer.from(data)));

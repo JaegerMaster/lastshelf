@@ -248,15 +248,39 @@ dialog::backdrop {
   max-width: 62ch;
   margin: 0 0 16px;
 }
+/* the two ways to get a book: only this one, or the torrent with all of them */
+#details .way {
+  margin: 0 0 14px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.way h4 {
+  margin: 0;
+  font: 500 19px/1.3 var(--serif);
+}
+.way > p {
+  margin: 4px 0 14px;
+  color: var(--muted);
+}
+.way .get-hint {
+  margin: 12px 0;
+}
 .extras {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  margin: 0 0 18px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.extras summary {
+  cursor: pointer;
+}
+.extras summary small {
+  color: var(--muted);
+}
+.extras label[for="multiple"] {
+  display: inline-block;
+  margin: 12px 8px 12px 0;
 }
 #extra-books {
-  flex-basis: 100%;
   color: var(--muted);
   font-size: 15px;
 }

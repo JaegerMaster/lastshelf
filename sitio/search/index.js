@@ -249,7 +249,7 @@ async function openBook(md5) {
 
 // the other books that come with this one
 let EXTRAS = null,
-  MULTIPLE = 5;
+  MULTIPLE = 0; // it says "just this book": more only if you ask for them
 try {
   const saved = localStorage.getItem("extra");
   if (saved !== null && MULTIPLES.includes(+saved)) MULTIPLE = +saved;
@@ -268,24 +268,22 @@ const chosenExtras = () =>
 function renderSelection(books) {
   const on = books.filter((x) => !EXTRAS.off.has(x.md5));
   $("#get").href = APP_LINK + [BOOK.md5, ...on.map((x) => x.md5)].join(".");
-  const summary = $("#extra-books summary");
-  if (summary)
-    summary.textContent = t("extra.summary", {
-      n: num(on.length),
-      b: formatBytes(on.reduce((sum, x) => sum + x.bytes, 0)),
-    });
+  $("#extra-count").textContent = on.length
+    ? t("extra.summary", { n: num(on.length), b: formatBytes(on.reduce((sum, x) => sum + x.bytes, 0)) })
+    : "";
 }
 function renderExtras() {
   const box = $("#extra-books");
   if (!box) return;
   const books = chosenExtras(),
     open = box.querySelector("details")?.open;
+  $("#extra-count").textContent = "";
   if (!books.length) {
     box.innerHTML = MULTIPLE ? `<p>${esc(t(EXTRAS ? "extra.none" : "extra.loading"))}</p>` : "";
     $("#get").href = APP_LINK + BOOK.md5;
     return;
   }
-  box.innerHTML = `<details><summary></summary><p>${esc(t("extra.p"))}</p><ul></ul></details>`;
+  box.innerHTML = `<details><summary>${esc(t("extra.list"))}</summary><p>${esc(t("extra.p"))}</p><ul></ul></details>`;
   renderSelection(books);
   const details = box.querySelector("details");
   details.addEventListener("toggle", () => details.open && listExtras(books));
@@ -331,12 +329,20 @@ function getView(l) {
     `<option value="${x}" ${x === MULTIPLE ? "selected" : ""}>${esc(t(x ? "extra.x" : "extra.0", { n: x }))}</option>`;
   return `<h3>${esc(t("how"))}</h3>
     <p class="why">${esc(t(loose.length ? "get.torrent" : "get.package", { b: formatBytes(home.tamano) }))}</p>
-    <div class="extras"><label for="multiple">${esc(t("extra.label"))}</label><select id="multiple">${MULTIPLES.map(option).join("")}</select><div id="extra-books" role="status"></div></div>
-    <div class="actions"><a class="button primary" id="get" target="_blank" rel="noopener" href="${APP_LINK}${esc(l.md5)}">${esc(t("get.button"))}</a><a class="button" href="../#download">${esc(t("get_app"))}</a><button class="button" id="copy-code">${esc(t("copy"))}</button></div>
-    <p class="get-hint">${esc(t("get.hint"))}</p>
-    ${loose.length ? `<h3>${esc(t("whole"))}</h3>` : ""}
-    ${loose.map((x) => `<p class="get-hint">${esc(t("whole.p", { b: formatBytes(x.tamano) }))}</p>${actionsView(x, x.magnet, "")}`).join("")}
-    <p class="get-hint"><a href="../map/#give">${esc(t("give_space"))} →</a></p>`;
+    <section class="way">
+      <h4>${esc(t("one"))}</h4>
+      <p>${esc(t("one.p"))}</p>
+      <div class="actions"><a class="button primary" id="get" target="_blank" rel="noopener" href="${APP_LINK}${esc(l.md5)}">${esc(t("get.button"))}</a><a class="button" href="../setup/#download">${esc(t("get_app"))}</a><button class="button" id="copy-code">${esc(t("copy"))}</button></div>
+      <p class="get-hint">${esc(t("get.hint"))}</p>
+      <details class="extras"><summary>${esc(t("extra.more"))} <small id="extra-count"></small></summary>
+        <label for="multiple">${esc(t("extra.label"))}</label> <select id="multiple">${MULTIPLES.map(option).join("")}</select><div id="extra-books" role="status"></div></details>
+    </section>
+    ${
+      loose.length
+        ? `<section class="way"><h4>${esc(t("whole"))}</h4>${loose.map((x) => `<p>${esc(t("whole.p", { b: formatBytes(x.tamano) }))}</p>${actionsView(x, x.magnet, "")}`).join("")}</section>`
+        : ""
+    }
+    <p class="get-hint"><a href="../preserve/">${esc(t("give_space"))} →</a></p>`;
 }
 function renderBook() {
   const l = BOOK;

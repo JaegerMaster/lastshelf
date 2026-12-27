@@ -85,6 +85,7 @@ addTexts({
     loading_torrent: "Getting the details…",
   },
   es: {
+    preserve: "Preservar libros",
     your_torrent: "tuyo",
     zoom_all: "Ver todo",
     zoom_in: "Acercar",
@@ -189,6 +190,7 @@ addTexts({
     loading_torrent: "Buscando los detalles…",
   },
   de: {
+    preserve: "Bücher bewahren",
     your_torrent: "deiner",
     zoom_all: "Alles zeigen",
     zoom_in: "Vergrößern",
@@ -292,6 +294,7 @@ addTexts({
     loading_torrent: "Details werden geladen…",
   },
   pt: {
+    preserve: "Preservar livros",
     your_torrent: "seu",
     zoom_all: "Ver tudo",
     zoom_in: "Aproximar",
