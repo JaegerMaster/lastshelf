@@ -136,9 +136,34 @@ function panelView(torrent, index) {
     <p class="health"><i style="background:var(${level.color})"></i><span><b>${esc(sharedBy(people))}</b> ${esc(t("health." + level.id))}</span></p>
     ${factsView(torrent, bookcaseOf(index), keepers.length ? keptText : t("kept_none"))}
     ${magnet ? actionsView(torrent, magnet) : ""}
+    <div id="peek"><button class="button small" onclick="peekInside('${esc(torrent.btih)}')">${esc(t("peek"))}</button></div>
     ${squaresView(torrent, pieces, myRanges, blockCount)}
     ${keepers.length ? `<h3>${esc(t("panel.who"))}</h3><ul class="list">${keepers.join("")}</ul>` : ""}
     <p class="details">${esc(t("panel.help"))}</p>`;
+}
+
+const PEEK_TITLES = 8;
+/** Some real titles of a torrent. Only when asked: the list of files can be several MB. */
+async function peekInside(btih) {
+  const box = $("#peek");
+  const say = (key) => (box.innerHTML = `<p class="details" role="status">${esc(t(key))}</p>`);
+  say("peek.loading");
+  try {
+    const books = await loadBooks(btih);
+    if (!books.length) return say("peek.none");
+    const step = Math.max(1, Math.floor(books.length / PEEK_TITLES));
+    const md5s = books.filter((_, i) => i % step === 0).map((book) => book.md5).slice(0, PEEK_TITLES);
+    const response = await fetch(API + "/api/identify", { method: "POST", body: JSON.stringify({ claves: md5s }) });
+    if (!response.ok) throw new Error(response.status);
+    const found = await response.json();
+    const titles = md5s.map((md5) => found[md5]).filter((book) => book?.titulo);
+    if (!titles.length) return say("peek.none");
+    const row = ({ md5, titulo, autor }) =>
+      `<li><a href="../search/#b=${esc(md5)}">${esc(titulo)}</a>${autor ? ` <small>${esc(autor)}</small>` : ""}</li>`;
+    box.innerHTML = `<h3>${esc(t("peek.title"))}</h3><p class="details">${esc(t("peek.count", { n: num(books.length) }))}</p><ul class="list">${titles.map(row).join("")}</ul>`;
+  } catch (_) {
+    say("peek.failed");
+  }
 }
 
 let lastPanel = 0;
@@ -157,7 +182,8 @@ async function openPanel(index, loaded) {
       </div>${content}`;
   };
   SELECTED = index;
-  flyToBook(index);
+  const box = WHOLE.flyToBook(index);
+  $("#panel").classList.toggle("left", box.left + box.width / 2 > innerWidth / 2);
   $("#panel").style.display = "block";
   show(`<div class="loading">${esc(t("loading_torrent"))}</div>`);
   let content;
@@ -172,5 +198,5 @@ function closePanel() {
   lastPanel++;
   $("#panel").style.display = "none";
   SELECTED = -1;
-  drawMap();
+  if (MAP) WHOLE.draw();
 }

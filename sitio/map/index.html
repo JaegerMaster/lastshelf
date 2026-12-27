@@ -27,30 +27,10 @@
     <main class="wrap">
       <h1 data-t="title">Every torrent, today</h1>
       <p class="sub" data-t="intro">
-        Every collection is a bookcase and every torrent is a book. The rarest come first. Click one to see
-        what we know about it.
+        Every bookcase is a collection and every book on it is a torrent, full of real books. Walk in, look
+        around and take one off the shelf.
       </p>
-      <div class="filters" id="filters"></div>
-      <div class="library" id="library" hidden>
-        <div class="library-bar">
-          <select id="go-to" aria-labelledby="go-to-label"></select>
-          <span id="go-to-label" hidden data-t="go_to">Go to a collection</span>
-          <span class="hint" data-t="hint">
-            Click a bookcase to walk up to it. Drag to move, pinch or Ctrl + scroll to zoom.
-          </span>
-          <div class="zoom">
-            <button class="button small" id="zoom-out" aria-labelledby="zoom-out-label">−</button>
-            <button class="button small" id="zoom-in" aria-labelledby="zoom-in-label">+</button>
-            <button class="button small" id="zoom-all" data-t="zoom_all">See all</button>
-            <span id="zoom-out-label" hidden data-t="zoom_out">Zoom out</span>
-            <span id="zoom-in-label" hidden data-t="zoom_in">Zoom in</span>
-          </div>
-        </div>
-        <canvas id="map" tabindex="0" role="application" aria-labelledby="map-label"></canvas>
-        <span id="map-label" hidden data-t="map_label">
-          Library of torrents. Arrows move, plus and minus zoom, Enter opens a torrent.
-        </span>
-      </div>
+      <div class="library" id="library" hidden></div>
       <div class="loading" id="loading" data-t="loading">Opening the library…</div>
       <p class="sub totals" id="totals"></p>
       <section class="section" id="give">
@@ -102,6 +82,7 @@
     <div class="tooltip" id="tooltip"></div>
     <script src="../collections.js"></script>
     <script src="library.js"></script>
+    <script src="whole.js"></script>
     <script src="../torrent-file.js"></script>
     <script src="panel.js"></script>
     <script src="charts.js"></script>

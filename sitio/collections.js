@@ -122,7 +122,8 @@ const KINDS = [
   ["books", /zlib|\/ia2?_|\/ia$|hathi/],
   ["uploads", /upload_files_/],
 ];
-const kindOf = (path) => t("kind." + (KINDS.find(([, pattern]) => pattern.test(path))?.[0] || "other"));
+const kindId = (path) => KINDS.find(([, pattern]) => pattern.test(path))?.[0] || "other";
+const kindOf = (path) => t("kind." + kindId(path));
 
 // shortcut: only the name of the collection says it, as the catalog does not mark adult books; change it when it does
 const isAdult = (path) => /hentai|adult|erotic|porn/i.test(path);

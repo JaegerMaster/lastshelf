@@ -1,5 +1,5 @@
 // The Last Shelf · torrent map: loads the data and starts the page · SPDX-License-Identifier: AGPL-3.0-or-later
-// library.js draws the bookcases, panel.js the details of a torrent and charts.js the numbers below.
+// library.js has the bookcases and whole.js draws them, panel.js the details of a torrent and charts.js the numbers below.
 
 // the content above a section grows when its data arrives, so the page has to go to its #section again
 function keepPlace() {
@@ -13,8 +13,8 @@ async function openMyTorrent() {
   const torrent = await getJson(API + "/api/c/map/b/" + MY_PIECES.btih);
   if (!(torrent.indice >= 0)) return;
   if (MY_PIECES.ranges.length) MY_INDEX = torrent.indice;
-  $("#library").scrollIntoView({ block: "center" });
   openPanel(torrent.indice, torrent);
+  $("#library").scrollIntoView();
 }
 
 async function loadMap() {

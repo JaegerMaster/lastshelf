@@ -9,41 +9,6 @@ const RARE_TRIES = 6; // the catalog does not have the list of files of every ra
 /** How many bytes of other books come with a book: at least 50 MB with ×5, and never more than 1 GB. */
 const extraSpace = (bookBytes, multiple) => Math.min(1e9, multiple * Math.max(1e7, +bookBytes || 0));
 
-/** Reads the "info" part of a torrent. In `text`, each character is a byte. */
-function readBencode(text) {
-  let at = 0;
-  const read = () => {
-    const kind = text[at];
-    if (kind === "i") {
-      const end = text.indexOf("e", at);
-      const number = Number(text.slice(at + 1, end));
-      at = end + 1;
-      return number;
-    }
-    if (kind === "l" || kind === "d") {
-      const items = [];
-      for (at++; text[at] !== "e"; ) items.push(read());
-      at++;
-      if (kind === "l") return items;
-      return Object.fromEntries(items.flatMap((key, i) => (i % 2 ? [] : [[key, items[i + 1]]])));
-    }
-    const colon = text.indexOf(":", at);
-    const size = colon < 0 ? NaN : parseInt(text.slice(at, colon), 10);
-    if (!(size >= 0)) throw new Error("this is not a torrent");
-    at = colon + 1 + size;
-    return text.slice(colon + 1, at);
-  };
-  return read();
-}
-
-/** The books of a torrent: only the files with the md5 in their name, which is how the app asks for them. */
-function booksOf(info) {
-  return (info.files || []).flatMap((file) => {
-    const md5 = /(?:^|[^0-9a-f])([0-9a-f]{32})(?![0-9a-f])/i.exec(file.path.at(-1));
-    return md5 && file.length > 0 ? [{ md5: md5[1].toLowerCase(), bytes: file.length }] : [];
-  });
-}
-
 /** The books that fit in `space`, from the position `start` on, as neighbours often share pieces. */
 function fillSpace(books, start, space, taken) {
   const chosen = [];
@@ -65,12 +30,6 @@ function chooseExtras(md5, own, rare, space) {
   chosen.push(...fillSpace(rare.books, rare.start, space - size(chosen), taken));
   chosen.push(...fillSpace(own.books, own.start, space - size(chosen), taken));
   return chosen;
-}
-
-async function loadBooks(btih) {
-  const response = await fetch(`${API}/api/torrent-info?btih=${encodeURIComponent(btih)}`);
-  if (!response.ok) return [];
-  return booksOf(readBencode(new TextDecoder("latin1").decode(await response.arrayBuffer())));
 }
 
 let rareBooks = null;

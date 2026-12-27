@@ -31,13 +31,13 @@ class WantBooksTest(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("node"), "Node is needed to run the website's code")
 class WebsiteChoiceTest(unittest.TestCase):
-    def node(self, file, check, before=""):
-        code = before + (SITE / file).read_text(encoding="utf-8")
+    def node(self, *files, check, before=""):
+        code = before + "\n".join((SITE / f).read_text(encoding="utf-8") for f in files)
         subprocess.run(["node", "-"], input='const assert = require("node:assert");\n' + code + check, text=True,
                        encoding="utf-8", check=True)
 
     def test_extras(self):
-        self.node("search/extras.js", check="""
+        self.node("torrent-file.js", "search/extras.js", before="const addTexts = () => {};", check="""
 const id = (c) => c.repeat(32), file = (n, name) => `d6:lengthi${n}e4:pathl${name.length}:${name}ee`;
 const info = readBencode(`d5:filesl${file(10, id("a") + ".epub")}${file(5, "cover.jpg")}${file(20, id("B"))}e4:name1:x6:pieces3:\\xffeee`);
 assert.deepStrictEqual(booksOf(info), [{ md5: id("a"), bytes: 10 }, { md5: id("b"), bytes: 20 }]);
