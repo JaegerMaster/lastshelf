@@ -225,18 +225,15 @@ main details code {
   section {
     padding-top: 56px;
   }
-  .hero .wrap,
-  .how {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
+  .hero .wrap {
+    grid-template-columns: minmax(0, 1fr) 150px;
+    gap: 32px;
   }
   .hero .copy {
     padding: 48px 0 32px;
   }
-  .books {
-    width: 130px;
-  }
   .how {
+    grid-template-columns: minmax(0, 1fr);
     gap: 32px;
   }
   .download-row,
@@ -256,4 +253,20 @@ main details code {
 }
 .bookcase ~ .note {
   margin-top: 14px;
+}
+
+/* on a phone there is no room beside the text, so the shelf goes above it */
+@media (max-width: 600px) {
+  .hero .wrap {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .hero .copy {
+    padding-top: 24px;
+  }
+  .books {
+    order: -1;
+    width: 120px;
+    margin-top: 36px;
+  }
 }

@@ -566,9 +566,20 @@ function renderLibrary() {
   drawMap();
 }
 
+/** Sideways walks along the shelves when you are close. Up and down keeps scrolling the page. */
+function scrollSideways(event) {
+  const isSideways = Math.abs(event.deltaX) > Math.abs(event.deltaY);
+  if (!isSideways || view.scale <= fitScale * 1.01) return;
+  event.preventDefault(); // at the end of a shelf too: there the browser would go back a page
+  stopMoving();
+  hideTooltip();
+  const pixels = event.deltaMode === 1 ? event.deltaX * 33 : event.deltaX;
+  setView(view.x + pixels / view.scale, view.y, view.scale);
+}
+
 function listenToWheel() {
   const onWheel = (event) => {
-    if (!event.ctrlKey && !event.metaKey) return; // a plain wheel keeps scrolling the page
+    if (!event.ctrlKey && !event.metaKey) return scrollSideways(event);
     event.preventDefault();
     const pixels = event.deltaMode === 1 ? event.deltaY * 33 : event.deltaY;
     // a notch of a mouse wheel is worth 100 or more, a trackpad sends many small steps
