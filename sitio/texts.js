@@ -91,6 +91,35 @@ addTexts({
     "accounts.title": "Cuentas del mes",
     "accounts.total": "Total al mes",
     "accounts.covered": "Este mes va cubierto al {p} %",
+    "guide.docker": "Instalar con Docker",
+    "guide.docker.files": "Crea una carpeta y baja los dos archivos de configuración.",
+    "guide.docker.password":
+      "Abre <code>.env</code> y cambia <code>change-this-password</code> por tu propia contraseña. Deja <code>QBIT_PASSWORD</code> vacío: el programa descarga por su cuenta.",
+    "guide.docker.start": "Arráncalo.",
+    "guide.docker.open":
+      "Abre <code>http://TU-SERVIDOR:8765</code>. El usuario es <code>lastshelf</code>, con la contraseña que elegiste.",
+    "guide.docker.safety":
+      "Úsalo en casa o por VPN. No abras el puerto 8765 a internet: la conexión no va cifrada.",
+    "guide.docker.arm":
+      "¿Raspberry Pi, Apple Silicon u otro equipo ARM? La imagen ya hecha es solo para Intel y AMD, así que constrúyela tú. Ejecuta esto en lugar del paso 1, y en el paso 3 usa docker compose up -d --build.",
+    "guide.docker.trouble":
+      "¿No arranca? El primer comando dice por qué. Si pone «Permission denied», ejecuta el segundo en Linux y arráncalo otra vez.",
+    "guide.docker.update":
+      "Para actualizar más adelante, ejecuta esto. En ARM, ejecuta git pull y repite el paso 3.",
+    "guide.windows": "Instalar en Windows",
+    "guide.windows.download":
+      'Descarga <a href="https://git.thelastshelf.org/thelastshelf/lastshelf/releases/latest">LastShelf.exe</a> y haz doble clic.',
+    "guide.windows.warning":
+      "Puede que Windows te avise, porque el archivo no está firmado. Compara su huella más abajo, en «Comprueba tu descarga». Si coincide, elige «Más información» y «Ejecutar de todas formas».",
+    "guide.windows.open":
+      "El programa se abre en tu navegador. Su icono queda junto al reloj: para cerrarlo, haz clic derecho y elige salir.",
+    "guide.source": "Instalar en macOS o Linux",
+    "guide.source.python":
+      "Necesitas Python 3.9 a 3.13. Si solo tienes uno más nuevo, añade el 3.12, por ejemplo con <code>brew install python@3.12</code> en un Mac.",
+    "guide.source.run":
+      'Descarga el <a href="https://git.thelastshelf.org/thelastshelf/lastshelf/releases/latest">.tar.gz</a>, abre una terminal en esa carpeta y ejecuta esto. La primera vez tarda un poco más.',
+    "guide.source.open":
+      "El programa se abre en tu navegador en <code>http://127.0.0.1:8765</code>. Pulsa Ctrl + C en la terminal para cerrarlo.",
   },
   de: {
     "preservation.p":
@@ -185,6 +214,35 @@ addTexts({
     "accounts.title": "Abrechnung des Monats",
     "accounts.total": "Gesamt pro Monat",
     "accounts.covered": "Dieser Monat ist zu {p} % gedeckt",
+    "guide.docker": "Mit Docker einrichten",
+    "guide.docker.files": "Lege einen Ordner an und lade die beiden Konfigurationsdateien.",
+    "guide.docker.password":
+      "Öffne <code>.env</code> und ersetze <code>change-this-password</code> durch dein eigenes Passwort. Lass <code>QBIT_PASSWORD</code> leer: Die App lädt selbst herunter.",
+    "guide.docker.start": "Starte die App.",
+    "guide.docker.open":
+      "Öffne <code>http://DEIN-SERVER:8765</code>. Der Benutzer heißt <code>lastshelf</code>, dazu dein Passwort.",
+    "guide.docker.safety":
+      "Nutze die App zu Hause oder über ein VPN. Gib Port 8765 nicht im Internet frei, denn die Verbindung ist nicht verschlüsselt.",
+    "guide.docker.arm":
+      "Raspberry Pi, Apple Silicon oder ein anderer ARM-Rechner? Das fertige Image gibt es nur für Intel und AMD. Baue es deshalb selbst: Führe das hier statt Schritt 1 aus und nimm in Schritt 3 docker compose up -d --build.",
+    "guide.docker.trouble":
+      "Startet nicht? Der erste Befehl zeigt, warum. Steht dort „Permission denied“, führe unter Linux den zweiten aus und starte neu.",
+    "guide.docker.update":
+      "Zum Aktualisieren führst du das hier aus. Auf ARM nimmst du git pull und wiederholst Schritt 3.",
+    "guide.windows": "Unter Windows einrichten",
+    "guide.windows.download":
+      'Lade <a href="https://git.thelastshelf.org/thelastshelf/lastshelf/releases/latest">LastShelf.exe</a> herunter und öffne sie mit einem Doppelklick.',
+    "guide.windows.warning":
+      "Vielleicht warnt dich Windows, weil die Datei nicht signiert ist. Vergleiche ihren Fingerabdruck weiter unten bei „Download überprüfen“. Stimmt er überein, wähle „Weitere Informationen“ und „Trotzdem ausführen“.",
+    "guide.windows.open":
+      "Die App öffnet sich im Browser. Ihr Symbol bleibt neben der Uhr. Zum Beenden klickst du es mit rechts an.",
+    "guide.source": "Unter macOS oder Linux einrichten",
+    "guide.source.python":
+      "Du brauchst Python 3.9 bis 3.13. Hast du nur eine neuere Version, installiere 3.12 dazu, auf dem Mac zum Beispiel mit <code>brew install python@3.12</code>.",
+    "guide.source.run":
+      'Lade die <a href="https://git.thelastshelf.org/thelastshelf/lastshelf/releases/latest">.tar.gz</a> herunter, öffne in dem Ordner ein Terminal und gib das ein. Der erste Start dauert etwas länger.',
+    "guide.source.open":
+      "Die App öffnet sich im Browser unter <code>http://127.0.0.1:8765</code>. Mit Strg + C im Terminal beendest du sie.",
   },
   pt: {
     "preservation.p":
@@ -278,6 +336,35 @@ addTexts({
     "accounts.title": "Contas do mês",
     "accounts.total": "Total por mês",
     "accounts.covered": "Este mês está coberto em {p} %",
+    "guide.docker": "Instalar com Docker",
+    "guide.docker.files": "Crie uma pasta e baixe os dois arquivos de configuração.",
+    "guide.docker.password":
+      "Abra <code>.env</code> e troque <code>change-this-password</code> pela sua própria senha. Deixe <code>QBIT_PASSWORD</code> vazio: o app baixa sozinho.",
+    "guide.docker.start": "Inicie.",
+    "guide.docker.open":
+      "Abra <code>http://SEU-SERVIDOR:8765</code>. O usuário é <code>lastshelf</code>, com a senha que você escolheu.",
+    "guide.docker.safety":
+      "Use em casa ou por VPN. Não abra a porta 8765 para a internet: a conexão não é criptografada.",
+    "guide.docker.arm":
+      "Raspberry Pi, Apple Silicon ou outro computador ARM? A imagem pronta é só para Intel e AMD, então construa a sua. Execute isto no lugar do passo 1 e, no passo 3, use docker compose up -d --build.",
+    "guide.docker.trouble":
+      "Não inicia? O primeiro comando mostra o motivo. Se aparecer “Permission denied”, execute o segundo no Linux e inicie de novo.",
+    "guide.docker.update":
+      "Para atualizar depois, execute isto. Em ARM, execute git pull e repita o passo 3.",
+    "guide.windows": "Instalar no Windows",
+    "guide.windows.download":
+      'Baixe o <a href="https://git.thelastshelf.org/thelastshelf/lastshelf/releases/latest">LastShelf.exe</a> e clique duas vezes.',
+    "guide.windows.warning":
+      "O Windows pode avisar, porque o arquivo não é assinado. Compare a impressão digital mais abaixo, em “Confira seu download”. Se for igual, escolha “Mais informações” e “Executar assim mesmo”.",
+    "guide.windows.open":
+      "O app abre no seu navegador. O ícone fica ao lado do relógio: para fechar, clique nele com o botão direito e escolha sair.",
+    "guide.source": "Instalar no macOS ou Linux",
+    "guide.source.python":
+      "Você precisa do Python 3.9 a 3.13. Se só tiver um mais novo, adicione o 3.12, por exemplo com <code>brew install python@3.12</code> no Mac.",
+    "guide.source.run":
+      'Baixe o <a href="https://git.thelastshelf.org/thelastshelf/lastshelf/releases/latest">.tar.gz</a>, abra um terminal nessa pasta e execute isto. A primeira vez demora um pouco mais.',
+    "guide.source.open":
+      "O app abre no navegador em <code>http://127.0.0.1:8765</code>. Pressione Ctrl + C no terminal para parar.",
   },
   en: {
     "stats.one": "of torrents are shared by just one person.",
