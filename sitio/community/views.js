@@ -25,8 +25,18 @@ function hueOf(nickname) {
   for (const letter of String(nickname)) sum = (sum * 31 + letter.codePointAt(0)) % 360;
   return sum;
 }
-const avatar = (nickname) =>
-  `<span class="avatar" aria-hidden="true" style="--hue:${hueOf(nickname)}">${esc([...String(nickname || "?")][0].toUpperCase())}</span>`;
+/**
+ * The picture of a person: their photo if they have one, over their initial and colour.
+ * The catalog sends no photos yet. When it does, `avatar` has to be a path on the catalog itself (/api/…):
+ * a picture on someone else's server would tell them who reads each thread.
+ */
+function avatar(person, size = "") {
+  const photo = /^\/api\//.test(person.avatar || "")
+    ? `<img src="${esc(API + person.avatar)}" alt="" loading="lazy" onerror="this.remove()">`
+    : "";
+  const initial = [...String(person.apodo || "?")][0].toUpperCase();
+  return `<span class="avatar ${size}" aria-hidden="true" style="--hue:${hueOf(person.apodo)}">${esc(initial)}${photo}</span>`;
+}
 const nameTag = (nickname) =>
   `<span class="nickname" style="--hue:${hueOf(nickname)}">${esc(nickname)}</span>`;
 
@@ -35,6 +45,12 @@ function roleBadge(role) {
   const label = esc(t(role === "admin" ? "role.admin" : "role.mod"));
   return `<span class="role-badge" tabindex="0" role="img" aria-label="${label}" data-role="${label}">${ICON_SHIELD}</span>`;
 }
+
+/** Picture, name and a line below. Everything goes in as HTML except the person. */
+const personCard = (person, { detail, badge = "", size = "" }) => `<span class="person-card">
+  ${avatar(person, size)}
+  <span class="person-text"><span class="person-name">${nameTag(person.apodo)}${badge}</span><small>${detail}</small></span>
+</span>`;
 
 const UNITS = [
   ["year", 31536000],
@@ -102,7 +118,7 @@ function threadRow(thread, showCategory) {
     thread.cerrado && esc(t("closed")),
   ];
   return `<div class="thread">
-    ${avatar(thread.apodo)}
+    ${avatar(thread)}
     <div>
       ${thread.fijado ? pinIcon() : ""}<a href="#/t/${Number(thread.id)}">${esc(thread.titulo)}</a>
       <div class="meta">${meta.filter(Boolean).join(" · ")}</div>
@@ -151,7 +167,7 @@ function actionsView(comment, canReply) {
 
 function commentView(comment, { className = "", canReply = false } = {}) {
   return `<article class="comment ${className}" data-id="${Number(comment.id)}">
-    ${avatar(comment.apodo)}
+    ${avatar(comment)}
     <div>
       <div class="byline">
         ${nameTag(comment.apodo)}
@@ -238,7 +254,7 @@ function noticeView(notice) {
     ? `<a href="#/t/${Number(notice.hilo)}">${esc(notice.titulo)}</a>`
     : `<a href="#/book/${esc(notice.md5)}">${esc(t("notices.on_book"))}</a>`;
   return `<article class="comment">
-    ${avatar(notice.apodo)}
+    ${avatar(notice)}
     <div>
       <div class="byline">${nameTag(notice.apodo)} ${timeAgo(notice.creado)} ${where}</div>
       <div class="body">${esc(notice.texto)}</div>
@@ -262,25 +278,37 @@ const joinView = () => `${closeButton()}
   <h2>${esc(t("join"))}</h2>
   <p>${esc(t("join.p"))}</p>
   <form data-form="join" novalidate>
-    <input class="field" name="identity" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="${esc(t("nickname_or_token"))}" placeholder="${esc(t("nickname_or_token"))}">
+    <input class="field" name="identity" autofocus autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="${esc(t("nickname_or_token"))}" placeholder="${esc(t("nickname_or_token"))}">
     <div class="dialog-buttons"><button class="button primary">${esc(joinLabel(""))}</button></div>
   </form>`;
 
-const accountView = (unread, token, showToken) => `${closeButton()}
-  <h2>${esc(t("hello", { a: ME.apodo }))}</h2>
-  <p>${num(ME.comentarios)} ${esc(t("comments"))} · ${num(ME.reportes)} ${esc(t("reports"))}</p>
-  <a href="#/notices" data-action="close">${esc(unread ? t("notices.new", { n: unread }) : t("notices"))}</a>
-  <label><input type="checkbox" id="show-on-board" ${ME.ranking ? "checked" : ""}> ${esc(t("show_on_board"))}</label>
-  <details ${showToken ? "open" : ""}>
-    <summary>${esc(t("show_token"))}</summary>
-    <p>${esc(t("your_token"))}</p>
-    <div class="mono token">${esc(token)}</div>
-    <div class="dialog-buttons">
-      <button class="button small danger" data-action="deleteAccount">${esc(t("delete_account"))}</button>
-      <button class="button small" data-action="copyToken">${esc(t("copy"))}</button>
-    </div>
-  </details>
-  <div class="dialog-buttons"><button class="button" data-action="signOut">${esc(t("sign_out"))}</button></div>`;
+const unreadBadge = (unread) => (unread ? `<span class="unread">${num(unread)}</span>` : "");
+
+/** What the account button of the sidebar shows. */
+const accountButtonView = (unread) =>
+  ME
+    ? personCard(ME, { detail: esc(unread ? t("notices.new", { n: unread }) : t("my_account")) })
+    : esc(t("enter"));
+
+function accountView(unread, token, showToken) {
+  const activity = `${num(ME.comentarios)} ${esc(t("comments"))} · ${num(ME.reportes)} ${esc(t("reports"))}`;
+  return `${closeButton()}
+  <h2 class="account-title" tabindex="-1" autofocus>${personCard(ME, { detail: activity, badge: roleBadge(ME.rol), size: "large" })}</h2>
+  <div class="account-rows">
+    <a href="#/notices" data-action="close">${esc(t("notices"))} ${unreadBadge(unread)}</a>
+    <label>${esc(t("show_on_board"))} <input type="checkbox" class="switch" id="show-on-board" ${ME.ranking ? "checked" : ""}></label>
+    <details ${showToken ? "open" : ""}>
+      <summary>${esc(t("show_token"))}</summary>
+      <p>${esc(t("your_token"))}</p>
+      <div class="mono token">${esc(token)}</div>
+      <div class="dialog-buttons"><button class="button small" data-action="copyToken">${esc(t("copy"))}</button></div>
+    </details>
+  </div>
+  <div class="dialog-buttons account-exit">
+    <button class="link danger" data-action="deleteAccount">${esc(t("delete_account"))}</button>
+    <button class="button small" data-action="signOut">${esc(t("sign_out"))}</button>
+  </div>`;
+}
 
 const questionView = ({ title, submit, withText, danger }) => `<form method="dialog">
   <h3>${esc(title)}</h3>

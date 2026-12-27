@@ -15,6 +15,22 @@
 .sidebar .button {
   width: 100%;
 }
+#account-button.signed-in {
+  justify-content: flex-start;
+  padding: 10px 12px;
+}
+.unread {
+  flex: none;
+  min-width: 22px;
+  padding: 2px 7px;
+  border-radius: 11px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font:
+    600 13px/18px system-ui,
+    sans-serif;
+  text-align: center;
+}
 .categories {
   display: grid;
   gap: 2px;
@@ -62,8 +78,51 @@
   border-radius: 50%;
   background: oklch(0.47 0.13 var(--hue));
   color: #fff;
-  font-weight: 600;
-  font-size: 16px;
+  font:
+    600 16px/1 system-ui,
+    sans-serif;
+  position: relative;
+  overflow: hidden;
+}
+.avatar img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.avatar.large {
+  width: 60px;
+  height: 60px;
+  font-size: 26px;
+}
+.person-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  text-align: left;
+}
+.person-text {
+  min-width: 0;
+  line-height: 1.35;
+}
+.person-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.person-name .nickname {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.person-card small {
+  display: block;
+  color: var(--muted);
+  font:
+    14px/1.4 system-ui,
+    sans-serif;
 }
 .nickname {
   color: oklch(var(--name-lightness) 0.13 var(--hue));
@@ -329,6 +388,74 @@
   justify-content: flex-end;
   gap: 8px;
   margin-top: 16px;
+}
+.account-title {
+  margin: 0 0 22px;
+  font-size: 24px;
+}
+.account-title:focus {
+  outline: none;
+}
+.dialog .account-rows > * {
+  margin: 0;
+  padding: 13px 0;
+  border-top: 1px solid var(--line);
+  font-size: 16px;
+}
+.account-rows > a,
+.account-rows > label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+.account-rows > a:hover {
+  color: var(--accent);
+}
+.account-rows summary {
+  cursor: pointer;
+}
+.account-exit {
+  justify-content: space-between;
+  margin-top: 0;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.switch {
+  appearance: none;
+  flex: none;
+  position: relative;
+  width: 40px;
+  height: 24px;
+  margin: 0;
+  border-radius: 12px;
+  background: var(--border);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.switch::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.15s;
+}
+.switch:checked {
+  background: var(--accent);
+}
+.switch:checked::before {
+  transform: translateX(16px);
+}
+.link.danger {
+  color: var(--bad);
+  font-size: 15px;
 }
 .button.danger {
   border-color: var(--bad);
