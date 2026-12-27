@@ -1323,9 +1323,13 @@ def _finish_blocks(qb=None):
         else:
             ids = {i for i, _ in want}
             every = list(range(len(files)))
-            qb.priority(h, [i for i in every if i not in ids], 0)
-            qb.priority(h, [i for i in every if i in ids], 1)
-            qb.start(h)
+            try:
+                qb.priority(h, [i for i in every if i not in ids], 0)
+                qb.priority(h, [i for i in every if i in ids], 1)
+                qb.start(h)
+            except urllib.error.HTTPError:  # without choosing, it would download all of it: stopped, and we try again later
+                qb.stop(h)
+                continue
         del pending[h]
     save_json("donaciones_pendientes.json", pending)
     return len(pending)
@@ -2060,6 +2064,7 @@ def _my_books(quick=False):
 # The list already made: My Books opens at once with this and is brought up to date behind the scenes.
 _LIST = {"json": None, "firma": None, "v": 0, "t": 0, "hilo": None, "hechos": 0, "total": 0, "step": "read"}
 _LIST_LOCK = threading.Lock()
+_LISTS = threading.Lock()  # lists.json is read, changed and saved in one go
 
 
 def _publish_list(books, warnings):
@@ -2199,6 +2204,10 @@ BOOK_CSP = "default-src 'self' data:; script-src 'none'; object-src 'none'; styl
 
 class Local(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
+
+    def handle(self):
+        with contextlib.suppress(ConnectionError):  # the page went away before the answer: nothing is wrong
+            super().handle()
 
     def log_message(self, *a):
         pass
@@ -2445,15 +2454,16 @@ class Local(BaseHTTPRequestHandler):
             if u.path.startswith("/api/c/") and u.path != "/api/c/registro":
                 return self.respond(community(u.path, b))
             if u.path == "/api/listas":
-                lists = read_json("listas.json", {"quiero": {}, "no_quiero": {}})
                 md5, listing = str(b.get("md5") or "").lower(), b.get("lista")
                 if not re.fullmatch(r"[0-9a-f]{32}", md5):
                     raise ValueError("md5: 32 caracteres hexadecimales")
-                for k in ("quiero", "no_quiero"):
-                    lists.setdefault(k, {}).pop(md5, None)
-                if b.get("accion") != "quitar" and listing in ("quiero", "no_quiero"):
-                    lists[listing][md5] = b.get("desc", "")
-                save_json("listas.json", lists)
+                with _LISTS:  # two changes at once: neither is lost
+                    lists = read_json("listas.json", {"quiero": {}, "no_quiero": {}})
+                    for k in ("quiero", "no_quiero"):
+                        lists.setdefault(k, {}).pop(md5, None)
+                    if b.get("accion") != "quitar" and listing in ("quiero", "no_quiero"):
+                        lists[listing][md5] = b.get("desc", "")
+                    save_json("listas.json", lists)
                 return self.respond(lists)
             if u.path == "/api/reglas":
                 rules = {k: b.get(k) or [] for k in ("incluir", "excluir", "siempre")}

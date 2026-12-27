@@ -97,7 +97,7 @@ async function noQuieroExtra(id) {
   const x = porId(id); if (!x || !md5Mis(x)) return;
   const l = x.libro || {}, nombre = l.titulo || x.archivo;
   if (!(await confirmar(t("p.m.no.conf", {n: nombre})))) return;
-  try { LISTAS = await api("/api/lists", {md5: md5Mis(x), lista: "no_quiero", accion: "poner", desc: [nombre, l.autor].filter(Boolean).join(" — ").slice(0, 120)}); }
+  try { await setList(md5Mis(x), "no_quiero", true, [nombre, l.autor].filter(Boolean).join(" — ").slice(0, 120)); }
   catch (e) { return aviso(e.message); }
   aviso(t("p.ok.no")); pintarMis(true);
 }

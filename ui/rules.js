@@ -59,6 +59,7 @@ async function cargarCoinciden() {
 function filasCoinciden() {
   const {plan, libreria} = COINCIDEN, quiero = new Set(Object.keys(LISTAS.quiero).map(m => m.toLowerCase()));
   const no = new Set(Object.keys(LISTAS.no_quiero).map(m => m.toLowerCase()));
+  if (plan.desactualizado) return [];  // made with other rules or lists: those books may no longer match
   return Object.entries(plan.libros || {}).filter(([m]) => !quiero.has(m) && !no.has(m)).map(([md5, p]) => {
     const x = libreria[md5], l = x?.libro || {};
     return {md5, p, x, titulo: l.titulo || (x ? x.archivo.replace(/\.[^.]+$/, "") : ""), autor: l.autor || "", bytes: p.bytes || x?.tamano || 0};
@@ -86,7 +87,7 @@ $("#t-r-libros").addEventListener("click", async e => {
   const b = e.target.closest("[data-no-coincide]"); if (!b) return;
   const f = filasCoinciden().find(x => x.md5 === b.dataset.noCoincide); if (!f) return;
   b.disabled = true;
-  try { LISTAS = await api("/api/lists", {md5: f.md5, lista: "no_quiero", accion: "poner", desc: [f.titulo, f.autor].filter(Boolean).join(" — ").slice(0, 120) || f.md5}); }
+  try { await setList(f.md5, "no_quiero", true, [f.titulo, f.autor].filter(Boolean).join(" — ").slice(0, 120) || f.md5); }
   catch (err) { b.disabled = false; return aviso(err.message); }
   aviso(t("p.ok.no")); pintarCoinciden();
 });

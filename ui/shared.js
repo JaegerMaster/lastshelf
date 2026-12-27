@@ -149,6 +149,7 @@ const MSG = [
 ].map(([p, en, pt]) => [new RegExp(p), {en, pt}]);
 // Mensajes que ya llegan en inglés (servidor del catálogo): se traducen a es/pt. [regex, es, pt]
 const MSG_EN = [
+  [/^  ! (.+): qBittorrent did not let us choose its files \(error (\d+)\), so it was stopped\.$/, "  ! $1: qBittorrent no dejó elegir sus archivos (error $2), así que quedó detenido.", "  ! $1: o qBittorrent não deixou escolher os arquivos (erro $2), então ficou parado."],
   [/^Can't find the folder (.+)$/, "No encuentro la carpeta $1", "Não encontro a pasta $1"],
   [/^There are more than ([\d.,]+) files in your folders; showing the first ones\.$/, "Hay más de $1 archivos en tus carpetas; muestro los primeros.", "Há mais de $1 arquivos nas suas pastas; mostro os primeiros."],
   [/^too many requests in a row: wait a moment$/, "demasiadas peticiones seguidas: espera un momento", "muitas requisições seguidas: espere um pouco"],
@@ -176,7 +177,25 @@ function trMsg(linea) {
   return linea;
 }
 const trLog = l => (l || []).map(trMsg).join("\n");
+let CHANGES = 0;  // goes up when something is changed from this page: an answer asked for before that is already old
 async function api(ruta, cuerpo) {
+  if (cuerpo === undefined) return call(ruta);
+  CHANGES++;
+  try { return await call(ruta, cuerpo); } finally { CHANGES++; }
+}
+/* «Want» and «Don't want»: the page changes right away and the app is told afterwards, one change at a time */
+let SENDING = 0, listQueue = Promise.resolve();
+function setList(md5, list, on, desc = "") {
+  const next = {quiero: {...LISTAS.quiero}, no_quiero: {...LISTAS.no_quiero}}, turn = setList.last = (setList.last || 0) + 1;
+  delete next.quiero[md5]; delete next.no_quiero[md5];
+  if (on) next[list][md5] = desc;
+  LISTAS = next; SENDING++; CHANGES++;
+  const sent = listQueue.then(() => api("/api/lists", {md5, lista: list, accion: on ? "poner" : "quitar", desc}));
+  listQueue = sent.catch(() => {});
+  return sent.then(saved => { if (turn === setList.last) LISTAS = saved; },
+    async e => { LISTAS = await api("/api/lists").catch(() => LISTAS); throw e; }).finally(() => { SENDING--; CHANGES++; });
+}
+async function call(ruta, cuerpo) {
   const r = await fetch(ruta, cuerpo === undefined ? {} : {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(cuerpo)});
   const j = await r.json().catch(() => ({error: r.statusText || "?"}));
   if (!r.ok || j.error) throw new Error(trMsg(j.error || r.statusText));

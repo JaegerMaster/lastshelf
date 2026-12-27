@@ -209,9 +209,9 @@ document.addEventListener("click", async e => {
   const b = e.target.closest("[data-lista]");
   if (b) {
     const ya = LISTAS[b.dataset.lista][b.dataset.md5] !== undefined;
-    try { LISTAS = await api("/api/lists", {md5: b.dataset.md5, lista: b.dataset.lista, accion: ya ? "quitar" : "poner", desc: JSON.parse(b.dataset.desc)}); }
-    catch (err) { return aviso(err.message); }
-    repintarBotones();
+    const saved = setList(b.dataset.md5, b.dataset.lista, !ya, JSON.parse(b.dataset.desc)); repintarBotones();
+    if (enDescargas()) paintD();
+    try { await saved; } catch (err) { repintarBotones(); return aviso(err.message); }
     if (ya) aviso(t("aviso.quitado"));
     else if (b.dataset.lista === "quiero") avisoIr(t("p.ok.quiero"), t("p.descargas"), "#download");
     else aviso(t("p.ok.no"));

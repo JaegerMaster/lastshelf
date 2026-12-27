@@ -19,39 +19,75 @@ const GB = 1024 ** 3;
 const tn = (k, n, v) => t(n === 1 && TXT.es[k + ".1"] ? k + ".1" : k, {n: miles(n), ...v});  // singular si hay clave «.1»
 const suma = (xs, f) => xs.reduce((a, x) => a + (+f(x) || 0), 0);
 const enDescargas = () => location.hash.slice(1).split(/[/?]/)[0] === "download";
-let D = {lista: "quiero", max: "", rodajas: false, agrupa: true, abiertos: new Map(), gb: null, adop: [], tLib: 0, tarea: null};
+let D = {lista: "quiero", max: "", rodajas: false, agrupa: true, abiertos: new Map(), gb: null, adop: [], tarea: null};
 let DD = null;  // datos de la última lectura
 
 async function abrirDescargar() {
-  if (!DD) $("#d-llamada").innerHTML = cargandoHtml("cargando");
+  if (FAST) paintD(); else $("#d-llamada").innerHTML = cargandoHtml("cargando");
   await refrescarD(true);
   if (!enDescargas()) return;  // te fuiste mientras cargaba: sin sondeo huérfano
   clearInterval(tSondeo);
-  tSondeo = setInterval(() => refrescarD(false), 5000);
+  tSondeo = setInterval(() => { if (!refrescarD.on) refrescarD(false); }, 5000);
   if (!D.adop.length) cargarAdoptar(false);
 }
+/* What can take seconds (qBittorrent, My Books, the pieces you keep) is asked for on its own. The page shows right away
+   what the app knows, and completes itself when each answer arrives. */
+const SLOW = {
+  qbit: {url: "/api/qbit/status", every: 4000, failed: e => ({error: e.message})},
+  lib: {url: "/api/library", every: 30000, failed: () => ({libros: []})},
+  mias: {url: "/api/my-pieces", every: 30000, failed: () => ({torrents: []})}};
+let FAST = null;
+const usesQbit = () => !MOTOR_PROPIO || !!(METODO && METODO.qbit_usado && METODO.qbit && METODO.qbit.ok);
+async function askSlow(k, now) {
+  const s = SLOW[k];
+  if (s.busy) { s.again ||= now; return; }
+  if (!now && Date.now() - (s.t || 0) < s.every) return;
+  s.busy = true; s.again = false;
+  const before = CHANGES, v = await api(s.url).catch(s.failed), old = before !== CHANGES;
+  s.busy = false; s.t = Date.now();
+  if (!old || s.v === undefined) s.v = v;
+  if (k === "qbit" && usesQbit()) marcarQbit(!v.error, v.version);
+  if (enDescargas()) { paintD(); if (old || s.again) askSlow(k, true); }
+}
+// a torrent you just removed goes away now, not when qBittorrent answers
+function dropTorrent(btih) {
+  const other = x => (x.hash || x.btih).toLowerCase() !== btih.toLowerCase();
+  if (SLOW.qbit.v?.torrents) SLOW.qbit.v.torrents = SLOW.qbit.v.torrents.filter(other);
+  if (FAST?.piezas?.torrents) FAST.piezas.torrents = FAST.piezas.torrents.filter(other);
+}
 async function refrescarD(todo) {
-  await revisarMetodo();
-  const conQbit = !MOTOR_PROPIO || !!(METODO && METODO.qbit_usado && METODO.qbit && METODO.qbit.ok);
-  todo = todo || !DD || Date.now() - D.tLib > 30000;  // Mis libros y Lo que guardo pesan más: cada 30 s
-  const [listas, plan, tarea, piezas, qbit, lib, mias, cfg] = await Promise.all([
-    api("/api/lists").catch(() => LISTAS), api("/api/plan").catch(() => ({})), api("/api/task").catch(() => ({})),
-    api("/api/pieces").catch(() => null), conQbit ? api("/api/qbit/status").catch(e => ({error: e.message})) : null,
-    todo ? api("/api/library").catch(() => ({libros: []})) : DD.libRaw, todo ? api("/api/my-pieces").catch(() => ({torrents: []})) : DD.mias,
-    DD ? DD.cfg : api("/api/config").catch(() => ({}))]);
-  if (todo) D.tLib = Date.now();
-  if (qbit && !qbit.error) marcarQbit(true, qbit.version); else if (qbit) marcarQbit(false);
-  LISTAS = listas;
-  const porMd5 = {};
-  for (const x of lib.libros || []) { const m = (x.libro?.md5 || x.md5_calc || "").toLowerCase(); if (m && !porMd5[m]) porMd5[m] = x; }
-  DD = {listas, plan: plan || {}, tarea: tarea || {}, piezas, qbit, libRaw: lib, lib: porMd5, mias, cfg, ...torrentsD(piezas, qbit, lib)};
+  if (refrescarD.on) refrescarD.again = true;
+  else refrescarD.on = (async () => {
+    try { do { refrescarD.again = false; await readD(); } while (refrescarD.again); } finally { refrescarD.on = null; }
+  })();
+  if (usesQbit()) askSlow("qbit", todo);
+  askSlow("lib", todo); askSlow("mias", todo);
+  return refrescarD.on;
+}
+async function readD() {
+  const own = MOTOR_PROPIO, asked = revisarMetodo().then(() => { if (own !== MOTOR_PROPIO && enDescargas()) refrescarD(true); });
+  if (!localStorage.getItem("metodo")) await asked;  // the first time we do not know yet what downloads
+  let before, listas, rules, plan, tarea, piezas, cfg;
+  do {
+    before = CHANGES;
+    [listas, rules, plan, tarea, piezas, cfg] = await Promise.all([api("/api/lists").catch(() => LISTAS), api("/api/rules").catch(() => ({})), api("/api/plan").catch(() => ({})),
+      api("/api/task").catch(() => ({})), api("/api/pieces").catch(() => null), FAST ? FAST.cfg : api("/api/config").catch(() => ({}))]);
+  } while (before !== CHANGES);
+  if (!SENDING) LISTAS = listas;
+  FAST = {rules, plan: plan || {}, tarea: tarea || {}, piezas, cfg};
   if (D.gb == null) D.gb = +cfg.donar_gb || 100;
   const antes = D.tarea; D.tarea = tarea.activa ? tarea.nombre : null;
-  if (antes && !D.tarea) { D.tLib = 0; if (enDescargas()) setTimeout(() => refrescarD(true), 300); }  // acabó: volver a leer todo
-  if (!enDescargas()) return;
-  pintarLibros(); pintarDonar();
+  if (antes && !D.tarea && enDescargas()) setTimeout(() => refrescarD(true), 300);  // acabó: volver a leer todo
+  paintD();
   clearTimeout(refrescarD.rapido);
   if (tarea.activa) refrescarD.rapido = setTimeout(() => enDescargas() && refrescarD(false), 1500);
+}
+function paintD() {
+  if (!FAST) return;
+  const qbit = usesQbit() ? SLOW.qbit.v : null, lib = SLOW.lib.v || {libros: []}, porMd5 = {};
+  for (const x of lib.libros || []) { const m = (x.libro?.md5 || x.md5_calc || "").toLowerCase(); if (m && !porMd5[m]) porMd5[m] = x; }
+  DD = {...FAST, listas: LISTAS, qbit, lib: porMd5, mias: SLOW.mias.v, waiting: !SLOW.lib.v || qbit === undefined, ...torrentsD(FAST.piezas, qbit, lib)};
+  if (enDescargas()) { pintarLibros(); pintarDonar(); }
 }
 // todos los torrents (motor y qBittorrent) por btih, y cuántos archivos vecinos trajo cada uno
 function torrentsD(piezas, qbit, lib) {
@@ -74,6 +110,7 @@ function estadoLibro(f) {
   const st = (k, r, html) => ({k, r, html}), tr = f.tor, p = f.p;
   if (tr && tr.fallo) return st("fallo", 0, estado("mal", t("d.e.fallo", {e: falloD(tr)})));
   if (D.lista === "no_quiero") return st("no", 9, estado("gris", t("d.e.no")));
+  if (!f.x && !tr && DD.waiting) return st("espera", 3, `<span class="st st-gris"><span class="girando" aria-hidden="true"></span>${esc(t("d.e.espera"))}</span>`);
   if (!f.x && p && p.estado === "sin_torrent") return st("sin", 1, estado("mal", t("d.e.sin")));
   if (tr && tr.empieza && !f.x) return st("bajando", 5, estado("baja", t("d.e.empieza")));
   if (tr && bajandoT(tr) && !tr.empieza) return st("bajando", 5, `<span class="st st-baja">${ico("down")}${tam(tr.tengo, tr.quiero)}</span>`);
@@ -117,6 +154,7 @@ function llamadaD(fs) {
   const de = k => fs.filter(f => f.e.k === k), nuevos = de("nuevo"), buscando = de("buscando"), listos = de("listo"), sin = de("sin"), bajan = de("bajando");
   const plan = DD.plan, tr = DD.tarea, r = plan.resumen || {}, viejo = !!plan.desactualizado, tsBajan = [...new Set(bajan.map(f => f.tor))];
   const botonBuscar = (n, pri = true) => `<button class="btn${pri ? " pri" : ""}" type="button" data-d-buscar>${ico("search")}${esc(n ? t("d.buscar.n", {n: miles(n)}) : t("d.buscar"))}</button>`;
+  const unknown = de("espera").length;
   const botonParar = `<button class="btn" type="button" data-d-parar>${esc(t("desc.parar"))}</button>`;
   if (D.lista === "no_quiero") return aviso2("idle", t("d.ll.no.t"), t("d.ll.no.p"));
   if (tr.activa && tr.nombre === "Calcular plan") {
@@ -127,6 +165,9 @@ function llamadaD(fs) {
   const det = r.archivos ? `<button class="btn" type="button" data-d-det aria-expanded="${!!D.detAbierto}">${esc(t(D.detAbierto ? "d.detalles.no" : "d.detalles"))}</button>` : "";
   const ll = (tipo, titulo, texto, acc = "", op) => aviso2(tipo, titulo, texto, det + acc, op);
   if (tr.activa) return ll("todo", trMsg(tr.nombre), trMsg((tr.log || []).slice(-1)[0] || t("en_marcha")).trim(), botonParar, {icono: "girando"});
+  const empty = () => aviso2("idle", t("d.ll.vacia.t"), t("d.ll.vacia.p"), `<a class="btn pri" href="#search">${ico("search")}${esc(t("ir.buscar"))}</a>`);
+  const last = (tr.log || []).slice(-1)[0] || "", chosen = fs.length || (DD.rules.incluir || []).length || (DD.rules.siempre || []).length;
+  if (!chosen && (tr.fin !== "error" || /^ERROR: No has elegido nada/.test(last))) return empty();  // nothing to look for
   if (tr.fin === "error" && !D.errVisto) return ll("warn", t("d.ll.error.t"), trMsg((tr.log || []).slice(-1)[0] || "").replace(/^ERROR: /, ""), botonBuscar(0));
   // plan enorme que se baja por partes, solo (v1.4.5): su estado y el botón para pararlo o seguir
   const a = plan.auto || {}, AUTO = {downloading: ["todo", "auto.on"], full: ["warn", "auto.full"], done: ["ready", "auto.done"], stopped: ["idle", "auto.stopped"]}[a.state];
@@ -152,9 +193,10 @@ function llamadaD(fs) {
       t("d.ll.listos.p", {p: humanoE(s.piezas), t: miles(s.torrents)}), paq ? t("d.ll.paq") : "", nuevos.length ? tn("d.ll.listos.nuevos", nuevos.length) : ""].filter(Boolean).join(" ");
     return ll(aviso ? "warn" : "ready", titulo, texto, (nuevos.length ? botonBuscar(nuevos.length, false) : "") + `<button class="btn pri" type="button" data-d-bajar>${ico("down")}${esc(tn("d.bajar", s.libros))} <span class="d-peso">(${esc(humanoE(s.piezas))})</span></button>`);
   }
+  if (unknown) return ll("todo", t("d.ll.espera.t"), t("d.ll.espera.p"), "", {icono: "girando"});
   if (nuevos.length) return ll("todo", tn("d.ll.nuevos.t", nuevos.length), t("d.ll.nuevos.p"), botonBuscar(0));
   if (sin.length) return ll("warn", tn("d.ll.sin.t", sin.length), sin.length === 1 ? t("d.ll.sin.p", {t: sin[0].titulo || sin[0].md5}) : t("d.ll.sin.pn", {n: miles(sin.length)}), botonBuscar(0));
-  if (!fs.length) return ll("idle", t("d.ll.vacia.t"), t("d.ll.vacia.p"), `<a class="btn pri" href="#search">${ico("search")}${esc(t("ir.buscar"))}</a>`);
+  if (!fs.length) return empty();
   return ll("idle", t("d.ll.nada.t"), t("d.ll.nada.p", {n: miles(fs.length)}), `<a class="btn" href="#search">${ico("search")}${esc(t("ir.buscar"))}</a>`);
 }
 function resumenLibros(fs) {
@@ -323,6 +365,7 @@ function pintarDonar() {
 function pintarTablaDonar(bs = bloquesD()) {
   const id = "t-d-donar", caja = $("#" + id);
   $(".d-agrupa").hidden = !bs.length;
+  if (!bs.length && DD.waiting) { caja.innerHTML = cargandoHtml("cargando"); return; }
   if (!bs.length) { caja.innerHTML = vacioHtml("heart", esc(t("d.don.vacio"))); return; }
   const cols = [
     {k: "c", titulo: t("plan.coleccion"), orden: f => norm(f.col), html: nombreFilaDonar},
@@ -397,15 +440,15 @@ $("#p-descargar").addEventListener("click", async e => {
   if ("dAuto" in d) { b.disabled = true; try { await api("/api/plan/auto", {on: !!d.dAuto}); } catch (err) { aviso(err.message); } return refrescarD(false); }
   if ("dLog" in d) { D.log = !D.log; $("#d-log").classList.toggle("oculto", !D.log); return; }
   if (d.dQuitar) {
-    const lista = D.lista; b.disabled = true;
-    try { LISTAS = DD.listas = await api("/api/lists", {md5: d.dQuitar, lista, accion: "quitar"}); aviso(t("aviso.quitado")); } catch (err) { b.disabled = false; return aviso(err.message); }
-    return pintarLibros();
+    const saved = setList(d.dQuitar, D.lista, false); paintD();
+    try { await saved; aviso(t("aviso.quitado")); } catch (err) { aviso(err.message); }
+    return paintD();
   }
   if (d.dSoltar) {  // deja de compartir el torrent de ese libro; el archivo se queda en tu disco
     const qb = d.via === "qbit";
     if (!(await confirmar(t(qb ? "q.quitar_conf" : "motor.quitar.libros", {n: d.nombre})))) return;
     b.disabled = true;
-    try { qb ? await api("/api/qbit/remove", {hash: d.dSoltar}) : await quitarBloque(d.dSoltar); aviso(t(qb ? "q.quitado" : "d.ok.soltar")); }
+    try { qb ? await api("/api/qbit/remove", {hash: d.dSoltar}) : await quitarBloque(d.dSoltar); dropTorrent(d.dSoltar); aviso(t(qb ? "q.quitado" : "d.ok.soltar")); }
     catch (err) { b.disabled = false; return aviso(err.message); }
     return refrescarD(true);
   }
@@ -417,14 +460,14 @@ $("#p-descargar").addEventListener("click", async e => {
   if (d.dQuitarB) {
     if (!(await confirmar(t("motor.quitar.donado", {n: d.nombre})))) return;
     b.disabled = true;
-    try { await quitarBloque(d.dQuitarB); } catch (err) { b.disabled = false; return aviso(err.message); }
+    try { await quitarBloque(d.dQuitarB); dropTorrent(d.dQuitarB); } catch (err) { b.disabled = false; return aviso(err.message); }
     return refrescarD(false);
   }
   if (d.dPararG) {
     const g = gruposD(bloquesD()).find(x => x.col === d.dPararG); if (!g || !g.donados.length) return;
     if (!(await confirmar(t("d.don.parar.conf", {n: miles(g.donados.length), c: g.col})))) return;
     b.disabled = true;
-    for (const x of g.donados) { try { x.via === "qbit" ? await api("/api/qbit/remove", {hash: x.btih}) : await quitarBloque(x.btih); } catch (err) { aviso(err.message); } }
+    for (const x of g.donados) { try { x.via === "qbit" ? await api("/api/qbit/remove", {hash: x.btih}) : await quitarBloque(x.btih); dropTorrent(x.btih); } catch (err) { aviso(err.message); } }
     return refrescarD(false);
   }
   if ("dAdopMas" in d) { b.disabled = true; return cargarAdoptar(true); }
@@ -447,7 +490,9 @@ $("#p-descargar").addEventListener("keydown", e => { if (e.key === "Enter" && e.
 /* pares y velocidad en la cabecera, en todas las páginas (solo en tu equipo) */
 async function pintarVelCab() {
   const e = $("#vel-cab"); if (!INFO.local) return e.classList.add("oculto");
-  let v; try { v = await api("/api/transfer"); } catch (_) { return e.classList.add("oculto"); }
+  if (pintarVelCab.busy) return;  // the last one has not come back: do not pile them up
+  pintarVelCab.busy = true;
+  let v; try { v = await api("/api/transfer"); } catch (_) { return e.classList.add("oculto"); } finally { pintarVelCab.busy = false; }
   e.innerHTML = `${ico("peers")}<span class="num">${miles(v.pares)}</span><span class="vc-vel">${vel(v.bajada, v.subida)}</span>`;
   e.title = t("d.cab.tt", {p: miles(v.pares)}); e.setAttribute("aria-label", e.title); e.classList.remove("oculto");
 }

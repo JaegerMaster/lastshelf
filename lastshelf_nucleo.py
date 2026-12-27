@@ -190,9 +190,21 @@ class Rules:
 
 # ----------------------------------------------------------------------------- qBittorrent
 
+_SESSIONS = {}  # (address, user, password) -> the opener with the cookie of the last login
+
+
 class QBit:
     def __init__(self, url, user, password):
-        self.url = url.rstrip("/")
+        self.url, key = url.rstrip("/"), (url.rstrip("/"), user, password)
+        self.op = _SESSIONS.get(key)
+        if self.op:  # we are already in: logging in for every question gets us blocked
+            try:
+                self.version = self.get("/api/v2/app/version")
+                return
+            except urllib.error.HTTPError as e:
+                _SESSIONS.pop(key, None)
+                if e.code not in (401, 403):
+                    raise
         self.op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
         if user:
             # qBittorrent 4 answers "Ok." / "Fails."; qBittorrent 5 answers an empty 204 if you are in
@@ -211,6 +223,8 @@ class QBit:
                 sys.exit("qBittorrent pide usuario y contraseña: ponlos en Ajustes, o activa en qBittorrent "
                          "«Omitir autenticación para clientes en localhost».")
             raise
+        if user:
+            _SESSIONS[key] = self.op
 
     def req(self, path, data=None):
         body = urllib.parse.urlencode(data).encode() if data is not None else None
@@ -246,6 +260,14 @@ class QBit:
             except Exception:
                 pass
 
+    def stop(self, h):
+        for path in ("/api/v2/torrents/pause", "/api/v2/torrents/stop"):  # its name in qBittorrent 4 and in 5
+            try:
+                self.post(path, {"hashes": h})
+                return
+            except Exception:
+                pass
+
     def add(self, magnet, folder, category):
         d = {"urls": magnet, "category": category, "stopCondition": "MetadataReceived",
              "paused": "false", "stopped": "false"}
@@ -270,7 +292,7 @@ def add_plan(plan, qb, folder=None, category="lastshelf", max_torrents=None, wai
     v = qb.version.lstrip("v").split(".")
     if int(v[0]) < 4 or (int(v[0]) == 4 and int(v[1]) < 5):
         raise ValueError(f"Hace falta qBittorrent 4.5 o más nuevo (tienes {qb.version}).")
-    waiting, had = {}, set()
+    waiting, had, refused = {}, set(), {}
     for n, t in enumerate(ts, 1):
         h = t["btih"].lower()
         if qb.info(h) is None:
@@ -295,7 +317,7 @@ def add_plan(plan, qb, folder=None, category="lastshelf", max_torrents=None, wai
             fs = qb.files(h)
             if not fs:
                 continue
-            t = waiting.pop(h)
+            t = waiting[h]
             keys = set(t["claves"])
             ids = [f.get("index", n) for n, f in enumerate(fs)]
             names = set(t.get("nombres") or [])  # for example zlib ids in the old pilimi-zlib torrents
@@ -306,17 +328,29 @@ def add_plan(plan, qb, folder=None, category="lastshelf", max_torrents=None, wai
             yes = [i for i, f in zip(ids, fs) if t.get("contenedor") or is_mine(i, f)]
             chosen = set(yes)
             no = [i for i in ids if i not in chosen]
+            try:
+                if h not in had:
+                    if no:
+                        qb.priority(h, no, 0)  # first of all, so that nothing else downloads
+                if yes:
+                    qb.priority(h, yes, 1)
+            except urllib.error.HTTPError as e:
+                refused[h] = refused.get(h, 0) + 1
+                if refused[h] >= 3:  # without choosing, the whole torrent would be downloaded: better nothing
+                    if h not in had:
+                        qb.stop(h)
+                    del waiting[h]
+                    log(f"  ! {t['ruta'].split('/')[-1]}: qBittorrent did not let us choose its files (error {e.code}), "
+                        "so it was stopped.")
+                continue
+            del waiting[h]
             if not yes:
                 if h not in had:
-                    qb.priority(h, ids, 0)  # so that nothing downloads by accident
                     unchosen.discard(h)
                     save_unchosen(unchosen)
                 log(f"  ! {t['ruta'].split('/')[-1]}: el libro no está dentro de este torrent "
                     "(el catálogo de AA se equivoca a veces); no se baja nada de él.")
                 continue
-            if no and h not in had:
-                qb.priority(h, no, 0)
-            qb.priority(h, yes, 1)
             unchosen.discard(h)
             save_unchosen(unchosen)
             qb.start(h)
@@ -325,6 +359,9 @@ def add_plan(plan, qb, folder=None, category="lastshelf", max_torrents=None, wai
             log(f"  ok {t['ruta'].split('/')[-1]}: {len(yes):,} de {len(fs):,} archivos ({human(size)})")
         if waiting:
             time.sleep(3)
+    for h in waiting:
+        if h in refused and h not in had:
+            qb.stop(h)
     log(f"Listos: {ready:,}." + (f" Sin lista de archivos todavía: {len(waiting):,} "
         "(quedan parados; vuelve a lanzar la descarga más tarde y se completan)." if waiting else ""))
-    return ready, len(waiting)
+    return ready, len(waiting) + sum(n >= 3 for n in refused.values())
