@@ -120,30 +120,6 @@ function renderAccounts(d) {
     ${cost ? row(t("accounts.total"), usd(cost)) + bar(received, cost) + `<small>${esc(t("accounts.covered", { p: Math.min(100, Math.round((100 * received) / cost)) }))}</small>` : ""}
     ${(d.metas || []).map((m) => row(m.nombre, usd(m.juntado) + " / " + usd(m.usd)) + bar(m.juntado, m.usd) + (m.nota ? `<small>${esc(m.nota)}</small>` : "")).join("")}</div>`;
 }
-// copies what the button says, or the command beside it
-document.addEventListener("click", async (e) => {
-  const button = e.target.closest("[data-copy]");
-  if (!button) return;
-  await navigator.clipboard.writeText(
-    button.dataset.copy || button.parentElement.querySelector("code").textContent,
-  );
-  button.textContent = t("copied");
-  setTimeout(() => (button.textContent = t("copy")), 1800);
-});
-
-/** A link to a guide (#docker) also unfolds it. */
-function unfold(hash) {
-  const target = hash.length > 1 && document.getElementById(hash.slice(1));
-  if (target && target.matches("details")) target.open = true;
-  return target;
-}
-document.addEventListener("click", (e) => {
-  const link = e.target.closest('a[href^="#"]');
-  if (link) unfold(link.hash);
-});
-window.addEventListener("hashchange", () => unfold(location.hash));
-unfold(location.hash);
-
 // the search travels in the #, so it never reaches the site's logs
 $("#search-form").addEventListener("submit", (e) => {
   e.preventDefault();

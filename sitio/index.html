@@ -166,255 +166,73 @@
         </h2>
         <div class="download-row">
           <h3>Docker</h3>
-          <p>
-            <span data-t="download.docker">
-              For a server or NAS, with qBittorrent included. Set your password, then run
-            </span>
-            <code>docker compose up -d</code>
-          </p>
-          <a class="button primary" href="#docker" data-t="download.guide">Setup guide</a>
+          <p data-t="download.docker">For a server or NAS, with qBittorrent included.</p>
+          <div class="download-links">
+            <a class="button primary" href="setup/#docker" data-t="download.guide">Setup guide</a>
+          </div>
         </div>
         <div class="download-row">
           <h3>Windows</h3>
           <p data-t="download.windows">
             Nothing to install. It runs next to the clock and can update itself.
           </p>
-          <a
-            class="button"
-            href="https://git.thelastshelf.org/thelastshelf/lastshelf/releases/latest"
-            data-t="download.exe"
-            >Download .exe</a
-          >
+          <div class="download-links">
+            <a
+              class="button"
+              href="https://git.thelastshelf.org/thelastshelf/lastshelf/releases/latest"
+              data-t="download.exe"
+              >Download .exe</a
+            ><a href="setup/#windows" data-t="download.guide">Setup guide</a>
+          </div>
         </div>
         <div class="download-row">
           <h3>macOS · Linux</h3>
-          <p>
-            <span data-t="download.source">Needs Python 3.9 to 3.13. Unpack it and run</span>
-            <code>./lastshelf.sh</code>
-          </p>
-          <a
-            class="button"
-            href="https://git.thelastshelf.org/thelastshelf/lastshelf/releases/latest"
-            data-t="download.zip"
-            >Download .tar.gz</a
-          >
-        </div>
-        <details class="guide" id="docker">
-          <summary data-t="guide.docker">Set up with Docker</summary>
-          <ol>
-            <li>
-              <p data-h="guide.docker.files">Make a folder and get the two settings files.</p>
-              <div class="command">
-                <pre><code>mkdir -p lastshelf/data lastshelf/downloads &amp;&amp; cd lastshelf
-curl -O https://git.thelastshelf.org/thelastshelf/lastshelf/raw/branch/main/docker-compose.yml
-curl -o .env https://git.thelastshelf.org/thelastshelf/lastshelf/raw/branch/main/.env.example</code></pre>
-                <button class="button small" data-copy data-t="copy">Copy</button>
-              </div>
-            </li>
-            <li>
-              <p data-h="guide.docker.password">
-                Open <code>.env</code> and replace <code>change-this-password</code> with your own password.
-                Leave <code>QBIT_PASSWORD</code> empty: the app downloads by itself.
-              </p>
-              <div class="command">
-                <pre><code>nano .env</code></pre>
-                <button class="button small" data-copy data-t="copy">Copy</button>
-              </div>
-            </li>
-            <li>
-              <p data-h="guide.docker.start">Start it.</p>
-              <div class="command">
-                <pre><code>docker compose up -d</code></pre>
-                <button class="button small" data-copy data-t="copy">Copy</button>
-              </div>
-            </li>
-            <li>
-              <p data-h="guide.docker.open">
-                Open <code>http://YOUR-SERVER:8765</code>. The user is <code>lastshelf</code>, with the
-                password you chose.
-              </p>
-            </li>
-          </ol>
-          <div class="guide-note">
-            <p data-t="guide.docker.safety">
-              Use it at home or over a VPN. Don’t open port 8765 to the internet: the connection isn’t
-              encrypted.
-            </p>
-          </div>
-          <div class="guide-note">
-            <p data-t="guide.docker.arm">
-              Raspberry Pi, Apple Silicon or another ARM computer? The ready-made image is only for Intel and
-              AMD, so build it yourself. Run this instead of step 1, and in step 3 use docker compose up -d
-              --build.
-            </p>
-            <div class="command">
-              <pre><code>git clone https://git.thelastshelf.org/thelastshelf/lastshelf.git &amp;&amp; cd lastshelf
-mkdir -p data downloads &amp;&amp; cp .env.example .env</code></pre>
-              <button class="button small" data-copy data-t="copy">Copy</button>
-            </div>
-          </div>
-          <div class="guide-note">
-            <p data-t="guide.docker.trouble">
-              Doesn’t start? The first command shows why. If it says “Permission denied”, run the second one
-              on Linux and start it again.
-            </p>
-            <div class="command">
-              <pre><code>docker compose logs lastshelf</code></pre>
-              <button class="button small" data-copy data-t="copy">Copy</button>
-            </div>
-            <div class="command">
-              <pre><code>sudo chown 1000:1000 data downloads</code></pre>
-              <button class="button small" data-copy data-t="copy">Copy</button>
-            </div>
-          </div>
-          <div class="guide-note">
-            <p data-t="guide.docker.update">
-              To update later, run this. On ARM, run git pull and then step 3 again.
-            </p>
-            <div class="command">
-              <pre><code>docker compose pull &amp;&amp; docker compose up -d</code></pre>
-              <button class="button small" data-copy data-t="copy">Copy</button>
-            </div>
-          </div>
-        </details>
-        <details class="guide" id="windows">
-          <summary data-t="guide.windows">Set up on Windows</summary>
-          <ol>
-            <li>
-              <p data-h="guide.windows.download">
-                Download
-                <a href="https://git.thelastshelf.org/thelastshelf/lastshelf/releases/latest"
-                  >LastShelf.exe</a
-                >
-                and double-click it.
-              </p>
-            </li>
-            <li>
-              <p data-h="guide.windows.warning">
-                Windows may warn you, because the file isn’t signed. Compare its fingerprint below under
-                “Check your download”. If it matches, choose “More info” and “Run anyway”.
-              </p>
-            </li>
-            <li>
-              <p data-h="guide.windows.open">
-                The app opens in your browser. Its icon stays next to the clock: right-click it and choose
-                Quit to close the app.
-              </p>
-            </li>
-          </ol>
-        </details>
-        <details class="guide" id="macos-linux">
-          <summary data-t="guide.source">Set up on macOS or Linux</summary>
-          <ol>
-            <li>
-              <p data-h="guide.source.python">
-                You need Python 3.9 to 3.13. If you only have a newer one, add 3.12, for example with
-                <code>brew install python@3.12</code> on a Mac.
-              </p>
-            </li>
-            <li>
-              <p data-h="guide.source.run">
-                Download the
-                <a href="https://git.thelastshelf.org/thelastshelf/lastshelf/releases/latest">.tar.gz</a>,
-                open a terminal in that folder and run this. The first start takes a little longer.
-              </p>
-              <div class="command">
-                <pre><code>tar xzf lastshelf-*.tar.gz
-cd lastshelf-*/
-./lastshelf.sh</code></pre>
-                <button class="button small" data-copy data-t="copy">Copy</button>
-              </div>
-            </li>
-            <li>
-              <p data-h="guide.source.open">
-                The app opens in your browser at <code>http://127.0.0.1:8765</code>. Press Ctrl + C in the
-                terminal to stop it.
-              </p>
-            </li>
-          </ol>
-        </details>
-        <details>
-          <summary data-t="verify">Check your download</summary>
-          <p data-h="verify.p">
-            We build every file
+          <p data-t="download.source">Needs Python 3.9 to 3.13 and one command in the terminal.</p>
+          <div class="download-links">
             <a
-              href="https://git.thelastshelf.org/thelastshelf/lastshelf/src/branch/main/.forgejo/workflows/build.yml"
-              >in public</a
-            >
-            from the source code, and you can read
-            <a href="https://git.thelastshelf.org/thelastshelf/lastshelf/actions">the logs</a>. The
-            fingerprint of your file should match this one:
-          </p>
-          <code id="fingerprint">
-            SHA-256 LastShelf.exe · f7891c230fcd2cf543aef2a8bc6f90f29d8478a8424f8ab8217d487058bad1ab
-          </code>
-          <code>certutil -hashfile LastShelf.exe SHA256</code>
-        </details>
-        <details>
-          <summary data-t="https">Updating from 1.4.3 or older?</summary>
-          <p data-t="https.p">
-            If your app says “the secure connection (https) failed”, it has an old bug that can also break the
-            Update button. Download the latest version here by hand.
-          </p>
-        </details>
+              class="button"
+              href="https://git.thelastshelf.org/thelastshelf/lastshelf/releases/latest"
+              data-t="download.zip"
+              >Download .tar.gz</a
+            ><a href="setup/#macos-linux" data-t="download.guide">Setup guide</a>
+          </div>
+        </div>
       </section>
 
-      <section id="faq" class="wrap questions">
+      <section id="faq" class="wrap">
         <h2 data-t="faq">Questions</h2>
-        <div class="questions-list">
-          <details>
-            <summary data-t="faq.1.q">Are you part of Anna's Archive, LibGen or Z-Library?</summary>
+        <div class="answers">
+          <div>
+            <h3 data-t="faq.1.q">Are you part of Anna's Archive, LibGen or Z-Library?</h3>
             <p data-t="faq.1.a">
               No, we’re independent and don’t speak for any library. We only use the metadata and torrent
               lists they made public.
             </p>
-          </details>
-          <details>
-            <summary data-t="faq.2.q">Do you host any books?</summary>
+          </div>
+          <div>
+            <h3 data-t="faq.2.q">Do you host any books?</h3>
             <p data-t="faq.2.a">
               No. Our servers only hold the catalog, which lists titles, authors and the torrent each file is
               in. People send each other the books over BitTorrent.
             </p>
-          </details>
-          <details>
-            <summary data-t="faq.3.q">Can people see my IP address?</summary>
+          </div>
+          <div>
+            <h3 data-t="faq.3.q">Can people see my IP address?</h3>
             <p data-t="faq.3.a">
               Yes. The people you download from and share with can see it, as with any torrent. You may want a
               VPN, depending on where you live. You are responsible for what you download.
             </p>
-          </details>
-          <details>
-            <summary data-t="faq.4.q">What does the app send, and to whom?</summary>
-            <div data-h="faq.4.a">
-              <p>By default, it only talks to our catalog and our site:</p>
-              <ul>
-                <li>Your searches. The catalog keeps no IP addresses.</li>
-                <li>The hashes of your files, to show their titles and covers.</li>
-                <li>
-                  Your rules and your lists of books you want and don't want, when you ask for a download
-                  plan. They are not saved.
-                </li>
-                <li>A check for new versions.</li>
-              </ul>
-              <p>
-                If you use Donate space, it also sends which torrents Last Shelf handles, but not the rest of
-                your qBittorrent (before 1.4.9, it did).
-              </p>
-              <p>
-                If you turn on anonymous stats, it sends every 30 minutes how much you share, which torrent
-                pieces you hold and which files match the catalog, with a random id.
-              </p>
-            </div>
-          </details>
-          <details>
-            <summary data-t="faq.5.q">Can I trust the .exe?</summary>
-            <p data-t="faq.5.a">
-              You can check it yourself. We build it in public from the open source code and publish its
-              fingerprint. It doesn’t need admin rights or install any services. Windows may warn about an
-              unknown publisher because we haven’t signed it yet. If you’d rather not run it, use the Python
-              version or Docker. To remove it, delete its folder and %LOCALAPPDATA%\TheLastShelf.
+          </div>
+          <div>
+            <h3 data-t="faq.4.q">What does the app send, and to whom?</h3>
+            <p>
+              <span data-t="faq.4.short"
+                >Besides BitTorrent, it only talks to our catalog and our site. Anonymous stats are off until
+                you turn them on.</span
+              >
+              <a href="setup/#privacy" data-t="faq.4.more">See everything it sends</a>
             </p>
-          </details>
+          </div>
         </div>
       </section>
 

@@ -12,8 +12,10 @@ const API = ((q) =>
 const REPO = "https://git.thelastshelf.org/thelastshelf/lastshelf";
 
 const T = {
-  en: {},
+  en: { copy: "Copy", copied: "Copied" },
   es: {
+    copy: "Copiar",
+    copied: "Copiado",
     "nav.search": "Buscar",
     "nav.map": "Mapa",
     "nav.community": "Comunidad",
@@ -27,6 +29,8 @@ const T = {
     "footer.thanks": "Gracias a esas bibliotecas y a toda la gente que comparte.",
   },
   de: {
+    copy: "Kopieren",
+    copied: "Kopiert",
     "nav.search": "Suche",
     "nav.map": "Karte",
     "nav.community": "Community",
@@ -40,6 +44,8 @@ const T = {
     "footer.thanks": "Danke an diese Bibliotheken und an alle, die teilen.",
   },
   pt: {
+    copy: "Copiar",
+    copied: "Copiado",
     "nav.search": "Buscar",
     "nav.map": "Mapa",
     "nav.community": "Comunidade",
@@ -157,3 +163,13 @@ document.querySelectorAll(".menu a").forEach((a) => {
 });
 // links glide only once the page is there: on the way in, it would miss the #section because the page still grows
 addEventListener("load", () => document.documentElement.classList.add("loaded"));
+// copies what the button says, or the command beside it
+document.addEventListener("click", async (e) => {
+  const button = e.target.closest("[data-copy]");
+  if (!button) return;
+  await navigator.clipboard.writeText(
+    button.dataset.copy || button.parentElement.querySelector("code").textContent,
+  );
+  button.textContent = t("copied");
+  setTimeout(() => (button.textContent = t("copy")), 1800);
+});

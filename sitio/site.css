@@ -356,18 +356,22 @@ select,
   gap: 4px 22px;
   border-bottom: 1px solid var(--line);
 }
-.tabs button {
+.tabs button,
+.tabs a {
   background: none;
   border: 0;
   border-bottom: 2px solid transparent;
   margin-bottom: -1px;
   padding: 10px 0;
   color: var(--muted);
+  text-decoration: none;
 }
-.tabs button:hover {
+.tabs button:hover,
+.tabs a:hover {
   color: var(--ink);
 }
-.tabs button.on {
+.tabs button.on,
+.tabs a[aria-current] {
   color: var(--ink);
   border-color: var(--accent);
   font-weight: 600;
