@@ -27,53 +27,32 @@
     <main class="wrap">
       <h1 data-t="title">Every torrent, today</h1>
       <p class="sub" data-t="intro">
-        Each square is a public library torrent. Its colour shows how many people share it today, and a ring
-        means someone using The Last Shelf keeps part of it. Click a square for details.
+        Every collection is a bookcase and every torrent is a book. The rarest come first. Click one to see
+        what we know about it.
       </p>
-      <p class="jumps">
-        <a class="button small" href="#urgent" data-t="urgent.title">Most urgent</a>
-        <a class="button small" href="#time" data-t="jump.days">Day by day</a>
-        <a class="button small" href="#shelf" data-t="jump.collections">Collections</a>
-        <a class="button small" href="../guardians/" data-t="jump.guardians">Who keeps the most</a>
-      </p>
-      <div class="figures" id="figures"></div>
-      <div class="legend">
-        <span>
-          <i style="background: var(--c0)"></i>
-          <span data-t="seeders.0">nobody seeds it</span>
-        </span>
-        <span>
-          <i style="background: var(--c1)"></i>
-          <span data-t="seeders.1">1 seeder</span>
-        </span>
-        <span>
-          <i style="background: var(--c2)"></i>
-          <span data-t="seeders.2">2–3</span>
-        </span>
-        <span>
-          <i style="background: var(--c3)"></i>
-          <span data-t="seeders.4">4–10</span>
-        </span>
-        <span>
-          <i style="background: var(--c4)"></i>
-          <span data-t="seeders.10">more than 10</span>
-        </span>
-        <span class="ring">
-          <i></i>
-          <span data-t="kept_ring">kept by The Last Shelf users</span>
+      <div class="filters" id="filters"></div>
+      <div class="library" id="library" hidden>
+        <div class="library-bar">
+          <select id="go-to" aria-labelledby="go-to-label"></select>
+          <span id="go-to-label" hidden data-t="go_to">Go to a collection</span>
+          <span class="hint" data-t="hint">
+            Click a bookcase to walk up to it. Drag to move, pinch or Ctrl + scroll to zoom.
+          </span>
+          <div class="zoom">
+            <button class="button small" id="zoom-out" aria-labelledby="zoom-out-label">−</button>
+            <button class="button small" id="zoom-in" aria-labelledby="zoom-in-label">+</button>
+            <button class="button small" id="zoom-all" data-t="zoom_all">See all</button>
+            <span id="zoom-out-label" hidden data-t="zoom_out">Zoom out</span>
+            <span id="zoom-in-label" hidden data-t="zoom_in">Zoom in</span>
+          </div>
+        </div>
+        <canvas id="map" tabindex="0" role="application" aria-labelledby="map-label"></canvas>
+        <span id="map-label" hidden data-t="map_label">
+          Library of torrents. Arrows move, plus and minus zoom, Enter opens a torrent.
         </span>
       </div>
-      <div class="controls">
-        <label>
-          <input type="checkbox" id="kept-only" />
-          <span data-t="kept_only">Only torrents with kept blocks</span>
-        </label>
-        <span id="checked-at"></span>
-      </div>
-      <div>
-        <canvas id="map" height="10"></canvas>
-        <div class="loading" id="loading" data-t="loading">Loading the map…</div>
-      </div>
+      <div class="loading" id="loading" data-t="loading">Opening the library…</div>
+      <p class="sub totals" id="totals"></p>
       <section class="section" id="urgent">
         <h2 data-t="urgent.title">Most urgent</h2>
         <p class="sub" data-t="urgent.p">
@@ -117,6 +96,7 @@
       <div class="panel" id="panel"></div>
     </main>
     <div class="tooltip" id="tooltip"></div>
+    <script src="library.js"></script>
     <script src="panel.js"></script>
     <script src="charts.js"></script>
     <script src="index.js"></script>

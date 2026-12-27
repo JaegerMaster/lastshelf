@@ -1,4 +1,9 @@
 // The Last Shelf · torrent map: the numbers below the map · SPDX-License-Identifier: AGPL-3.0-or-later
+let PRESERVATION = null,
+  COLLECTIONS = null,
+  SHOW_ALL = false;
+const n = num;
+
 function renderDays() {
   if (!PRESERVATION || !PRESERVATION.hoy) {
     $("#line-chart").innerHTML = `<p class="sub">${esc(t("days.none"))}</p>`;
@@ -85,19 +90,6 @@ function renderUrgent() {
     .filter((x) => x[1])
     .sort((a, b) => b[1] - a[1])
     .slice(0, 6);
-  const collectionName = (g) => {
-    const s = g
-      .split("/")
-      .pop()
-      .replace(/^upload_files_/, "")
-      .replace(/_files$/, "")
-      .replace(/_/g, " ")
-      .replace("libgen li", "libgen.li")
-      .replace("libgen rs", "libgen.rs")
-      .replace("academia edu", "academia.edu")
-      .replace("non fic", "non-fiction");
-    return s[0].toUpperCase() + s.slice(1);
-  };
   $("#urgent-list").innerHTML = xs
     .map(
       ([g, u, cnt]) =>

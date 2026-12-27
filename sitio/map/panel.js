@@ -28,26 +28,26 @@ function square(share, title, isMine = false) {
   return `<b class="${kind}" style="--share:${Math.round(share * 100)}%" title="${esc(label)}"></b>`;
 }
 
-/** Splits the pieces in at most MAX_SQUARES groups and draws each one with draw(first, last, label). */
-function pieceSquares(total, draw) {
+/** Splits `total` things in at most MAX_SQUARES groups and draws each one with draw(first, last, label). */
+function drawSquares(total, kind, draw) {
   const size = Math.ceil(total / MAX_SQUARES);
   const squares = [];
   for (let first = 0; first < total; first += size) {
     const last = Math.min(total, first + size) - 1;
     const label =
       size > 1
-        ? t("panel.pieces", { a: first + 1, b: last + 1, n: total })
-        : t("panel.piece", { i: first + 1, n: total });
+        ? t(kind + "s", { a: num(first + 1), b: num(last + 1), n: num(total) })
+        : t(kind, { i: num(first + 1), n: num(total) });
     squares.push(draw(first, last, label));
   }
-  return { squares, note: size > 1 ? t("panel.grouped", { g: size }) : "" };
+  return { squares, size };
 }
 
 /** The exact pieces that people using the app say they keep. */
 function squaresFromPieces(pieces, myRanges) {
   const isKept = new Uint8Array(pieces.total);
   for (const person of pieces.quien) for (const [from, to] of person.rangos) isKept.fill(1, from, to + 1);
-  return pieceSquares(pieces.total, (first, last, label) => {
+  return drawSquares(pieces.total, "piece", (first, last, label) => {
     const kept = isKept.subarray(first, last + 1).reduce((a, b) => a + b, 0);
     const names = pieces.quien.filter((person) => overlaps(person.rangos, first, last)).map(nickname);
     const isMine = Boolean(myRanges) && overlaps(myRanges, first, last);
@@ -55,28 +55,14 @@ function squaresFromPieces(pieces, myRanges) {
   });
 }
 
-/** Only the ~1 GB blocks are known: each piece takes the state of its block, or each block is a square. */
+/** Only the ~1 GB blocks are known. */
 function squaresFromBlocks(torrent, blockCount) {
-  const block = (i) => {
-    const people = torrent.bloques[i] || [];
-    return {
-      share: Math.max(0, ...people.map((person) => person.progreso)),
-      label: t("panel.block", { i: i + 1, n: blockCount }),
-      who: keptBy(people.map(nickname)),
-    };
-  };
-  if (torrent.pieza && torrent.bytes) {
-    return pieceSquares(Math.ceil(torrent.bytes / torrent.pieza), (first, last, label) => {
-      const b = block(Math.min(blockCount - 1, Math.floor((first * torrent.pieza) / BLOCK_SIZE)));
-      return square(b.share, `${label} · ${b.label} — ${b.who}`);
-    });
-  }
-  const squares = Array.from({ length: blockCount }, (_, i) => {
-    const b = block(i);
-    const size = torrent.tam_bloques?.[i];
-    return square(b.share, `${b.label}${size ? " · " + formatBytes(size) : ""} — ${b.who}`);
+  return drawSquares(blockCount, "block", (first, last, label) => {
+    const people = [];
+    for (let i = first; i <= last; i++) people.push(...(torrent.bloques[i] || []));
+    const kept = people.reduce((sum, person) => sum + person.progreso, 0) / (last - first + 1);
+    return square(Math.min(1, kept), `${label} — ${keptBy([...new Set(people.map(nickname))])}`);
   });
-  return { squares, note: t("panel.no_piece_size") };
 }
 
 function whoKeepsWhat(torrent, pieces, blockCount) {
@@ -90,18 +76,52 @@ function whoKeepsWhat(torrent, pieces, blockCount) {
   }
   return Object.entries(torrent.bloques).map(([i, people]) => {
     const names = people.map((person) => `${esc(nickname(person))} (${Math.round(person.progreso * 100)} %)`);
-    return `<li>${esc(t("panel.block", { i: Number(i) + 1, n: blockCount }))}: ${names.join(", ")}</li>`;
+    return `<li>${esc(t("block", { i: Number(i) + 1, n: blockCount }))}: ${names.join(", ")}</li>`;
   });
 }
 
-const pieceSize = (bytes) => (bytes >= 2 ** 20 ? bytes / 2 ** 20 + " MB" : bytes / 1024 + " KB");
+const formatPiece = (bytes) => (bytes >= 2 ** 20 ? bytes / 2 ** 20 + " MB" : bytes / 1024 + " KB");
 const squareSize = (count) =>
   count > 1500 ? 8 : count > 700 ? 10 : count > 300 ? 12 : count > 120 ? 16 : count > 40 ? 20 : 26;
 
-function panelView(torrent) {
+/** What we know about any torrent, whether or not someone keeps it with the app. */
+function factsView(torrent, bookcase, keptText) {
+  const date = /__(\d{4})(\d\d)(\d\d)T/.exec(torrent.ruta);
+  const day = date && new Date(+date[1], date[2] - 1, +date[3]);
+  const facts = [
+    ["fact.collection", bookcase.name],
+    ["fact.size", formatBytes(torrent.bytes)],
+    day && ["fact.date", day.toLocaleDateString(LANG, { day: "numeric", month: "long", year: "numeric" })],
+    ["fact.kept", keptText],
+    ["fact.file", torrent.ruta],
+  ];
+  const row = ([key, value]) => `<div><dt>${esc(t(key))}</dt><dd>${esc(value)}</dd></div>`;
+  return `<dl>${facts.filter(Boolean).map(row).join("")}</dl>`;
+}
+
+function squaresView(torrent, pieces, myRanges, blockCount) {
+  const byPiece = pieces.quien.length > 0;
+  const { squares, size } = byPiece
+    ? squaresFromPieces(pieces, myRanges)
+    : squaresFromBlocks(torrent, blockCount);
+  const one = byPiece && torrent.pieza ? torrent.pieza * size : 0;
+  const scale = one ? t("square.piece", { p: formatPiece(one) }) : t("square.block", { g: num(size) });
+  const legend = [["kept", "square.kept"], ["", "square.free"], myRanges && ["mine", "square.mine"]].filter(
+    Boolean,
+  );
+  return `<h3>${esc(t("squares.title"))}</h3>
+    <p class="details">${esc(scale)}</p>
+    <div class="blocks" style="--size:${squareSize(squares.length)}px">${squares.join("")}</div>
+    <p class="blocks-legend">${legend.map(([kind, key]) => `<span><b class="${kind}"></b>${esc(t(key))}</span>`).join("")}</p>`;
+}
+
+function panelView(torrent, index) {
+  const cell = MAP.celdas[index];
+  const people = torrent.seeders ?? cell[0];
+  const level = LEVELS.find((l) => l.matches(people));
   const blockCount = torrent.de || 1;
-  const myRanges =
-    MY_PIECES.btih && MY_PIECES.btih === torrent.btih && MY_PIECES.ranges.length ? MY_PIECES.ranges : null;
+  const isMine = MY_PIECES.btih && MY_PIECES.btih === torrent.btih && MY_PIECES.ranges.length;
+  const myRanges = isMine ? MY_PIECES.ranges : null;
   let pieces = torrent.piezas?.total ? torrent.piezas : { total: 0, quien: [] };
   if (myRanges && !pieces.total && torrent.pieza && torrent.bytes) {
     pieces = {
@@ -109,47 +129,40 @@ function panelView(torrent) {
       quien: [{ apodo: t("you"), rangos: myRanges }],
     };
   }
-  const people = whoKeepsWhat(torrent, pieces, blockCount);
-  const paragraph = (text, className = "details") => `<p class="${className}">${esc(text)}</p>`;
-
-  let kept = paragraph(t("panel.nobody"), "list");
-  if (people.length) {
-    const { squares, note } =
-      pieces.total && pieces.quien.length
-        ? squaresFromPieces(pieces, myRanges)
-        : squaresFromBlocks(torrent, blockCount);
-    const piecesPerBlock = Math.max(1, Math.round(BLOCK_SIZE / torrent.pieza));
-    kept = `
-      ${torrent.pieza ? paragraph(t("panel.each_square", { p: pieceSize(torrent.pieza), n: piecesPerBlock })) : ""}
-      ${paragraph(t("panel.colours"))}
-      ${note ? paragraph(note) : ""}
-      ${myRanges ? paragraph(t("panel.yours"), "details yours") : ""}
-      <div class="blocks" style="--size:${squareSize(squares.length)}px">${squares.join("")}</div>
-      <h3>${esc(t("panel.who"))}</h3>
-      <ul class="list">${people.join("")}</ul>`;
-  }
-  const summary = { s: torrent.seeders ?? "?", b: formatBytes(torrent.bytes), n: blockCount };
-  return `<h2 title="${esc(torrent.ruta)}">${esc(shortName(torrent.ruta))}</h2>
-    ${paragraph(t("panel.summary", summary))}
-    ${kept}
-    ${paragraph(t("panel.help"))}`;
+  const keepers = whoKeepsWhat(torrent, pieces, blockCount);
+  const keptText = cell[2] > 0 ? t("covered", { p: cell[2], n: cell[3] }) : t("kept_none");
+  const magnet = /^magnet:\?/.test(torrent.magnet || "") ? torrent.magnet : "";
+  return `<h2>${esc(shortName(torrent.ruta))}</h2>
+    <p class="health"><i style="background:var(${level.color})"></i><span><b>${esc(t("shared_by", { n: num(people) }))}</b> ${esc(t("health." + level.id))}</span></p>
+    ${factsView(torrent, bookcaseOf(index), keepers.length ? keptText : t("kept_none"))}
+    ${magnet ? `<a class="button small" href="${esc(magnet)}">${esc(t("open_torrent"))}</a>` : ""}
+    ${squaresView(torrent, pieces, myRanges, blockCount)}
+    ${keepers.length ? `<h3>${esc(t("panel.who"))}</h3><ul class="list">${keepers.join("")}</ul>` : ""}
+    <p class="details">${esc(t("panel.help"))}</p>`;
 }
 
 let lastPanel = 0;
 /** Opens the torrent number `index` of the map. `loaded` is its data, if we already have it. */
 async function openPanel(index, loaded) {
   const thisPanel = ++lastPanel;
+  const { books } = bookcaseOf(index);
+  const position = books.indexOf(index);
   const show = (content) => {
-    $("#panel").innerHTML =
-      `<button class="close" aria-label="Close" onclick="closePanel()">${CLOSE_ICON}</button>${content}`;
+    const go = (step, label, arrow) =>
+      `<button class="button small" ${books[position + step] === undefined ? "disabled" : ""} onclick="openPanel(${books[position + step]})" aria-label="${esc(t(label))}">${arrow}</button>`;
+    $("#panel").innerHTML = `<div class="panel-top">
+        ${go(-1, "previous", "←")}${go(1, "next", "→")}
+        <span>${num(position + 1)} / ${num(books.length)}</span>
+        <button class="close" aria-label="${esc(t("close"))}" onclick="closePanel()">${CLOSE_ICON}</button>
+      </div>${content}`;
   };
   SELECTED = index;
-  drawMap();
+  flyToBook(index);
   $("#panel").style.display = "block";
-  show(`<div class="loading">${esc(t("loading"))}</div>`);
+  show(`<div class="loading">${esc(t("loading_torrent"))}</div>`);
   let content;
   try {
-    content = panelView(loaded || (await (await fetch(API + "/api/c/map/" + index)).json()));
+    content = panelView(loaded || (await getJson(API + "/api/c/map/" + index)), index);
   } catch (_) {
     content = `<p class="details">${esc(t("offline"))}</p>`;
   }

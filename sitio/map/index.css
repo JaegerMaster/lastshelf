@@ -2,31 +2,106 @@
 main {
   padding-top: 48px;
 }
-.jumps {
+/* the numbers: also the legend and the filter of the library */
+.filters {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-}
-.legend {
-  margin: 10px 0;
-}
-.legend .ring i {
-  box-shadow: inset 0 0 0 2px var(--ink);
-}
-.controls {
-  display: flex;
   gap: 10px;
-  align-items: center;
-  flex-wrap: wrap;
-  margin: 6px 0 14px;
-  font-size: 14px;
+  margin: 24px 0 16px;
+}
+.filters button {
+  flex: 1 1 170px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.filters button:hover {
+  border-color: var(--muted);
+}
+.filters button[aria-pressed="true"] {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.filters b {
+  display: block;
+  font: 500 27px/1.2 var(--serif);
+}
+.filters small {
   color: var(--muted);
+  font:
+    15px system-ui,
+    sans-serif;
+}
+.filters span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.3;
+}
+.filters i {
+  flex: none;
+  width: 8px;
+  height: 22px;
+  border-radius: 1px;
+}
+.filters i.kept {
+  background: linear-gradient(var(--border) 60%, var(--ink) 60% 84%, var(--border) 84%);
+}
+
+/* the library */
+.library {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  padding: 12px 16px;
+}
+.library-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-bottom: 12px;
+}
+.library-bar select {
+  max-width: 100%;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+}
+.hint {
+  flex: 1;
+  min-width: 200px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.zoom {
+  display: flex;
+  gap: 6px;
 }
 canvas {
   display: block;
   width: 100%;
-  image-rendering: pixelated;
-  cursor: crosshair;
+  height: clamp(420px, 70vh, 720px);
+  cursor: grab;
+}
+canvas:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+.totals {
+  margin-top: 12px;
+  font-size: 14.5px;
 }
 .tooltip {
   position: fixed;
@@ -39,6 +114,10 @@ canvas {
   z-index: 30;
   max-width: 340px;
   display: none;
+}
+.tooltip b {
+  display: block;
+  overflow-wrap: anywhere;
 }
 .panel {
   position: fixed;
@@ -56,11 +135,63 @@ canvas {
   box-shadow: 0 12px 36px rgba(0, 0, 0, 0.18);
   overflow-wrap: anywhere;
 }
-.panel .close {
-  position: sticky;
-  top: 0;
-  float: right;
-  margin: -6px -6px 0 8px;
+.panel-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 14px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.panel-top .close {
+  margin-left: auto;
+}
+.health {
+  display: flex;
+  gap: 10px;
+  margin: 12px 0;
+  line-height: 1.45;
+}
+.health i {
+  flex: none;
+  width: 10px;
+  border-radius: 2px;
+}
+.panel dl {
+  margin: 0 0 14px;
+  font-size: 14.5px;
+}
+.panel dl div {
+  display: grid;
+  grid-template-columns: 108px 1fr;
+  gap: 10px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+.panel dt {
+  color: var(--muted);
+}
+.panel dd {
+  margin: 0;
+  min-width: 0;
+}
+.blocks-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.blocks-legend span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.blocks-legend b {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  background: var(--border);
 }
 @media (max-width: 760px) {
   .panel {
@@ -95,15 +226,17 @@ canvas {
   border-radius: 2px;
   background: var(--line);
 }
-.blocks b.kept {
-  background: var(--c4);
+.blocks b.kept,
+.blocks-legend b.kept {
+  background: var(--good);
 }
-.blocks b.mine {
+.blocks b.mine,
+.blocks-legend b.mine {
   background: #f59e0b;
   box-shadow: 0 0 0 1px var(--ink) inset;
 }
 .blocks b.partial {
-  background: linear-gradient(90deg, var(--c4) var(--share), var(--line) var(--share));
+  background: linear-gradient(90deg, var(--good) var(--share), var(--line) var(--share));
 }
 .blocks b:hover {
   outline: 2px solid var(--accent);
@@ -190,7 +323,7 @@ canvas {
 .risk i {
   flex: 0 1 110px;
   height: 6px;
-  background: linear-gradient(90deg, var(--c1) var(--share), var(--line) var(--share));
+  background: linear-gradient(90deg, var(--good) var(--share), var(--line) var(--share));
 }
 #more-collections {
   margin-top: 18px;
@@ -198,7 +331,4 @@ canvas {
 .panel h3 {
   margin: 14px 0 4px;
   font-size: 16px;
-}
-.panel .yours {
-  color: var(--warn);
 }

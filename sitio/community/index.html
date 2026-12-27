@@ -27,20 +27,20 @@
     <script src="texts.js"></script>
 
     <main class="wrap forum">
-      <div class="forum-top">
+      <aside class="sidebar">
+        <button class="button" id="account-button" data-action="account"></button>
         <nav class="categories" id="categories"></nav>
-        <button class="button small" id="account-button" data-action="account"></button>
-      </div>
-      <div id="view"></div>
-      <details class="rules">
-        <summary data-t="rules">House rules</summary>
-        <ul>
-          <li data-t="rule.1">Be kind. Disagree with ideas, not people.</li>
-          <li data-t="rule.2">No personal data, yours or anyone's.</li>
-          <li data-t="rule.3">No spam, no ads, no links to malware.</li>
-          <li data-t="rule.4">Books, reading and keeping them alive.</li>
-        </ul>
-      </details>
+        <details class="rules">
+          <summary data-t="rules">House rules</summary>
+          <ul>
+            <li data-t="rule.1">Be kind. Disagree with ideas, not people.</li>
+            <li data-t="rule.2">No personal data, yours or anyone's.</li>
+            <li data-t="rule.3">No spam, no ads, no links to malware.</li>
+            <li data-t="rule.4">Books, reading and keeping them alive.</li>
+          </ul>
+        </details>
+      </aside>
+      <div class="view" id="view"></div>
     </main>
 
     <dialog class="dialog" id="account-dialog"></dialog>

@@ -111,7 +111,7 @@ function startLanguage(repaint) {
     `<footer class="footer"><div class="wrap">
     <p><span data-t="footer.notice">The Last Shelf is an independent project, not affiliated with Anna's Archive, Library Genesis, Z-Library, Sci-Hub or any other library. It hosts no books. Everyone downloads and shares over BitTorrent at their own responsibility.</span>
     <span data-t="footer.thanks">Thanks to those libraries and to everyone who shares.</span></p>
-    <nav aria-label="Footer"><a href="${BASE}guardians/" data-t="nav.guardians">Guardians</a><a href="${BASE}#support" data-t="nav.donate">Donate</a>
+    <nav aria-label="Footer"><a href="${BASE}#support" data-t="nav.donate">Donate</a>
     <a href="${REPO}" data-t="nav.source">Source code</a><a href="mailto:thelastshelf@qrypty.com" data-t="nav.contact">Contact</a></nav></div></footer>`,
   );
   const menu = $("#language"),
@@ -147,7 +147,7 @@ document.currentScript.insertAdjacentHTML(
   `<header class="topbar"><div class="wrap">
   <a class="brand" href="${BASE}"><img src="${BASE}logo.svg" alt="">The Last Shelf</a>
   <nav class="menu" aria-label="Main"><a href="${BASE}search/" data-t="nav.search">Search</a><a href="${BASE}map/" data-t="nav.map">Map</a>
-    <a href="${BASE}community/" data-t="nav.community">Community</a><a href="${BASE}#download" data-t="nav.download">Download</a></nav>
+    <a href="${BASE}community/" data-t="nav.community">Community</a><a href="${BASE}guardians/" data-t="nav.guardians">Guardians</a><a href="${BASE}#download" data-t="nav.download">Download</a></nav>
   <details class="language" id="language"><summary aria-label="Language"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3Z"/></svg><span id="language-code">EN</span><svg class="arrow" viewBox="0 0 12 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 1.5l5 5 5-5"/></svg></summary>
     <div><button lang="en">English</button><button lang="de">Deutsch</button><button lang="es">Español</button><button lang="pt">Português</button></div></details>
 </div></header>`,
