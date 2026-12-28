@@ -537,8 +537,8 @@ _TRANSFER = {"qb": None, "lock": threading.Lock(), "fallo": 0}  # qBittorrent wi
 
 
 def transfer():
-    """{download, upload, peers} right now (bytes/s), of the engine plus qBittorrent (only your categories). Cheap: the
-    page asks for it every 5 s. No catalog; qBittorrent with 2 s at most and without failing."""
+    """{download, upload, peers} right now (bytes/s), of the engine, your own folders and qBittorrent (only your
+    categories). Cheap: the page asks for it every 5 s. No catalog; qBittorrent with 2 s at most and without failing."""
     r = {"bajada": 0, "subida": 0, "pares": 0}
     m = _ENGINE["m"]
     if m:
@@ -551,6 +551,12 @@ def transfer():
                     r["bajada"] += st.download_rate
                     r["subida"] += st.upload_rate
                     r["pares"] += st.num_peers
+    own = _MINE["m"]
+    if own:  # the books of your own folders have their own engine
+        for x in own.status():
+            r["bajada"] += x["down"]
+            r["subida"] += x["up"]
+            r["pares"] += x["peers"]
     cfg = config()
     if not (cfg.get("metodo_descarga") == "qbittorrent" or qbit_used()):
         return r  # qBittorrent is not used
