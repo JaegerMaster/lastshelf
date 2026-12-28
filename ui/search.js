@@ -49,11 +49,25 @@ function pintarResultados() {
     document.querySelector("aside input:checked") ? `<button class="btn chico" type="button" data-limpiar>${esc(t("p.b.limpiar"))}</button>` : "");
   else if ($("#vista").value === "tabla") tablaResultados(r.resultados);
   else $("#resultados").innerHTML = r.resultados.map(filaResultado).join("");
+  paintWantPage();
   insigniasComunidad();
   const np = Math.ceil(r.total / r.por_pagina);
   $("#paginas").innerHTML = np > 1 ? Array.from({length: Math.min(np, 40)}, (_, i) =>
     `<button class="btn chico ${i + 1 === r.pagina ? "pri" : ""}" data-pag="${i + 1}">${i + 1}</button>`).join("") : "";
 }
+/* «+ Want these»: the books of this page that you have not marked and that can be downloaded */
+const toWant = () => (ultimaBusqueda?.resultados || []).filter(l => l.md5 && l.en_torrent && LISTAS.quiero[l.md5] === undefined && LISTAS.no_quiero[l.md5] === undefined).map(l => l.md5);
+function paintWantPage() {
+  const b = $("#want-page"), n = INFO.local ? toWant().length : 0;
+  b.classList.toggle("oculto", n < 2); b.textContent = t("btn.want_page", {n: miles(n)});
+}
+$("#want-page").onclick = async e => {
+  const b = e.currentTarget, md5s = toWant(); if (!md5s.length) return;
+  b.disabled = true;
+  try { await wantAll(md5s); avisoIr(tn("res.wanted", md5s.length), t("p.descargas"), "#download"); }
+  catch (err) { aviso(err.message); }
+  b.disabled = false; repintarBotones();
+};
 // cada faceta enseña las primeras y un «Ver todas» (sin cortar en silencio); una marcada más abajo la deja abierta
 const FACETA_LIM = 8, FACETAS_ABIERTAS = new Set();
 function pintarFacetas(r) {
@@ -119,6 +133,12 @@ function botones(l) {
       <button data-regla="excluir" data-autor="${esc(l.autor)}">${esc(t("btn.nada_autor"))}</button></div></div>` : ""}
   </div>`;
 }
+/** How many people share the book: red if it could disappear, amber if there are few. */
+function sharedBy(l) {
+  if (l.seeders == null) return "";
+  const color = {critico: " rojo", riesgo: " ambar"}[ayudaDe(l.seeders)] || "";
+  return ` <span class="chip${color}" title="${esc(tn("res.seeders", l.seeders))}">${ico("peers")} ${miles(l.seeders)}</span>`;
+}
 function chips(l) {
   if (!l.en_torrent) return " " + estado("mal", t("chip.no_torrent"));
   if (l.solo_contenedor) return ` <span title="${esc(t("tip.paquete"))}">${estado("ojo", t("chip.paquete"))}</span>`;
@@ -147,7 +167,7 @@ function filaResultado(l) {
     ${l.editorial || l.edicion ? `<div class="linea">${ico("building")} ${esc([l.editorial, l.edicion].filter(Boolean).join(", "))}</div>` : ""}
     ${rutaOriginal(l)}
     </div>${l.descripcion ? `<div class="desc">${esc(l.descripcion)}</div>` : ""}
-    <div class="abajo">${filaAbajo(l)}${chips(l)}<span class="comu-ins" data-md5="${esc(l.md5 || "")}"></span></div>
+    <div class="abajo">${filaAbajo(l)}${sharedBy(l)}${chips(l)}<span class="comu-ins" data-md5="${esc(l.md5 || "")}"></span></div>
   </div>${botones(l)}</div>`;
 }
 /* verificado / reportes / comentarios de la comunidad, en las listas de resultados */
@@ -172,6 +192,7 @@ function tablaResultados(ls) {
   tablaOrdenable({id: "t-res", filas: ls, cols: [
     {k: "i", titulo: "", html: mini},
     {k: "t", titulo: t("tabla.titulo"), orden: l => norm(l.titulo), html: l => `<span title="${esc(l.titulo)}">${l.md5 ? `<a href="#book/${esc(l.md5)}">${esc(l.titulo || t("sin_titulo"))}</a>` : esc(l.titulo || t("sin_titulo"))}</span>${chips(l)}`},
+    {k: "s", titulo: t("ficha.seeders"), num: true, orden: l => l.seeders ?? Infinity, html: sharedBy},
     {k: "a", titulo: t("tabla.autor"), orden: l => norm(l.autor), html: l => celda(l.autor || "")},
     {k: "e", titulo: t("tabla.editorial"), orden: l => norm(l.editorial), html: l => celda(l.editorial || "")},
     {k: "y", titulo: t("tabla.anio"), orden: l => +l.anio || 0, html: l => esc(l.anio || "")},
@@ -232,6 +253,7 @@ function repintarBotones() {
     b.classList.toggle(b.dataset.lista === "quiero" ? "si" : "no", on);
     b.innerHTML = "adop" in b.dataset && !on ? esc(t("d.adop.boton")) : etiquetaLista(b.dataset.lista, on);
   });
+  paintWantPage();
 }
 
 /* toast con un enlace («Añadido. Aún no empezado · Descargas»); aviso() es solo texto */

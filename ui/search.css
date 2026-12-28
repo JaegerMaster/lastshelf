@@ -15,7 +15,7 @@ aside label{display:flex;align-items:center;gap:7px;font-size:13.5px;padding:2px
 aside label:hover{background:var(--linea2)}
 aside label .n{margin-left:auto;color:var(--tenue);font-size:12px}
 aside select{font-size:13.5px;padding:5px 8px}
-.cabres{display:flex;align-items:center;gap:10px;margin-bottom:4px;min-height:24px}
+.cabres{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:4px;min-height:24px}
 /* resultados (estilo lista) */
 .res{display:flex;gap:16px;padding:12px 0;border-bottom:1px solid var(--linea2)}
 .res:last-child{border-bottom:0}
@@ -64,6 +64,7 @@ td.num,th.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-n
 .ver-filtros{display:none;margin-left:auto}
 @media (max-width:820px){.rejilla{display:flex;flex-direction:column;gap:10px}.rejilla>div{display:contents}.cabres{order:-1}.ver-filtros{display:inline-flex}.rejilla:not(.filtros)>aside{display:none}.rejilla>aside{border:1px solid var(--linea);border-radius:10px;padding:12px 14px}}
 @media (max-width:820px){.cabres:has(#cuenta:empty) .ver-filtros{display:none}}
-#t-res td:nth-child(3){max-width:160px}#t-res td:nth-child(4){max-width:140px}
+#t-res td:nth-child(4){max-width:160px}#t-res td:nth-child(5){max-width:140px}
 @media (max-width:640px){.res .desc,.res .ruta{display:none}}
 @media (max-width:820px){.res .acc{flex:1 1 100%;flex-direction:row;align-items:center;padding:0 0 0 88px}}
+.cabres .btn{white-space:nowrap}

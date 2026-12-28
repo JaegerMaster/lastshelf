@@ -24,13 +24,13 @@
       <select id="orden">
         <option value="relevancia" data-t="orden.relevancia">Más relevantes</option><option value="nuevos" data-t="orden.nuevos">Más nuevos</option>
         <option value="antiguos" data-t="orden.antiguos">Más antiguos</option><option value="grandes" data-t="orden.grandes">Más grandes</option>
-        <option value="pequenos" data-t="orden.pequenos">Más pequeños</option></select>
+        <option value="pequenos" data-t="orden.pequenos">Más pequeños</option><option value="rare" data-t="orden.rare">Menos seeders</option></select>
       <h4 data-t="buscar.vista">Mostrar</h4>
       <select id="vista"><option value="lista" data-t="vista.lista">Lista</option><option value="tabla" data-t="vista.tabla">Tabla</option></select>
       <div id="facetas"></div>
     </aside>
     <div>
-      <div class="cabres"><span id="cuenta" class="gris peq"></span><button class="btn chico ver-filtros" id="ver-filtros" type="button" aria-expanded="false" aria-controls="filtros"><svg class="i" aria-hidden="true"><use href="#i-list"/></svg><span data-t="buscar.filtros">Filtros y orden</span><b id="n-filtros"></b></button></div>
+      <div class="cabres"><span id="cuenta" class="gris peq"></span><button class="btn chico oculto" id="want-page" type="button"></button><button class="btn chico ver-filtros" id="ver-filtros" type="button" aria-expanded="false" aria-controls="filtros"><svg class="i" aria-hidden="true"><use href="#i-list"/></svg><span data-t="buscar.filtros">Filtros y orden</span><b id="n-filtros"></b></button></div>
       <div id="resultados"></div>
       <div class="paginas" id="paginas"></div>
     </div>

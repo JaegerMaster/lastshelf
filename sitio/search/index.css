@@ -113,6 +113,14 @@ body.has-query .ideas {
   margin-top: auto;
   padding-top: 8px;
 }
+.info .shared {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--faint);
+  font-size: 14px;
+  line-height: 1.45;
+}
 .info .unavailable {
   color: var(--bad);
   font-size: 14px;
@@ -209,20 +217,24 @@ dialog::backdrop {
   border-top: 1px solid var(--line);
   padding: 12px 0;
 }
-.torrent i {
+.torrent i,
+.shared i {
   flex: none;
   width: 11px;
   height: 11px;
   border-radius: 50%;
   background: var(--c0);
 }
-.torrent i.bad {
+.torrent i.bad,
+.shared i.bad {
   background: var(--s1);
 }
-.torrent i.warn {
+.torrent i.warn,
+.shared i.warn {
   background: var(--s2);
 }
-.torrent i.good {
+.torrent i.good,
+.shared i.good {
   background: var(--s3);
 }
 .torrent div {

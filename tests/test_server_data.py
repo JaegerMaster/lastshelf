@@ -68,6 +68,11 @@ class ServerDataTest(unittest.TestCase):
                 self.assertEqual(lastshelf._torrent_info(h), b"data")
                 self.assertEqual(os.listdir(os.path.join(folder, "mine_scan")), [h + ".info"])
 
+    def test_what_to_leave_out_when_lending_space(self):
+        for given, clean in ((None, []), ("comics", []), ({"comics": 1}, []), (["papers", "x", 7, "comics", "comics"], ["comics", "papers"])):
+            with self.subTest(given=given), patch.object(lastshelf, "read_json", Mock(return_value={"donate_skip": given})):
+                self.assertEqual(lastshelf.config()["donate_skip"], clean)
+
     def test_donate_only_sends_our_torrents(self):
         ours, donated, private = "1" * 40, "2" * 40, "3" * 40
         offered = [{"ruta": "a/x.torrent", "btih": h, "magnet": "magnet:?xt=urn:btih:" + h, "bytes": 5, "seeders": 1}
@@ -76,7 +81,7 @@ class ServerDataTest(unittest.TestCase):
         qb.get.side_effect = lambda path: json.dumps([] if "category=" in path else [
             {"hash": ours, "category": "lastshelf"}, {"hash": donated, "category": "lastshelf-donated"},
             {"hash": private.upper(), "category": "holidays"}, {"hash": "5" * 40, "category": ""}])
-        settings = {"categoria": "", "carpeta": "", "piezas": False}
+        settings = {"categoria": "", "carpeta": "", "piezas": False, "donate_skip": ["comics"]}
         with contextlib.ExitStack() as fakes:
             for name, value in {"config": lambda: settings, "method": lambda *a: "qbittorrent", "qbit_to_read": lambda: qb,
                                 "_kept_blocks": dict, "read_json": lambda n, d: d, "save_json": Mock(), "mark_qbit_used": Mock(),
@@ -85,7 +90,7 @@ class ServerDataTest(unittest.TestCase):
             fakes.enter_context(patch.dict(lastshelf._ENGINE, {"m": None}))
             lastshelf.task_donate(task, 1)
             path, body = lastshelf.ask_server.call_args.args
-        self.assertEqual((path, body["tengo"]), ("/api/donate", [ours, donated]))
+        self.assertEqual((path, body["tengo"], body["skip"]), ("/api/donate", [ours, donated], ["comics"]))
         self.assertEqual([c.args[1]["urls"][-40:] for c in qb.post.call_args_list], ["4" * 40])  # not the one you had
         self.assertEqual(task.data["bytes"], 5)
 

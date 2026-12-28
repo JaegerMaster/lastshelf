@@ -72,7 +72,10 @@ DEFAULTS = {
     "share_mine": False, "share_mine_folder": "",
     # GB you lend with "Donate space": the last time is remembered. 0 = you never chose it
     "donar_gb": 0,
+    # what you do not want when you lend space: "comics", "magazines", "papers"
+    "donate_skip": [],
 }
+DONATE_KINDS = ("comics", "magazines", "papers")
 VERSION = "1.5.0"
 DONATED = "-donated"  # suffix of the qBittorrent category for what you lend
 
@@ -158,7 +161,13 @@ def config():
         c["donar_gb"] = donate_gb(c.get("donar_gb"))
     except ValueError:
         c["donar_gb"] = 0
+    c["donate_skip"] = donate_skip(c.get("donate_skip"))
     return c
+
+
+def donate_skip(v):
+    """The kinds left out when lending space, without anything else that a file or a request may bring."""
+    return [k for k in DONATE_KINDS if isinstance(v, list) and k in v]
 
 
 def donate_gb(v):
@@ -1169,7 +1178,7 @@ def task_donate(t, gb):
             budget = free
             if budget <= 0:
                 return
-    r = ask_server("/api/donate", {"bytes": budget, "tengo": sorted(set(have))}, timeout=60)
+    r = ask_server("/api/donate", {"bytes": budget, "tengo": sorted(set(have)), "skip": c["donate_skip"]}, timeout=60)
     r["torrents"] = [x for x in r["torrents"] if core.torrent_id(x.get("btih"), x.get("magnet")) and x["btih"].lower() not in mine_too]
     r["bytes"] = sum(x["bytes"] for x in r["torrents"])
     if not r["torrents"]:
@@ -2654,6 +2663,7 @@ class Local(BaseHTTPRequestHandler):
                     if k in b and not (k in ("qbit_clave", "servidor_clave") and b[k] == "•••"):
                         c[k] = b[k]
                 c["donar_gb"] = donate_gb(c.get("donar_gb"))
+                c["donate_skip"] = donate_skip(c.get("donate_skip"))
                 save_json("config.json", c)
                 _QBIT_UP["ok"] = None  # the address or the password may have changed
                 _MY_PIECES["t"] = 0

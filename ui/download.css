@@ -53,3 +53,4 @@ td.d-acc{text-align:right;white-space:nowrap}
   #t-d-donar tr.t-hija:not(:has(+ tr.t-hija)){border-bottom-left-radius:8px;border-bottom-right-radius:8px;margin-bottom:8px}
 }
 .d-peso{font-weight:500;opacity:.85}
+.d-skip{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;margin:2px 0 6px;color:var(--suave)}.d-skip span[title]{cursor:help}.d-skip label{display:inline-flex;gap:6px;align-items:center;cursor:pointer}

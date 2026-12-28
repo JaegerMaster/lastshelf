@@ -181,6 +181,15 @@ function fillSelect(sel, values, allLabel, current, labelOf) {
   sel.value = current || "";
   sel.setAttribute("aria-label", allLabel);
 }
+const sharedBy = (s) =>
+  s == null || s < 0
+    ? t("shared_by.unknown")
+    : s === 0
+      ? t("shared_by.0")
+      : s === 1
+        ? t("shared_by.1")
+        : t("shared_by.many", { n: num(s) });
+const color = (s) => (s == null || s < 0 ? "" : s <= 1 ? "bad" : s <= 10 ? "warn" : "good");
 function render() {
   const p = params();
   document.body.classList.toggle("has-query", !!(p.get("q") || "").trim());
@@ -208,7 +217,7 @@ function render() {
       RESULTS.resultados
         .map(
           (l) =>
-            `<button class="result" data-md5="${esc(l.md5)}">${coverHtml(l)}<div class="info"><b>${esc(l.titulo || t("untitled"))}</b><span class="author">${esc(l.autor)}</span><span class="meta">${bookFacts(l).join(" · ")}</span>${l.en_torrent ? "" : `<span class="unavailable">${esc(t("no_torrent"))}</span>`}</div></button>`,
+            `<button class="result" data-md5="${esc(l.md5)}">${coverHtml(l)}<div class="info"><b>${esc(l.titulo || t("untitled"))}</b><span class="author">${esc(l.autor)}</span><span class="meta">${bookFacts(l).join(" · ")}</span>${l.seeders == null ? "" : `<span class="shared"><i class="${color(l.seeders)}"></i>${esc(sharedBy(l.seeders))}</span>`}${l.en_torrent ? "" : `<span class="unavailable">${esc(t("no_torrent"))}</span>`}</div></button>`,
         )
         .join("") +
       "</div>"
@@ -355,15 +364,6 @@ function renderBook() {
   }
   const ts = (l.torrents || []).filter((x) => !x.obsoleto),
     ds = (l.detalles || {}).stripped_description_best;
-  const sharedBy = (s) =>
-    s == null || s < 0
-      ? t("shared_by.unknown")
-      : s === 0
-        ? t("shared_by.0")
-        : s === 1
-          ? t("shared_by.1")
-          : t("shared_by.many", { n: num(s) });
-  const color = (s) => (s == null || s < 0 ? "" : s <= 1 ? "bad" : s <= 10 ? "warn" : "good");
   const is = [
       ...new Set(
         String(l.isbn13 || "")

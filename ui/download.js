@@ -76,6 +76,7 @@ async function readD() {
   if (!SENDING) LISTAS = listas;
   FAST = {rules, plan: plan || {}, tarea: tarea || {}, piezas, cfg};
   if (D.gb == null) D.gb = +cfg.donar_gb || 100;
+  D.skip ||= cfg.donate_skip || [];
   const antes = D.tarea; D.tarea = tarea.activa ? tarea.nombre : null;
   if (antes && !D.tarea && enDescargas()) setTimeout(() => refrescarD(true), 300);  // acabó: volver a leer todo
   paintD();
@@ -357,7 +358,8 @@ function pintarDonar() {
   const w = n => (100 * n / total).toFixed(2) + "%";
   $("#d-uso").innerHTML = `<div class="d-barra" role="img" aria-label="${esc(t("d.don.res", {h: humanoE(tengo), l: humanoE(limite), n: miles(nb)}))}"><i class="u-tengo" style="width:${w(tengo)}"></i><i class="u-viene" style="width:${w(viene)}"></i>${rodB ? `<i class="u-rodaja" style="width:${w(rodB)}"></i>` : ""}</div>
     <div class="d-leyenda peq"><span><i class="u-tengo"></i>${esc(t("d.don.tengo"))} <b class="num">${esc(humanoE(tengo))}</b></span><span><i class="u-viene"></i>${esc(t("d.don.viene"))} <b class="num">${esc(humanoE(viene))}</b></span><span><i class="u-libre"></i>${esc(t("d.don.libre"))} <b class="num">${esc(humanoE(libre))}</b></span>${rodB ? `<span><i class="u-rodaja"></i>${esc(t("d.don.rodajas.l"))} <b class="num">${esc(humanoE(rodB))}</b></span>` : ""}
-    <label class="d-rodajas"><input type="checkbox" id="d-rodajas" ${D.rodajas ? "checked" : ""}> ${esc(t("d.don.rodajas"))}</label></div>`;
+    <label class="d-rodajas"><input type="checkbox" id="d-rodajas" ${D.rodajas ? "checked" : ""}> ${esc(t("d.don.rodajas"))}</label></div>
+    <div class="d-skip peq"><span title="${esc(t("d.skip.help"))}">${esc(t("d.skip"))}</span>${["comics", "magazines", "papers"].map(k => `<label><input type="checkbox" data-d-skip="${k}" ${(D.skip || []).includes(k) ? "checked" : ""}> ${esc(t("d.skip." + k))}</label>`).join("")}</div>`;
   $("#d-totales").innerHTML = don.length ? esc(t("d.don.tot", {b: tn("d.don.bloques", don.length), c: tn("d.don.cols", new Set(don.map(b => b.col)).size), n: miles(nb), v: "\u0000", d: humanoE(suma(don, b => b.dado))}))
     .replace("\u0000", vel(suma(don, b => b.bajada), suma(don, b => b.subida))) : "";
   pintarTablaDonar(bs);
@@ -476,6 +478,10 @@ $("#p-descargar").addEventListener("change", e => {
   const x = e.target;
   if (x.id === "contenedores") D.paquetes = x.checked;
   if (x.id === "d-rodajas") { D.rodajas = x.checked; pintarDonar(); }
+  if (x.dataset.dSkip) {
+    D.skip = [...document.querySelectorAll("[data-d-skip]:checked")].map(i => i.dataset.dSkip);
+    api("/api/config", {donate_skip: D.skip}).then(() => aviso(t("d.skip.ok")), err => aviso(err.message));
+  }
   if (x.id === "d-agrupa") { D.agrupa = x.checked; pintarTablaDonar(); }
 });
 $("#p-descargar").addEventListener("input", e => {
