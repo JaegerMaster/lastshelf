@@ -348,7 +348,7 @@ dialog::backdrop {
   margin: 0 auto 24px;
   max-width: 420px;
 }
-#turnstile {
+#human-check {
   min-height: 66px;
   display: flex;
   justify-content: center;

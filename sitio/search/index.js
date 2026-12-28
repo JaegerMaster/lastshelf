@@ -66,6 +66,7 @@ try {
 } catch (_) {}
 let gateOpen = null,
   widgetId = null;
+// no element may have the id "turnstile": it would become window.turnstile and the script would never load
 function loadTurnstile() {
   return window.turnstile
     ? Promise.resolve()
@@ -95,7 +96,7 @@ function gate() {
           turnstile.remove(widgetId);
           widgetId = null;
         }
-        widgetId = turnstile.render("#turnstile", {
+        widgetId = turnstile.render("#human-check", {
           sitekey: SITE_KEY,
           theme: "auto",
           language: LANG,
