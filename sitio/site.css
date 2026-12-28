@@ -207,6 +207,19 @@ select,
   border-radius: 6px;
   padding: 7px 10px;
 }
+select {
+  appearance: none;
+  padding-right: 32px;
+  background: var(--surface)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%2385847c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E")
+    no-repeat right 11px center / 10px;
+  text-overflow: ellipsis;
+}
+select,
+.language {
+  -webkit-user-select: none;
+  user-select: none;
+}
 .language {
   position: relative;
   font-size: 15px;
@@ -239,18 +252,32 @@ select,
 .language[open] .arrow {
   transform: rotate(180deg);
 }
-.language div {
+.language .options {
   position: absolute;
   right: 0;
   top: calc(100% + 6px);
   min-width: 150px;
+}
+/* the menu of the language and of every select */
+.options {
+  color: var(--ink);
+  font-size: 15px;
+  -webkit-user-select: none;
+  user-select: none;
   padding: 6px;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 8px;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.14);
 }
-.language button {
+.options[popover] {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  max-width: calc(100vw - 16px);
+  overflow-y: auto;
+}
+.options button {
   display: block;
   width: 100%;
   padding: 9px 12px;
@@ -259,10 +286,15 @@ select,
   background: none;
   text-align: left;
 }
-.language button:hover {
+.options button {
+  outline-offset: -2px;
+}
+.options button:hover,
+.options button:focus-visible {
   background: var(--bg-soft);
 }
-.language button[aria-current] {
+.options button[aria-current],
+.options button[aria-selected="true"] {
   color: var(--accent);
   font-weight: 600;
 }

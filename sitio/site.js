@@ -163,7 +163,7 @@ document.currentScript.insertAdjacentHTML(
   <nav class="menu" aria-label="Main"><a href="${BASE}search/" data-t="nav.find">Find</a><a href="${BASE}preserve/" data-t="nav.preserve">Preserve</a>
     <a href="${BASE}map/" data-t="nav.map">Map</a><a href="${BASE}community/" data-t="nav.community">Community</a><a href="${BASE}setup/" data-t="nav.app">App</a></nav>
   <details class="language" id="language"><summary aria-label="Language"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3Z"/></svg><span id="language-code">EN</span><svg class="arrow" viewBox="0 0 12 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 1.5l5 5 5-5"/></svg></summary>
-    <div><button lang="en">English</button><button lang="de">Deutsch</button><button lang="es">Español</button><button lang="pt">Português</button></div></details>
+    <div class="options"><button lang="en">English</button><button lang="de">Deutsch</button><button lang="es">Español</button><button lang="pt">Português</button></div></details>
 </div></header>`,
 );
 document.querySelectorAll(".menu a").forEach((a) => {
@@ -171,6 +171,83 @@ document.querySelectorAll(".menu a").forEach((a) => {
 });
 // links glide only once the page is there: on the way in, it would miss the #section because the page still grows
 addEventListener("load", () => document.documentElement.classList.add("loaded"));
+/* A select opens the same menu as the language. The select itself stays, with its value, label and events.
+   Touch screens keep their own picker. */
+let selectMenu = null,
+  menuWasOpen = false;
+function openSelect(select, focusVisible) {
+  const menu = document.createElement("div"),
+    box = select.getBoundingClientRect(),
+    below = innerHeight - box.bottom - 14,
+    above = box.top - 14;
+  menu.className = "options";
+  menu.popover = "auto";
+  menu.setAttribute("role", "listbox");
+  menu.innerHTML = [...select.options]
+    .map(
+      (o, i) =>
+        `<button type="button" role="option" tabindex="-1" data-index="${i}" aria-selected="${o.selected}">${esc(o.text)}</button>`,
+    )
+    .join("");
+  select.after(menu); // beside it: anything outside an open dialog can't be clicked
+  selectMenu = menu;
+  menu.addEventListener("toggle", (e) => {
+    if (e.newState === "closed") menu.remove();
+  });
+  menu.addEventListener("click", (e) => {
+    const option = e.target.closest("button");
+    if (!option) return;
+    const changed = select.selectedIndex !== +option.dataset.index;
+    select.selectedIndex = +option.dataset.index;
+    menu.remove();
+    select.focus({ focusVisible: !e.detail }); // the focus ring is only for the keyboard
+    if (changed)
+      for (const type of ["input", "change"]) select.dispatchEvent(new Event(type, { bubbles: true }));
+  });
+  menu.addEventListener("keydown", (e) => {
+    const all = [...menu.children],
+      at = all.indexOf(document.activeElement),
+      starts = (b) => b.textContent.toLowerCase().startsWith(e.key.toLowerCase());
+    if (e.key === "Tab") {
+      menu.remove();
+      select.focus();
+      return;
+    }
+    const next = {
+      ArrowDown: all[at + 1],
+      ArrowUp: all[at - 1],
+      Home: all[0],
+      End: all.at(-1),
+    };
+    if (e.key in next) e.preventDefault();
+    const to = next[e.key] || (/^\S$/.test(e.key) && [...all.slice(at + 1), ...all].find(starts));
+    if (to) to.focus();
+  });
+  menu.style.minWidth = box.width + "px";
+  menu.style.maxHeight = Math.min(360, below >= 200 ? below : Math.max(below, above)) + "px";
+  menu.showPopover();
+  const { width, height } = menu.getBoundingClientRect();
+  menu.style.left = Math.max(8, Math.min(box.left, document.documentElement.clientWidth - width - 8)) + "px";
+  menu.style.top = (height <= below || below >= above ? box.bottom + 6 : box.top - height - 6) + "px";
+  (menu.children[select.selectedIndex] || menu.firstElementChild)?.focus({ focusVisible });
+}
+const ownMenu = (e) => e.target.tagName === "SELECT" && !matchMedia("(pointer: coarse)").matches;
+document.addEventListener("mousedown", (e) => {
+  if (!ownMenu(e) || e.button) return;
+  e.preventDefault();
+  menuWasOpen = !!selectMenu?.isConnected; // this same click closes it
+});
+document.addEventListener("click", (e) => {
+  if (ownMenu(e) && e.detail && !menuWasOpen) openSelect(e.target, false);
+});
+document.addEventListener("keydown", (e) => {
+  if (!ownMenu(e) || !["Enter", " ", "ArrowDown", "ArrowUp"].includes(e.key)) return;
+  e.preventDefault();
+  openSelect(e.target, true);
+});
+// it does not follow the page
+document.addEventListener("scroll", (e) => e.target !== selectMenu && selectMenu?.remove(), true);
+addEventListener("resize", () => selectMenu?.remove());
 // copies what the button says, or the command beside it
 document.addEventListener("click", async (e) => {
   const button = e.target.closest("[data-copy]");
