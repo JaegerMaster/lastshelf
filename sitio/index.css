@@ -1,6 +1,7 @@
 /* The Last Shelf · landing · SPDX-License-Identifier: AGPL-3.0-or-later */
 section {
   padding: 76px 0 0;
+  scroll-margin-top: 72px; /* the bar at the top does not cover the title */
 }
 section > h2 {
   margin-bottom: 14px;
@@ -271,4 +272,18 @@ section > h2 {
     width: 120px;
     margin-top: 36px;
   }
+}
+
+/* top guardians: names to the left, numbers to the right */
+#top-guardians {
+  max-width: 640px;
+  margin-top: 18px;
+}
+#top-guardians :is(th, td):nth-child(-n + 2) {
+  text-align: left;
+}
+#top-guardians .rank {
+  width: 40px;
+  color: var(--faint);
+  font: 500 20px var(--serif);
 }

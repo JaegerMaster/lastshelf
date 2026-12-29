@@ -1,6 +1,11 @@
 // The Last Shelf · landing: texts in every language · SPDX-License-Identifier: AGPL-3.0-or-later
 addTexts({
   es: {
+    "guardians.p": "Estas personas mantienen vivos más libros que nadie. Los torrents raros dan más puntos.",
+    "guardians.all": "Ver el tablero completo",
+    "guardians.guardian": "Guardián",
+    "guardians.points": "Puntos este mes",
+    "guardians.stored": "Guardado",
     "door.save.p": "Algunos libros casi han desaparecido. ¿Cuánto espacio en disco puedes prestarles?",
     "door.save.go": "Preservar libros",
     space: "Espacio en GB",
@@ -68,6 +73,11 @@ addTexts({
     "faq.4.more": "Mira todo lo que manda",
   },
   de: {
+    "guardians.p": "Diese Leute halten die meisten Bücher am Leben. Seltene Torrents bringen mehr Punkte.",
+    "guardians.all": "Ganze Liste ansehen",
+    "guardians.guardian": "Hüter",
+    "guardians.points": "Punkte diesen Monat",
+    "guardians.stored": "Speicher",
     "door.save.p": "Manche Bücher sind fast verschwunden. Wie viel Speicherplatz kannst du ihnen geben?",
     "door.save.go": "Bücher bewahren",
     space: "Speicherplatz in GB",
@@ -135,6 +145,11 @@ addTexts({
     "faq.4.more": "Alles ansehen, was sie sendet",
   },
   pt: {
+    "guardians.p": "Estas pessoas mantêm mais livros vivos do que ninguém. Torrents raros dão mais pontos.",
+    "guardians.all": "Ver o quadro completo",
+    "guardians.guardian": "Guardião",
+    "guardians.points": "Pontos este mês",
+    "guardians.stored": "Guardado",
     "door.save.p": "Alguns livros quase sumiram. Quanto espaço em disco você pode emprestar?",
     "door.save.go": "Preservar livros",
     space: "Espaço em GB",
@@ -202,6 +217,9 @@ addTexts({
     "faq.4.more": "Veja tudo o que ele envia",
   },
   en: {
+    "guardians.guardian": "Guardian",
+    "guardians.points": "Points this month",
+    "guardians.stored": "Stored",
     "stats.one": "of torrents are shared by just one person.",
     "stats.few": "torrents have 3 people or fewer.",
     "stats.before": "On {d} it was {a}.",

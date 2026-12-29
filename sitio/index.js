@@ -4,13 +4,15 @@ const MOVED = { "#shelf": "map/#shelf", "#give": "preserve/", "#download": "setu
 if (MOVED[location.hash]) location.replace(MOVED[location.hash]);
 
 let PRESERVATION = null,
-  INFO = null;
+  INFO = null,
+  GUARDIANS = [];
 
 function render() {
   $("#q").placeholder = t("placeholder");
   $("#q").setAttribute("aria-label", t("placeholder"));
   $("#space").setAttribute("aria-label", t("space"));
   if (PRESERVATION) renderPreservation();
+  renderGuardians();
   if (INFO) {
     renderWallets(INFO.apoyo || []);
     renderAccounts(INFO.transparencia);
@@ -93,6 +95,20 @@ function renderPreservation() {
   $("#preservation-stats").hidden = false;
 }
 
+/* ---------------------------------------------------------------- the five guardians with the most points this month */
+
+function renderGuardians() {
+  if (!GUARDIANS.length) return;
+  const head = ["guardian", "points", "stored"].map((k) => `<th scope="col">${esc(t("guardians." + k))}</th>`);
+  const rows = GUARDIANS.map(
+    (g, i) =>
+      `<tr><td class="rank">${i + 1}</td><td><b>${esc(g.apodo)}</b></td><td>${num(g.puntos_mes)}</td><td>${formatBytes(1e9 * g.gb)}</td></tr>`,
+  );
+  $("#top-guardians").innerHTML =
+    `<table><thead><tr><th></th>${head.join("")}</tr></thead><tbody>${rows.join("")}</tbody></table>`;
+  $("#guardians").hidden = false;
+}
+
 /* ---------------------------------------------------------------- donations */
 
 function renderWallets(wallets) {
@@ -133,6 +149,13 @@ $("#space-form").addEventListener("submit", (e) => {
   e.preventDefault();
   location.href = "preserve/#gb=" + $("#space").value;
 });
+/** What just loaded pushed the page down: go again to the #section of the address, unless the reader moved on. */
+let moved = false;
+["wheel", "touchmove", "keydown"].forEach((k) => addEventListener(k, () => (moved = true), { passive: true }));
+function backToSection() {
+  if (moved || location.hash.length < 2) return;
+  document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: "instant" });
+}
 startLanguage(render);
 fetch(API + "/api/info")
   .then((r) => r.json())
@@ -141,16 +164,21 @@ fetch(API + "/api/info")
     render();
   })
   .catch(() => {});
+fetch(API + "/api/c/guardians?orden=mes")
+  .then((r) => (r.ok ? r.json() : null))
+  .then((d) => {
+    GUARDIANS = (d?.guardianes || []).filter((g) => g.puntos_mes > 0).slice(0, 5);
+    renderGuardians();
+    backToSection();
+  })
+  .catch(() => {});
 fetch(API + "/api/preservation")
   .then((r) => (r.ok ? r.json() : null))
   .then((d) => {
     if (d && d.hoy) {
       PRESERVATION = d;
       render();
-      // the numbers pushed the page down: go again to the #section of the address
-      (location.hash.length > 1 && document.getElementById(location.hash.slice(1)))?.scrollIntoView({
-        behavior: "instant",
-      });
+      backToSection();
     }
   })
   .catch(() => {});
