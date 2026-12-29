@@ -8,6 +8,8 @@ async function verLibro(md5) {
     l.nombre_original = d.original_filename_best || "";
     if (INFO.local && /^[0-9a-f]{32}$/.test(l.md5 || "")) l._local = "/api/my-cover/" + l.md5;  // si lo tienes: la portada grande del propio archivo
     const fila = (k, v) => v && String(v).trim() ? `<dt>${esc(t(k))}</dt><dd>${v}</dd>` : "";
+    // where the file came from ("Kolxo3 -- 7"), without the codes and program data that come in the same list
+    const origin = (d.comments_multiple || []).filter(x => typeof x === "string" && x.length <= 160 && /\S\s+\S/.test(x) && !/^\s*[{[]|^(producers|bookmarks|creators?):/i.test(x)).slice(0, 6);
     const lista = a => (a || []).filter(Boolean).map(esc).join("<br>");
     const ids = Object.entries(d.identifiers_unified || {}).filter(([k]) => k !== "aacid" && k !== "md5")
       .map(([k, v]) => `<dt>${esc(k)}</dt><dd class="mono peq">${v.slice(0, 8).map(esc).join(", ")}${v.length > 8 ? " …" : ""}</dd>`).join("");
@@ -28,7 +30,7 @@ async function verLibro(md5) {
         ${secFicha("f-datos", "list", t("ficha.datos"), `<dl class="dl">
           ${fila("ficha.otros_tit", lista((d.title_additional || []).slice(0, 6)))}${fila("ficha.otros_aut", lista((d.author_additional || []).slice(0, 6)))}
           ${fila("ficha.nombre", esc(d.original_filename_best))}${fila("ficha.anadido", esc(d.added_date_best))}
-          ${fila("ficha.colecciones", esc(l.colecciones))}${fila("md5", `<code>${esc(l.md5)}</code>`)}
+          ${fila("ficha.origin", lista(origin))}${fila("ficha.colecciones", esc((l.colecciones || "").split(",").filter(Boolean).map(collectionName).join(", ")))}${fila("md5", `<code>${esc(l.md5)}</code>`)}
           ${fila("ficha.problemas", lista((d.problems || []).map(p => p.type || JSON.stringify(p))))}
         </dl>`)}
         ${ids ? secFicha("f-ids", "key", t("ficha.ids"), `<dl class="dl">${ids}</dl>`) : ""}

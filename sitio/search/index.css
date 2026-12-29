@@ -40,6 +40,12 @@ body.has-query .ideas {
   font-size: 15px;
   max-width: 210px;
 }
+.filters .only {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+}
 .results-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -384,8 +390,15 @@ dialog::backdrop {
   .filters p {
     width: 100%;
   }
+  .filters .link {
+    width: 100%;
+    text-align: left;
+  }
+  .filters .only {
+    flex: 1 1 calc(50% - 5px);
+  }
   .filters select {
-    flex: 1 1 0;
+    flex: 1 1 calc(50% - 5px);
     min-width: 0;
     max-width: none;
     font-size: 14px;

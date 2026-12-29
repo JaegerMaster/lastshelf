@@ -11,6 +11,20 @@ const languageName = (c) => {
     return c;
   }
 };
+const COLLECTIONS = {
+  lgli: "Libgen.li",
+  lgrs: "Libgen.rs",
+  zlib: "Z-Library",
+  zlibzh: "Z-Library (Chinese)",
+  scihub: "Sci-Hub",
+  ia: "Internet Archive",
+  hathi: "HathiTrust",
+  duxiu: "DuXiu",
+  nexusstc: "Nexus/STC",
+  upload: "Community uploads",
+  magzdb: "MagzDB",
+};
+const collectionName = (c) => COLLECTIONS[c] || c;
 const coverHtml = (l) =>
   `<div class="cover"><span>${esc(l.extension || "")}</span><img loading="lazy" alt="" src="${API}/api/cover/${esc(l.md5)}"></div>`;
 const bookFacts = (l) =>
@@ -160,6 +174,8 @@ async function search(p) {
   });
   if (p.get("i")) u.set("idioma", p.get("i"));
   if (p.get("f")) u.set("formato", p.get("f"));
+  if (p.get("c")) u.set("coleccion", p.get("c"));
+  if (p.get("c") && p.get("u")) u.set("only", "1");
   let d = null,
     er = "";
   try {
@@ -199,7 +215,7 @@ function render() {
     return;
   }
   $("#filters").hidden = false;
-  $("#clear-filters").hidden = !(p.get("i") || p.get("f"));
+  $("#clear-filters").hidden = !(p.get("i") || p.get("f") || p.get("c"));
   $("#count").textContent =
     RESULTS.coincidencias > RESULTS.total
       ? t("results", {
@@ -211,6 +227,10 @@ function render() {
   const f = RESULTS.facetas || {};
   fillSelect($("#language-filter"), f.idioma, t("language"), p.get("i"), languageName);
   fillSelect($("#format-filter"), f.formato, t("format"), p.get("f"), (x) => x.toUpperCase());
+  fillSelect($("#collection-filter"), f.coleccion, t("collection"), p.get("c"), collectionName);
+  $("#collection-filter").hidden = !f.coleccion;
+  $("#only-box").hidden = !f.coleccion || !p.get("c");
+  $("#only-here").checked = Boolean(p.get("u"));
   $("#sort").value = p.get("o") || "relevancia";
   $("#results").innerHTML = RESULTS.resultados.length
     ? '<div class="results-grid">' +
@@ -410,9 +430,13 @@ $("#search-form").addEventListener("submit", (e) => {
   go({ q, p: "", b: "" });
   if (location.hash === before) readAddress();
 });
-$("#clear-filters").addEventListener("click", () => go({ i: "", f: "", p: "" }));
+$("#clear-filters").addEventListener("click", () => go({ i: "", f: "", c: "", u: "", p: "" }));
 $("#language-filter").addEventListener("change", (e) => go({ i: e.target.value, p: "" }));
 $("#format-filter").addEventListener("change", (e) => go({ f: e.target.value, p: "" }));
+$("#collection-filter").addEventListener("change", (e) =>
+  go({ c: e.target.value, u: e.target.value ? params().get("u") : "", p: "" }),
+);
+$("#only-here").addEventListener("change", (e) => go({ u: e.target.checked ? "1" : "", p: "" }));
 $("#sort").addEventListener("change", (e) =>
   go({ o: e.target.value === "relevancia" ? "" : e.target.value, p: "" }),
 );

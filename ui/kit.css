@@ -45,6 +45,7 @@ table.t-kit th{white-space:nowrap}
 .ll-warn{--tono:#d97706} .ll-warn .ll-msg>.i{color:#d97706}
 .dialogo-texto{white-space:pre-line;margin:0 0 14px}
 /* fase 2 · páginas: el kit aplicado a Buscar, ficha, Reglas, Mis libros, Lo que guardo y Ajustes */
+.faceta-only{margin-top:6px;border-top:1px solid var(--linea);padding-top:6px} .faceta-only:has(input:disabled){opacity:.5}
 .faceta-mas{display:block;margin:4px 0 0;font-size:12.5px}
 .toast.con-enlace{pointer-events:auto}.toast a{color:#93c5fd;text-decoration:underline}
 .ficha .sec{margin-top:18px}.ficha .sec .sec-cab{margin-bottom:8px}

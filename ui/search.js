@@ -22,11 +22,12 @@ function parametros(pagina) {
   for (const k of ["autor","titulo","serie","editorial"]) if (v("#a-" + k)) p.set(k, v("#a-" + k));
   const isbn = v("#a-isbn").replace(/[\s-]/g, "");
   if (isbn) p.set(/^[0-9a-f]{32}$/i.test(isbn) ? "md5" : "isbn", isbn);
-  for (const k of ["tipo","idioma","formato"]) {
+  for (const k of ["tipo","idioma","formato","coleccion"]) {
     let sel = [...document.querySelectorAll(`aside input[data-k=${k}]:checked`)].map(x => x.value);
     if (k === "tipo" && !sel.length) sel = PESTANAS[PESTANA];
     if (sel.length) p.set(k, sel.join(","));
   }
+  if (p.has("coleccion") && document.querySelector("aside input[data-k=only]:checked")) p.set("only", "1");
   p.set("orden", $("#orden").value);
   p.set("pagina", pagina || 1);
   return p;
@@ -70,17 +71,25 @@ $("#want-page").onclick = async e => {
 };
 // cada faceta enseña las primeras y un «Ver todas» (sin cortar en silencio); una marcada más abajo la deja abierta
 const FACETA_LIM = 8, FACETAS_ABIERTAS = new Set();
+/** "Only in the marked ones" needs at least one mark. */
+function syncOnly() {
+  const only = $("#facetas input[data-k=only]"); if (!only) return;
+  only.disabled = !document.querySelector("#facetas input[data-k=coleccion]:checked");
+  if (only.disabled) only.checked = false;
+}
 function pintarFacetas(r) {
   const marcados = new Set([...document.querySelectorAll("aside input:checked")].map(x => x.dataset.k + ":" + x.value));
-  const etiqueta = (k, v) => k === "tipo" ? nombreTipo(v) : k === "idioma" ? nombreIdioma(v) : (v || "?").toUpperCase();
-  $("#facetas").innerHTML = ["tipo", "formato", "idioma"].map(k => {
+  const etiqueta = (k, v) => k === "tipo" ? nombreTipo(v) : k === "idioma" ? nombreIdioma(v) : k === "coleccion" ? collectionName(v) : (v || "?").toUpperCase();
+  $("#facetas").innerHTML = ["tipo", "formato", "idioma", "coleccion"].map(k => {
     const vals = (r.facetas || {})[k] || [];
     const abierta = FACETAS_ABIERTAS.has(k) || vals.slice(FACETA_LIM).some(([v]) => marcados.has(k + ":" + v));
     const mas = vals.length > FACETA_LIM ? `<button type="button" class="enlace faceta-mas" data-faceta-mas="${k}">${esc(abierta ? t("kit.menos") : t("kit.todos", {n: miles(vals.length), c: ""}).trim())}</button>` : "";
     return !vals.length ? "" : `<h4>${esc(t("faceta." + k))}</h4>` + vals.slice(0, abierta ? vals.length : FACETA_LIM).map(([v, n]) =>
       `<label><input type="checkbox" data-k="${k}" value="${esc(v)}" ${marcados.has(k + ":" + v) ? "checked" : ""}>
-       ${k === "tipo" ? icoTipo(v) : ""}<span>${esc(etiqueta(k, v))}</span><span class="n num">${miles(n)}</span></label>`).join("") + mas;
+       ${k === "tipo" ? icoTipo(v) : ""}<span>${esc(etiqueta(k, v))}</span><span class="n num">${miles(n)}</span></label>`).join("") + mas +
+      (k === "coleccion" ? `<label class="faceta-only" title="${esc(t("faceta.only.tt"))}"><input type="checkbox" data-k="only" value="1" ${marcados.has("only:1") ? "checked" : ""}><span>${esc(t("faceta.only"))}</span></label>` : "");
   }).join("");
+  syncOnly();
 }
 $("#facetas").addEventListener("click", e => {
   const b = e.target.closest("[data-faceta-mas]"); if (!b || !ultimaBusqueda) return;
@@ -146,7 +155,7 @@ function chips(l) {
 }
 function filaAbajo(l) {
   const idiomas = (l.idiomas || "").split(",").filter(Boolean).slice(0, 3).map(nombreIdioma);
-  const fuentes = (l.colecciones || "").split(",").filter(Boolean).slice(0, 4).join("/");
+  const fuentes = (l.colecciones || "").split(",").filter(Boolean).slice(0, 4).map(collectionName).join(" / ");
   const partes = [...idiomas, (l.extension || "").toUpperCase(), l.tamano ? humano(l.tamano) : "", l.anio].filter(Boolean).map(esc);
   const otros = [icoTipo(l.tipo) + " " + esc(nombreTipo(l.tipo)), fuentes ? ico("layers") + " " + esc(fuentes) : ""].filter(Boolean);
   return `<span class="fmt">${partes.join(" · ")}</span> <span class="otros">${otros.join(" · ")}</span>`;
@@ -202,7 +211,7 @@ function tablaResultados(ls) {
     {k: "k", titulo: t("tabla.tipo"), orden: l => nombreTipo(l.tipo), html: l => `${icoTipo(l.tipo)} ${esc(nombreTipo(l.tipo))}`},
     {k: "x", titulo: "", html: l => botones(l).replace('class="acc"', 'class="acc" style="flex-direction:row"')}]});
 }
-function limpiarFacetas() { document.querySelectorAll("aside input[type=checkbox]").forEach(x => x.checked = false); $("#n-filtros").textContent = ""; }
+function limpiarFacetas() { document.querySelectorAll("aside input[type=checkbox]").forEach(x => x.checked = false); $("#n-filtros").textContent = ""; syncOnly(); }
 $("#f-buscar").onsubmit = e => { e.preventDefault(); limpiarFacetas(); buscar(1); };
 document.querySelectorAll("#avanzada input").forEach(i => i.addEventListener("keydown", e => { if (e.key === "Enter") { limpiarFacetas(); buscar(1); } }));
 /* en el móvil los filtros van plegados tras un botón (con cuántos hay marcados) */
@@ -211,7 +220,7 @@ $("#filtros").addEventListener("change", () => { const n = document.querySelecto
 $("#ver-avanzada").onclick = () => $("#avanzada").classList.toggle("oculto");
 $("#orden").onchange = () => buscar(1, true);
 $("#vista").onchange = () => { localStorage.setItem("vista", $("#vista").value); pintarResultados(); };
-$("#facetas").onchange = () => buscar(1, true);
+$("#facetas").onchange = () => { syncOnly(); buscar(1, true); };
 $("#pestanas").onclick = e => {
   const b = e.target.closest("[data-pest]"); if (!b) return;
   PESTANA = b.dataset.pest;

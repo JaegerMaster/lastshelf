@@ -248,6 +248,9 @@ function aviso(s) { const e = $("#toast"); e.textContent = s; e.classList.add("v
    ================================================================ */
 const ESTADO_ICO = {ok: "check", baja: "down", ojo: "alert", mal: "alert", gris: "clock"};
 // el color solo dice el estado: verde = lo tienes o compartes, azul = bajando, ámbar = mirar, rojo = falló
+const COLLECTION_NAMES = {lgli: "Libgen.li", lgrs: "Libgen.rs", zlib: "Z-Library", zlibzh: "Z-Library (Chinese)", scihub: "Sci-Hub", ia: "Internet Archive",
+  hathi: "HathiTrust", duxiu: "DuXiu", nexusstc: "Nexus/STC", upload: "Community uploads", magzdb: "MagzDB"};  // the same ones as in sitio/search/index.js
+const collectionName = c => COLLECTION_NAMES[c] || c;
 const estado = (tipo, texto) => `<span class="st st-${tipo}">${ico(ESTADO_ICO[tipo] || "clock")}${esc(texto)}</span>`;
 const pctDe = (a, b) => b ? Math.min(100, Math.round(100 * a / b)) : 0;
 const humanoE = n => humano(n).replace(/\.0(?=[A-Z])/, "").replace(/([\d.])([A-Z])/, "$1 $2");  // «452 MB», «1 GB»

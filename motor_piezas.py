@@ -32,6 +32,7 @@ except ImportError:  # the rest of the program works without it
 
 PRIO = 7  # high priority for the pieces we do want
 NORMAL = 4  # loose files and whole torrents
+EXTRAS_WAIT = 120  # seconds between two questions about the extra books of the same torrent
 # what is saved of each torrent besides its package books and its blocks (these names are the ones in piezas.json):
 #   carpeta   where its files go (if missing, it is a job by pieces and lives in data/pieces/paquetes)
 #   destino   the download folder asked for; pedido: keys not yet looked up in the list of files
@@ -80,6 +81,7 @@ class Engine:
         self.to_save = set()  # btih whose state has to be written down now
         self.dirty, self.last_save, self.hurry = False, 0, False
         self.extras_checked = {}  # btih -> number of pieces we had the last time
+        self.extras_next = {}  # btih -> (when we can ask the server again, failures in a row)
         # the books folder is created when it is used: it can be a drive that is not connected
         for d in (self.packages_dir, self.resume_dir):
             os.makedirs(d, exist_ok=True)
@@ -402,7 +404,7 @@ class Engine:
             t = self.jobs.pop(h, None) or {}
             layout = self.layouts.pop(h, None) or []
             self.applied.discard(h)
-            for d in (self.seen, self.faults, self.waits, self.extras_checked):
+            for d in (self.seen, self.faults, self.waits, self.extras_checked, self.extras_next):
                 d.pop(h, None)
         left = None
         if hd and self._keeps_files(t):
@@ -911,13 +913,15 @@ class Engine:
                             self.log(f"ERROR con {book['md5']}: {e}")
                     changed = True
             t = self.jobs.get(h) or {}
-            if self.neighbors and not t.get("carpeta") and not t.get("todo"):
+            if self.neighbors and not t.get("carpeta") and not t.get("todo") and time.time() >= self.extras_next.get(h, (0, 0))[0]:
                 try:
                     changed |= self._find_extras(h, hd)
                 except Exception as e:  # noqa: BLE001 - the server may not be there
                     if h not in self.jobs:  # you removed it meanwhile
                         continue
                     self.extras_checked[h] = -1
+                    fails = self.extras_next.get(h, (0, 0))[1] + 1  # a busy server is not helped by asking again at once
+                    self.extras_next[h] = (time.time() + min(EXTRAS_WAIT * 2 ** (fails - 1), 3600), fails)
                     self.log(f"no pude buscar libros de regalo: {e}")
         if changed:
             self._save()
@@ -947,7 +951,9 @@ class Engine:
         with self.lock:
             path = self.jobs[h]["ruta"]
         added = 0
-        for book in self.neighbors(path, ranges):
+        found = self.neighbors(path, ranges)
+        self.extras_next[h] = (time.time() + EXTRAS_WAIT, 0)  # a download gets pieces all the time: one question for many
+        for book in found:
             with self.lock:
                 books = self.jobs[h]["libros"]
                 if book["md5"] not in books:

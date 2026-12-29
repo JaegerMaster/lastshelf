@@ -87,6 +87,32 @@ class EngineTest(unittest.TestCase):
     def test_a_book_on_a_disconnected_drive_is_not_taken_as_deleted(self):
         self.assertEqual(self.ask_again(os.path.join(self.folder, "drive that is not there")), ("listo", False))
 
+    def ask_for_extras(self, answers):
+        """The engine looks at a torrent that keeps getting pieces: how many times the server is asked."""
+        self.package()["estado"] = "listo"
+        have, info = [], Mock(piece_length=lambda: 10, num_pieces=lambda: 1000, total_size=lambda: 10000)
+        self.engine.have = lambda hd: [i < len(have) for i in range(1000)]
+        self.engine._check_files = Mock()
+        handle = self.engine.handles[ID]
+        handle.torrent_file.return_value = info
+        handle.status.side_effect = lambda: Mock(has_metadata=True, num_pieces=len(have))
+        self.engine.neighbors = Mock(side_effect=answers)
+
+        def after(seconds):
+            have.append(1)
+            self.after(seconds)
+            return self.engine.neighbors.call_count
+        return after
+
+    def test_a_download_does_not_ask_for_extras_with_every_piece(self):
+        after = self.ask_for_extras([[], []])
+        self.assertEqual([after(s) for s in (0, 2, 60, 130, 140)], [1, 1, 1, 2, 2])
+
+    def test_a_busy_server_is_asked_less_and_less(self):
+        after = self.ask_for_extras(RuntimeError("busy"))
+        self.assertEqual([after(s) for s in (0, 5, 125, 250, 370, 380)], [1, 1, 2, 2, 3, 3])
+        self.assertIn(ID, self.engine.jobs)
+
 
 if __name__ == "__main__":
     unittest.main()

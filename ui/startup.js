@@ -60,12 +60,13 @@ function pedirApoyo(listos) {
   $("#apoyo-mis-si").onclick = () => { cerrar(); pintarApoyo(); $("#apoyo").classList.remove("oculto"); };
   $("#apoyo-mis-no").onclick = cerrar;
 }
+const WALLET_NOTES = {"Most private": "apoyo.private", "BEP-20 network only": "apoyo.bep20"};  // the server sends them in English
 function pintarApoyo() {
   const l = (INFO.apoyo || []).filter(x => x.nombre && x.valor);
   $("#pie-apoyo").classList.toggle("oculto", !l.length);
   $("#apoyo-lista").innerHTML = l.map((x, i) => {
     const enlace = x.tipo === "enlace" && /^https:\/\//.test(x.valor);
-    return `<div class="caja" style="margin:8px 0;padding:10px 12px"><b>${esc(x.nombre)}</b>${x.nota ? ` <span class="gris peq">${esc(x.nota)}</span>` : ""}
+    return `<div class="caja" style="margin:8px 0;padding:10px 12px"><b>${esc(x.nombre)}</b>${x.nota ? ` <span class="gris peq">${esc(WALLET_NOTES[x.nota] ? t(WALLET_NOTES[x.nota]) : x.nota)}</span>` : ""}
       <div style="display:flex;gap:8px;align-items:center;margin-top:6px">${enlace
         ? `<a href="${esc(x.valor)}" target="_blank" rel="noopener noreferrer">${esc(x.valor)}</a>`
         : `<code style="flex:1;overflow-wrap:anywhere;font-size:12px">${esc(x.valor)}</code><button class="btn chico" data-copiar="${i}">${esc(t("apoyo.copiar"))}</button>`}</div></div>`;

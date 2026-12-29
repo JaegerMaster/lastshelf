@@ -105,6 +105,8 @@ function torrentsD(piezas, qbit, lib) {
 const falloD = x => x.via === "qbit" && TXT.es["e." + x.fallo] ? t("e." + x.fallo) : trMsg(x.fallo);
 const bajandoT = x => !x.fallo && (x.empieza || (x.libros ? x.listos < x.libros : x.quiero > 0 && x.tengo < x.quiero));
 
+const waitingT = x => bajandoT(x) && !x.pares && !x.bajada;  // nobody who has it is connected
+
 /* ---------- tus libros ---------- */
 // cada libro de la lista con su estado: k (clave), r (rango para «lo que hay que mirar primero»), html
 function estadoLibro(f) {
@@ -113,6 +115,7 @@ function estadoLibro(f) {
   if (D.lista === "no_quiero") return st("no", 9, estado("gris", t("d.e.no")));
   if (!f.x && !tr && DD.waiting) return st("espera", 3, `<span class="st st-gris"><span class="girando" aria-hidden="true"></span>${esc(t("d.e.espera"))}</span>`);
   if (!f.x && p && p.estado === "sin_torrent") return st("sin", 1, estado("mal", t("d.e.sin")));
+  if (tr && !f.x && waitingT(tr)) return st("bajando", 5, estado("gris", t("d.e.waiting")));
   if (tr && tr.empieza && !f.x) return st("bajando", 5, estado("baja", t("d.e.empieza")));
   if (tr && bajandoT(tr) && !tr.empieza) return st("bajando", 5, `<span class="st st-baja">${ico("down")}${tam(tr.tengo, tr.quiero)}</span>`);
   if (tr) return tr.pares ? st("comparte", 7, estado("ok", t("d.e.comparte", {n: miles(tr.pares)}))) : st("solo", 6, estado("ok", t("d.e.solo")));
@@ -179,6 +182,7 @@ function llamadaD(fs) {
   if (bajan.length && nuevos.length) return ll("todo", t("d.ll.mas.t", {n: miles(nuevos.length), m: miles(bajan.length)}), t("d.ll.mas.p"), botonBuscar(nuevos.length));
   if (bajan.length) {
     const ts = tsBajan;
+    if (ts.every(waitingT)) return ll("todo", tn("d.ll.waiting.t", bajan.length), t("d.ll.waiting.p"));
     if (ts.every(x => x.empieza)) return ll("todo", t("d.ll.empieza.t"), t("d.ll.empieza.p"));
     return ll("todo", tn("d.ll.bajando.t", bajan.length, {a: humanoE(suma(ts, x => x.tengo)), b: humanoE(suma(ts, x => x.quiero))}),
       `${vel(suma(ts, x => x.bajada), suma(ts, x => x.subida))} · ${esc(t("d.ll.pares", {n: miles(suma(ts, x => x.pares))}))}`, "", {html: true});
@@ -325,13 +329,13 @@ function accionesBloque(b) {
 const etiquetaBloque = b => b.bloques && b.bloques.length
   ? `<span>${esc(b.bloques.map(([n, de]) => t("d.don.bloque", {b: miles(n + 1), t: miles(de)})).join(", "))}</span> <span class="mono peq gris corta" title="${esc(b.ruta)}">${esc(b.nombre)}</span>`
   : `<span class="mono corta" title="${esc(b.ruta)}">${esc(b.nombre)}</span>`;
-const nombreBloque = b => `${etiquetaBloque(b)}${b.rodaja && b.para.length ? ` <span class="chip">${esc(t("d.don.para", {t: b.para[0]}))}${b.para.length > 1 ? " +" + (b.para.length - 1) : ""}</span>` : ""}${b.fallo ? `<div>${estado("mal", falloD(b))}</div>` : ""}<div class="peq gris">${rangoD(b)}</div>`;
+const nombreBloque = b => `${etiquetaBloque(b)}${b.rodaja && b.para.length ? ` <span class="chip">${esc(t("d.don.para", {t: b.para[0]}))}${b.para.length > 1 ? " +" + (b.para.length - 1) : ""}</span>` : ""}${waitingT(b) ? `<div>${estado("gris", t("d.e.waiting"))}</div>` : ""}${b.fallo ? `<div>${estado("mal", falloD(b))}</div>` : ""}<div class="peq gris">${rangoD(b)}</div>`;
 function nombreFilaDonar(f) {
   if (!f.bs) return D.agrupa
     ? `${fuenteDonar(f.rodaja)} ${nombreBloque(f)}`
     : `<div class="d-titulo-donar"><b>${esc(f.col)}</b> ${fuenteDonar(f.rodaja)}</div>${nombreBloque(f)}`;
   return `<div class="d-titulo-donar"><button type="button" class="d-abre" data-d-abre="${esc(f.col)}" aria-expanded="${!!abiertoD(f)}">${ico("chev", "chev")}<b>${esc(f.col)}</b></button>
-    <span class="gris peq">${esc(tn("d.don.bloques", f.bs.length))}</span>${f.donados.length ? fuenteDonar(false) : ""}${f.bs.length > f.donados.length ? fuenteDonar(true) : ""}${f.fallo ? estado("mal", "") : ""}</div>`;
+    <span class="gris peq">${esc(tn("d.don.bloques", f.bs.length))}</span>${f.donados.length ? fuenteDonar(false) : ""}${f.bs.length > f.donados.length ? fuenteDonar(true) : ""}${f.bs.every(waitingT) ? estado("gris", t("d.e.waiting")) : ""}${f.fallo ? estado("mal", "") : ""}</div>`;
 }
 function accionesFilaDonar(f) {
   if (!f.bs) return accionesBloque(f);
