@@ -1427,7 +1427,7 @@ def task_start_mine(t):
 def stop_mine():
     """Stops sharing them. Your books stay where they are."""
     m = mine()
-    save_json("config.json", dict(read_json("config.json", {}), share_mine=False))
+    set_config(share_mine=False)
     with _MINE["lock"]:
         _MINE["m"] = None
     if m:
@@ -3239,6 +3239,8 @@ class Local(BaseHTTPRequestHandler):
         # another website cannot put the app inside its own page to make you click on it without knowing
         self.send_header("X-Frame-Options", "SAMEORIGIN")
         self.send_header("Content-Security-Policy", "frame-ancestors 'self'")
+        if PROCESS["lock"]:
+            self.send_header("Last-Shelf-Lock", "1")
         super().end_headers()
 
     def foreign(self):
@@ -3686,7 +3688,7 @@ class Local(BaseHTTPRequestHandler):
 
 # ---------------------------------------------------------------- background and starting with Windows
 STARTUP_KEY = os.environ.get("LASTSHELF_RUN_KEY") or r"Software\Microsoft\Windows\CurrentVersion\Run"
-PROCESS = {"srv": None, "puerto": 8765, "fondo": False, "local": False}
+PROCESS = {"srv": None, "puerto": 8765, "fondo": False, "local": False, "lock": None}
 
 
 def _background_command():
@@ -3725,6 +3727,7 @@ def open_in_background():
 
 
 def quit_app():
+    _write_address("")
     threading.Timer(0.5, PROCESS["srv"].shutdown).start()  # gives time to answer the page
 
 
@@ -3925,14 +3928,16 @@ def _already_open(port):
     return False
 
 
-def _who_answers(port):
-    """Who has that port: "ours" (Last Shelf), "other" (another program), "quiet" (it accepts and says nothing: ours while it
-    is busy or closing), "cut" (it hung up: ours when it ends) or "free"."""
+def _who_answers(port, host="127.0.0.1"):
+    """Who has that port: "ours" (Last Shelf), "locked" (Last Shelf, and it has the lock of its data folder), "other" (another
+    program), "quiet" (it accepts and says nothing: ours while it is busy or closing), "cut" (it hung up: ours when it ends)
+    or "free"."""
     try:
-        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/tarea", timeout=5) as r:
-            return "ours" if "activa" in json.loads(r.read(100_000)) else "other"
+        ours = lambda r: "locked" if r.headers.get("Last-Shelf-Lock") else "ours"
+        with urllib.request.urlopen(f"http://{host}:{port}/api/tarea", timeout=5) as r:
+            return ours(r) if "activa" in json.loads(r.read(100_000)) else "other"
     except urllib.error.HTTPError as e:
-        return "ours" if "The Last Shelf" in (e.headers.get("WWW-Authenticate") or "") else "other"
+        return ours(e) if "The Last Shelf" in (e.headers.get("WWW-Authenticate") or "") else "other"
     except (OSError, ValueError, TypeError, http.client.HTTPException) as e:
         why = getattr(e, "reason", e)
         return "free" if isinstance(why, ConnectionRefusedError) else "quiet" if isinstance(why, TimeoutError) \
@@ -3945,6 +3950,63 @@ class Server(ThreadingHTTPServer):
     allow_reuse_address = os.name != "nt"
 
 
+def _lock_data():
+    """Only one copy for each data folder: two would write the same files, and one would lose its downloads. The system
+    lets go of the lock by itself if the program ends in any way. "mine", "taken" or "none" (that folder knows no locks:
+    some network drives)."""
+    try:
+        fh = open(data_path(LOCK), "a+", encoding="utf-8")
+    except OSError:
+        return "none"
+    try:
+        if os.name == "nt":
+            import msvcrt
+            fh.seek(1 << 30)  # far from the text: on Windows nobody can read what is locked
+            msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError as e:
+        fh.close()
+        return "taken" if isinstance(e, PermissionError if os.name == "nt" else BlockingIOError) else "none"
+    PROCESS["lock"] = fh
+    _write_address("")
+    return "mine"
+
+
+def _write_address(address):
+    """In the file of the lock: where the page of this copy is, or nothing if it is starting or closing."""
+    fh = PROCESS["lock"]
+    if fh:
+        with contextlib.suppress(OSError, ValueError):
+            fh.seek(0)
+            fh.truncate()
+            fh.write(address)
+            fh.flush()
+
+
+def _take_data(wait):
+    """Waits until this copy has the data folder for itself. Returns None, or the address of the copy that has it and
+    answers. "wait" is, as in _listen, for the one that is closing after an update."""
+    begin, told = time.time(), False
+    while _lock_data() == "taken":
+        address, passed = "", time.time() - begin
+        with contextlib.suppress(OSError, ValueError), open(data_path(LOCK), encoding="utf-8") as fh:
+            address = fh.read(300).strip()
+        found = re.fullmatch(r"http://(\S+):(\d+)/", address)
+        if found and passed >= wait and _who_answers(int(found[2]), found[1]) in ("ours", "locked"):
+            return address
+        if passed > 3 and not told:
+            told = True
+            print("Another copy of Last Shelf has this data folder: waiting for it to close.")
+        if passed > CLOSING:
+            raise SystemExit(f"Another copy of Last Shelf has the folder {DATA} and does not answer. Close it and open Last Shelf again.")
+        time.sleep(0.5)
+    return None
+
+
+LOCK = "running.lock"
+CLOSING = 600  # seconds that a copy that has the data folder and does not answer can take to close
 PATIENCE = 90  # seconds that a copy that does not answer has to finish closing
 
 
@@ -3954,6 +4016,8 @@ def _listen(host, port, wait):
     begin, cuts, last = time.time(), 0, port + 20
     while True:
         error, who = None, _who_answers(port) if _already_open(port) else "free"
+        if who == "locked":  # we have the lock of our folder, so that one works with another folder
+            who = "other" if PROCESS["lock"] else "ours"
         if who == "free":
             try:
                 return Server((host, port), Local), port
@@ -3974,14 +4038,18 @@ def _listen(host, port, wait):
         time.sleep(0.5)
 
 
-def run(port=8765, open_browser=True, host="127.0.0.1", background=False, updated=False):
+def run(port=8765, open_browser=True, host="127.0.0.1", background=False, updated=False, begin=None):
+    """begin: what works with the data on its own. It starts when no other copy has them."""
     core.utf8_output()
     os.makedirs(DATA, exist_ok=True)
     if host not in ("127.0.0.1", "localhost", "::1") and not ACCESS["clave"]:
         sys.exit("Para abrir Last Shelf a otras máquinas pon usuario y contraseña (--usuario/--clave o "
                  "LASTSHELF_USUARIO/LASTSHELF_CLAVE): cualquiera podría manejar tu qBittorrent.")
-    srv, port = _listen(host, port, 90 if updated else 40 if background else 0)
-    url = f"http://127.0.0.1:{port}/"
+    wait = 90 if updated else 40 if background else 0
+    url, srv = _take_data(wait), None
+    if not url:
+        srv, port = _listen(host, port, wait)
+        url = f"http://127.0.0.1:{port}/"
     if srv is None:  # it is already open (double click again): only open the browser
         print(f"Last Shelf was already open at {url}")
         if open_browser:
@@ -3989,6 +4057,10 @@ def run(port=8765, open_browser=True, host="127.0.0.1", background=False, update
         return
     srv.daemon_threads = True
     PROCESS.update(srv=srv, puerto=port, fondo=background, local=host in ("127.0.0.1", "localhost", "::1"))
+    if begin:
+        begin()
+    # with 0.0.0.0 it is also in 127.0.0.1; with the address of one network card, only there
+    _write_address(url if host in ("127.0.0.1", "localhost", "0.0.0.0", "", "::") else f"http://{f'[{host}]' if ':' in host else host}:{port}/")
     if os.path.exists(os.path.join(data_path("piezas"), "piezas.json")):
         # there were books by pieces: go on downloading and sharing them
         try:
@@ -4009,6 +4081,7 @@ def run(port=8765, open_browser=True, host="127.0.0.1", background=False, update
         threading.Timer(0.8, lambda: webbrowser.open(url)).start()
     with contextlib.suppress(KeyboardInterrupt):
         srv.serve_forever()
+    _write_address("")  # whoever opens it now waits until this one ends
     TASK.stop.set()  # whatever is under way stops waiting
     if _ENGINE["m"]:
         _ENGINE["m"].close()
@@ -4058,12 +4131,14 @@ def main():
         PROCESS["puerto"] = a.port
         return open_in_background()
     migrate_data()
-    threading.Thread(target=_beats, daemon=True).start()
-    threading.Thread(target=_follow_mine, daemon=True).start()
-    threading.Thread(target=_follow_calibre, daemon=True).start()
-    threading.Thread(target=PLANS.follow, args=(TASK,), daemon=True).start()
-    threading.Timer(1, lambda: _no_error(book_list)).start()  # My Books ready before you get there
-    run(a.port, not (a.no_browser or a.background), a.host, a.detached, a.updated)
+
+    def begin():
+        threading.Thread(target=_beats, daemon=True).start()
+        threading.Thread(target=_follow_mine, daemon=True).start()
+        threading.Thread(target=_follow_calibre, daemon=True).start()
+        threading.Thread(target=PLANS.follow, args=(TASK,), daemon=True).start()
+        threading.Timer(1, lambda: _no_error(book_list)).start()  # My Books ready before you get there
+    run(a.port, not (a.no_browser or a.background), a.host, a.detached, a.updated, begin)
 
 
 def _from_engine():
