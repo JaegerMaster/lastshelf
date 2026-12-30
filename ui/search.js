@@ -209,7 +209,7 @@ function tablaResultados(ls) {
     {k: "f", titulo: t("tabla.formato"), orden: l => l.extension || "", html: l => esc((l.extension || "").toUpperCase())},
     {k: "b", titulo: t("tabla.tamano"), num: true, orden: l => l.tamano || 0, html: l => l.tamano ? humanoE(l.tamano) : ""},
     {k: "k", titulo: t("tabla.tipo"), orden: l => nombreTipo(l.tipo), html: l => `${icoTipo(l.tipo)} ${esc(nombreTipo(l.tipo))}`},
-    {k: "x", titulo: "", html: l => botones(l).replace('class="acc"', 'class="acc" style="flex-direction:row"')}]});
+    {k: "x", titulo: "", clase: "t-want", html: l => botones(l).replace('class="acc"', 'class="acc" style="flex-direction:row"')}]});
 }
 function limpiarFacetas() { document.querySelectorAll("aside input[type=checkbox]").forEach(x => x.checked = false); $("#n-filtros").textContent = ""; syncOnly(); }
 $("#f-buscar").onsubmit = e => { e.preventDefault(); limpiarFacetas(); buscar(1); };

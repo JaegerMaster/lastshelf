@@ -3,8 +3,9 @@ let QBIT = null; // null = sin comprobar; {ok, v}
 function marcarQbit(ok, v) { QBIT = {ok, v}; pintarQbit(); }
 let METODO = null;  // {elegido, activo, qbit, qbit_usado, carpeta} según el programa
 async function revisarMetodo() {
-  const m = await api("/api/method").catch(() => null);
-  if (!m) return METODO;
+  const turn = revisarMetodo.asked = (revisarMetodo.asked || 0) + 1, m = await api("/api/method").catch(() => null);
+  if (!m || turn < (revisarMetodo.shown || 0)) return METODO;  // a slow answer does not undo a newer one
+  revisarMetodo.shown = turn;
   METODO = m;
   const propio = m.activo === "engine";
   localStorage.setItem("metodo", m.activo);
@@ -12,6 +13,8 @@ async function revisarMetodo() {
   pintarQbit();
   return m;
 }
+// you chose another way to download in another tab
+addEventListener("storage", e => { if (e.key === "metodo") revisarMetodo().then(() => { if (enDescargas()) refrescarD(true); }); });
 async function revisarQbit() { await revisarMetodo(); if (MOTOR_PROPIO) return; try { marcarQbit(true, (await api("/api/qbit/status")).version); } catch { marcarQbit(false); } }
 function pintarQbit() {
   const m = METODO;

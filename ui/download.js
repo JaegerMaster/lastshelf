@@ -125,6 +125,7 @@ const falloD = x => x.via === "qbit" && TXT.es["e." + x.fallo] ? t("e." + x.fall
 const bajandoT = x => !x.fallo && (x.empieza || (x.libros ? x.listos < x.libros : x.quiero > 0 && x.tengo < x.quiero));
 
 const waitingT = x => bajandoT(x) && !x.pares && !x.bajada;  // nobody who has it is connected
+const unknownT = x => bajandoT(x) && !(x.quiero > 0);  // the list of files has not arrived: how much it is, is not known
 
 /* Is that book in what this torrent brings? You can have the torrent for another book, or for a block that you lend. */
 function bringsBook(tr, md5) {
@@ -143,7 +144,7 @@ function estadoLibro(f, lista) {
   if (!f.x && !tr && DD.waiting) return st("espera", 3, `<span class="st st-gris"><span class="girando" aria-hidden="true"></span>${esc(t("d.e.espera"))}</span>`);
   if (!f.x && p && (p.estado === "sin_torrent" || !tr && DD.missing.has(p.btih))) return st("sin", 1, estado("mal", t("d.e.sin")));
   if (tr && !f.x && waitingT(tr)) return st("bajando", 5, estado("gris", t("d.e.waiting")));
-  if (tr && tr.empieza && !f.x) return st("bajando", 5, estado("baja", t("d.e.empieza")));
+  if (tr && !f.x && (tr.empieza || unknownT(tr))) return st("bajando", 5, estado("baja", t("d.e.empieza")));
   if (tr && bajandoT(tr) && !tr.empieza) return st("bajando", 5, `<span class="st st-baja">${ico("down")}${tam(tr.tengo, tr.quiero)}</span>`);
   if (tr) return tr.pares ? st("comparte", 7, estado("ok", t("d.e.comparte", {n: miles(tr.pares)}))) : st("solo", 6, estado("ok", t("d.e.solo")));
   if (f.x) return st("disco", 6, estado("ok", t("d.e.disco")));
@@ -212,20 +213,26 @@ function llamadaD(fs) {
   // «Detalles» va siempre primero en la llamada cuando hay un plan (también mientras baja o sin nada pendiente)
   const det = r.archivos ? `<button class="btn" type="button" data-d-det aria-expanded="${!!D.detAbierto}">${esc(t(D.detAbierto ? "d.detalles.no" : "d.detalles"))}</button>` : "";
   /* go: what Download brings; true = yes, but how much is not known yet; false = off */
-  const ll = (tipo, titulo, texto, go, acc = "", op) => aviso2(tipo, ...(D.lista === "no_quiero" ? [t("d.ll.no.t"), t("d.ll.no.p")] : [titulo, texto]), det + acc +
+  const ll = (tipo, titulo, texto, go, acc = "", op) => aviso2(tipo, ...(D.lista === "no_quiero" ? [t("d.ll.no.t"), t("d.ll.no.p") + (go ? "" : " " + t("d.ll.no.off", {r: op?.why || titulo}))] : [titulo, texto]), det + acc +
     `<button class="btn pri" type="button" data-d-bajar ${go ? "" : "disabled"}>${ico("down")}${esc(go?.libros ? tn("d.bajar", go.libros) : t("d.bajar.0"))}${go?.piezas ? ` <span class="d-peso">(${esc(humanoE(go.piezas))})</span>` : ""}</button>`, D.lista === "no_quiero" ? {} : op);
   const last = trMsg((tr.log || []).slice(-1)[0] || "").trim(), then = tr.nombre === "Calcular plan" ? "" : t("d.ll.then");
   if (tr.activa && (tr.nombre === "Calcular plan" || tr.datos?.step === "check"))
-    return ll("todo", tn("d.ll.buscando.t", Math.max(1, pending.length)), [last, then, t("d.ll.buscando.p")].filter(Boolean).join(" · "), false, parar, {icono: "girando"});
-  if (tr.activa) return ll("todo", trMsg(tr.nombre), [last || t("en_marcha"), t("d.off.task")].join(" · "), false, parar, {icono: "girando"});
+    return ll("todo", tn("d.ll.buscando.t", Math.max(1, pending.length)), [last, then, t("d.ll.buscando.p")].filter(Boolean).join(" · "), false, parar, {icono: "girando", why: t("d.off.task")});
+  if (tr.activa) return ll("todo", trMsg(tr.nombre), [last || t("en_marcha"), t("d.off.task")].join(" · "), false, parar, {icono: "girando", why: t("d.off.task")});
   const rules = (DD.rules.incluir || []).length + (DD.rules.siempre || []).length;
   if (!fs.length && !rules) return ll("idle", t("d.ll.vacia.t"), t("d.ll.vacia.p"), false, irBuscar);  // nothing to look for
-  const left = fresh ? seleccionD() : null, progreso = bajan.length ? tn("d.ll.bajando.t", bajan.length, {a: humanoE(suma(tsBajan, x => x.tengo)), b: humanoE(suma(tsBajan, x => x.quiero))}) : "";
+  const left = fresh ? seleccionD() : null, all = suma(tsBajan, x => x.quiero);
+  const progreso = !bajan.length ? "" : all > 0 ? tn("d.ll.bajando.t", bajan.length, {a: humanoE(suma(tsBajan, x => x.tengo)), b: humanoE(all)}) :
+    tsBajan.some(waitingT) ? tn("d.ll.waiting.t", bajan.length) : tn("d.ll.asking.t", bajan.length);
   // is there something that can still be downloaded? With an old plan, the books that are not here, and whatever the rules may find
   const some = fresh ? left.libros > 0 : pending.length > 0 || rules > 0;
   if (some && DD.waiting && fresh && Date.now() - D.opened < 8000) return ll("todo", t("d.ll.espera.t"), t("d.ll.espera.p"), false, "", {icono: "girando"});
   if (some && MOTOR_PROPIO && DD.piezas?.disponible === false) return ll("warn", t("d.off.engine.t"), t("d.off.engine"), false, ajustes);
-  if (some && !MOTOR_PROPIO && DD.qbit?.error) return ll("warn", t("d.off.qbit.t"), t("d.off.qbit"), false, ajustes);
+  if (some && !MOTOR_PROPIO && DD.qbit?.error) {
+    const e = trMsg(DD.qbit.error);  // it can have answered: that it does not let us in, or an error
+    return /contrase|password|senha/i.test(e) ? ll("warn", t("d.off.login.t"), t("d.off.login"), false, ajustes)
+      : /err[oa]r? \d{3}/i.test(e) ? ll("warn", e, t("d.off.qbit"), false, ajustes) : ll("warn", t("d.off.qbit.t"), t("d.off.qbit"), false, ajustes);
+  }
   const failed = tr.fin === "error" && !D.errVisto && !/^ERROR: (No has elegido nada|stopped)/.test((tr.log || []).slice(-1)[0] || "");
   if (failed) return ll("warn", t("d.ll.error.t"), last.replace(/^ERRO(R)?: /, "") + (some ? "" : " " + t(bajan.length ? "d.off.all" : "d.off.here") + "."), some && (left || true), some ? buscar : "");
   // plan enorme que se baja por partes, solo (v1.4.5): su estado y el botón para pararlo o seguir
@@ -243,9 +250,10 @@ function llamadaD(fs) {
     return ll(sin.length || paq ? "warn" : "ready", titulo, texto, left);
   }
   if (bajan.length) {
-    if (tsBajan.every(waitingT)) return ll("todo", tn("d.ll.waiting.t", bajan.length), t("d.ll.waiting.p"), false);
-    if (tsBajan.every(x => x.empieza)) return ll("todo", t("d.ll.empieza.t"), t("d.ll.empieza.p"), false);
-    return ll("todo", progreso, `${vel(suma(tsBajan, x => x.bajada), suma(tsBajan, x => x.subida))} · ${esc(t("d.ll.pares", {n: miles(suma(tsBajan, x => x.pares))}))} · ${esc(t("d.off.all"))}`, false, "", {html: true});
+    const why = t("d.off.all"), looking = tsBajan.some(waitingT) && tsBajan.every(x => waitingT(x) || unknownT(x));
+    if (looking) return ll("todo", tn("d.ll.waiting.t", bajan.length), t("d.ll.waiting.p"), false, "", {why});
+    if (tsBajan.every(unknownT)) return ll("todo", t("d.ll.empieza.t"), t("d.ll.empieza.p"), false, "", {why});
+    return ll("todo", progreso, `${vel(suma(tsBajan, x => x.bajada), suma(tsBajan, x => x.subida))} · ${esc(t("d.ll.pares", {n: miles(suma(tsBajan, x => x.pares))}))} · ${esc(why)}`, false, "", {html: true, why});
   }
   if (DD.waiting && pending.length) return ll("todo", t("d.ll.espera.t"), t("d.ll.espera.p"), false, "", {icono: "girando"});
   if ((r.contenedores?.archivos || r.sin_posicion?.archivos)) return ll("warn", t("d.off.pkg.t"), t("d.off.pkg"), false, ajustes);

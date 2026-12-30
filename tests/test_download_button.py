@@ -5,6 +5,7 @@ import re
 import shutil
 import subprocess
 import unittest
+from html import unescape
 
 from lastshelf import ui_page
 
@@ -62,7 +63,7 @@ class DownloadButtonTest(unittest.TestCase):
         buttons = re.findall(r"<(?:button|a)\b([^>]*)>(.*?)</(?:button|a)>", html, re.S)
         found = [i for i, (attrs, _) in enumerate(buttons) if "data-d-bajar" in attrs]
         self.assertEqual(found, [len(buttons) - 1], "one Download button, and always the last one")
-        clean = " ".join(re.sub(r"<[^>]+>", " ", html).split())
+        clean = unescape(" ".join(re.sub(r"<[^>]+>", " ", html).split()))
         return "disabled" not in buttons[-1][0], clean, html
 
     def on(self, text, **state):
@@ -134,6 +135,26 @@ class DownloadButtonTest(unittest.TestCase):
         self.off("pip install libtorrent", want={A: "a"}, plan=plan({A: ready()}), engine=False)
         self.off("own engine in Settings", want={A: "a"}, plan=plan({A: ready()}), qbittorrent=True, qbit={"error": "x"})
 
+    def test_qbittorrent_answers_but_does_not_let_us_in(self):
+        state = {"want": {A: "a"}, "plan": plan({A: ready()}), "qbittorrent": True}
+        for error in ("qBittorrent rechazó el usuario/contraseña.", "qBittorrent rechazó el acceso: revisa usuario y contraseña en Ajustes.",
+                      "qBittorrent rechazó el usuario/contraseña (o bloqueó tu IP por muchos intentos).", "qBittorrent rejected the username/password."):
+            html = self.off("doesn't accept the username or password", qbit={"error": error}, **state)
+            self.assertIn('href="#settings"', html)
+        self.off("answered with error 500", qbit={"error": "qBittorrent respondió con error 500."}, **state)
+        self.off("doesn't answer", qbit={"error": "No encuentro qBittorrent en http://x. ¿Está abierto y con la interfaz web activada (Herramientas → Opciones → Interfaz web)?"}, **state)
+
+    def test_nobody_has_it_or_its_size_is_not_known_yet(self):
+        for torrents, text in (([job(T1, [A], have=0, want=0, pares=0, bajada=0, listos=0)], "waiting for someone to connect"),
+                               ([job(T1, [A], have=0, want=0, pares=0, bajada=0, listos=0), job(T2, [B], have=0, want=0, listos=0, empieza=True)], "waiting for someone to connect"),
+                               ([job(T1, [A], have=0, want=0, pares=2, bajada=0, listos=0)], "Starting")):
+            want = {k: "x" for t in torrents for k in t["libros_md5"]}
+            html = self.off(text, want=want, plan=plan({k: ready(t["btih"]) for t in torrents for k in t["libros_md5"]}), torrents=torrents)
+            self.assertNotIn("0 B", html)
+        # and with something else ready to download, neither
+        html = self.on("Download 1 book", want={A: "a", B: "b"}, plan=plan({A: ready(), B: ready(T2)}), torrents=[job(T1, [A], have=0, want=0, pares=0, bajada=0, listos=0)])
+        self.assertNotIn("0 B of", html)
+
     def test_nothing_that_can_be_downloaded(self):
         self.off("Your list is empty")
         none = {"estado": "sin_torrent"}
@@ -154,6 +175,10 @@ class DownloadButtonTest(unittest.TestCase):
 
     def test_it_is_there_in_the_other_list_too(self):
         self.on("What you mark", want={A: "a"}, plan=plan({A: ready()}), tab="no_quiero")
+        self.assertNotIn("is off", self.look(want={A: "a"}, plan=plan({A: ready()}), tab="no_quiero")[1])
+        self.off("Download is off now: Your list is empty.", tab="no_quiero")
+        self.off("Download is off now: qBittorrent doesn't answer.", want={A: "a"}, plan=plan({A: ready()}), qbittorrent=True, qbit={"error": "x"}, tab="no_quiero")
+        self.off("Download is off now: Everything you asked for is already downloading.", want={A: "a"}, plan=plan({A: ready()}), torrents=[job(T1, [A], have=5)], tab="no_quiero")
 
     def test_only_the_first_torrents(self):
         self.on("Download 1 book", want={A: "a", B: "b"}, plan=plan({A: ready(), B: ready(T2)}), first="1")

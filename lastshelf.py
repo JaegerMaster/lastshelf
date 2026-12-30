@@ -529,6 +529,14 @@ def qbit_up(fresh=False):
         return _QBIT_UP["ok"]
 
 
+def _qbit_up_soon(wait=1.5):
+    """Asks it behind the scenes and only waits a moment: the page has to know at once what downloads now, and a
+    qBittorrent on another computer that is off takes many seconds to fail."""
+    thread = threading.Thread(target=qbit_up, daemon=True)
+    thread.start()
+    thread.join(wait)
+
+
 _QBIT_STATUS = {"data": None, "t": 0, "round": 0, "thread": None, "lock": threading.Lock()}
 
 
@@ -790,7 +798,11 @@ def _rename_soon():
         while time.time() - _RENAMING["t"] < 4 and time.time() - t0 < 120:  # they finish in batches: wait until they stop
             time.sleep(1)
         _RENAMING["pedido"] = False
-        _no_error(rename_engine_files, _log_engine)
+        try:
+            rename_engine_files(_log_engine)
+        except Exception as e:  # noqa: BLE001 - the books stay with their old name, and the log says why
+            traceback.print_exc()
+            _log_engine(f"No pude poner nombres legibles: {type(e).__name__}: {e}")
     threading.Thread(target=work, daemon=True).start()
 
 
@@ -1947,13 +1959,12 @@ def rename_engine_files(write=print):
         return 0
     with _RENAMING["lock"]:
         xs = m.files()
-        if not any(x["clave"] and core.key_of(os.path.basename(x["ruta"])) == x["clave"] and x["progreso"] >= 1
-                   and not x["donado"] for x in xs):
+        if not any(x["clave"] and core.key_of(os.path.basename(x["ruta"])) == x["clave"] and x["progreso"] >= 1 for x in xs):
             return 0  # all of them have their name
         records = {x["id"]: x["libro"] for x in my_books()[0] if x["origen"] == "motor"}
         used, done, skipped = {x["ruta"].lower() for x in xs}, 0, 0
         for x in xs:
-            if x["donado"] or x["progreso"] < 1:
+            if x["progreso"] < 1:
                 continue
             file, k = os.path.basename(x["ruta"]), x["clave"]
             book = records.get(_path_id(x["ruta"]))
@@ -3164,7 +3175,7 @@ class Local(BaseHTTPRequestHandler):
                 import motor_piezas as mp
                 active = method()
                 if active == "qbittorrent" or qbit_used():
-                    qbit_up()
+                    _qbit_up_soon()
                 q = {k: _QBIT_UP[k] for k in ("ok", "version", "error")} if _QBIT_UP["ok"] is not None else None
                 return self.respond({"elegido": config().get("metodo_descarga") or "auto", "activo": active,
                                        "motor": mp.available(), "qbit_usado": qbit_used(), "qbit": q,

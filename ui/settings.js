@@ -1,13 +1,21 @@
 /* ================================================================ ajustes */
 const CAMPOS = ["metodo_descarga","servidor","servidor_clave","qbit_url","qbit_usuario","qbit_clave","carpeta","categoria","carpeta_piezas","calibre_folder"];
 const CASILLAS = ["nombres_legibles", "piezas", "extras", "estadisticas_anonimas", "check_updates"];
+let EDITS = 0, LOADED = false;  // how many times you touched the form; until your settings arrive it cannot be touched nor saved
+function lockSettings(on) { document.querySelectorAll(CAMPOS_AJ() + ",#c-guardar,#c-probar").forEach(e => e.disabled = on); }
 async function cargarAjustes() {
   cabsFijas($("#p-ajustes"));
-  const c = await api("/api/config");
+  const edits = EDITS;
+  lockSettings(!LOADED);
+  let c;
+  try { c = await api("/api/config"); } catch (e) { $("#c-msg").textContent = e.message; return; }
+  if (LOADED && edits !== EDITS) return;  // you changed something meanwhile: it is not undone
+  LOADED = true; lockSettings(false);
   CAMPOS.forEach(k => $("#c-" + k).value = c[k] || "");
   $("#c-donar_gb").value = c.donar_gb || "";
   CASILLAS.forEach(k => $("#c-" + k).checked = c[k] !== false);
-  calibreNow(); await revisarMetodo(); verSeccionQbit(); verFondo(); sucio(false);
+  verSeccionQbit(); sucio(false);
+  calibreNow(); verFondo(); await revisarMetodo();
 }
 async function calibreNow() {
   const c = await api("/api/calibre").catch(() => null), p = $("#cal-now"); if (!c) return;
@@ -20,8 +28,8 @@ function sucio(s) {
   $("#aj-barra").classList.toggle("sucia", s); $("#c-descartar").disabled = !s;
   if (s) $("#c-msg").textContent = t("aj.sin_guardar");
 }
-$("#p-ajustes").addEventListener("input", e => { if (e.target.matches(CAMPOS_AJ())) sucio(true); });
-$("#p-ajustes").addEventListener("change", e => { if (e.target.matches(CAMPOS_AJ())) sucio(true); });
+$("#p-ajustes").addEventListener("input", e => { if (e.target.matches(CAMPOS_AJ())) { EDITS++; sucio(true); } });
+$("#p-ajustes").addEventListener("change", e => { if (e.target.matches(CAMPOS_AJ())) { EDITS++; sucio(true); } });
 $("#c-descartar").onclick = async () => { await cargarAjustes(); $("#c-msg").textContent = ""; };
 // segundo plano y arranque con Windows
 async function verFondo() {
