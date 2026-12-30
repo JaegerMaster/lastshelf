@@ -66,7 +66,13 @@ def plan_books(plan, wanted):
     return books
 
 
+class Stopped(Exception):
+    """You pressed Stop: the task ends there, and it is not an error."""
+
+
 class Plans:
+    ASK_FIRST = 20 * 1024 ** 3  # a download whose size you have not seen yet starts by itself only below this
+
     def __init__(self, read_json, save_json, path, config, server, free_space, unfinished, download):
         self._read_json = read_json
         self._save_json = save_json
@@ -133,7 +139,11 @@ class Plans:
             raise RuntimeError("Tus reglas o listas cambiaron desde que calculaste el plan: vuelve a calcularlo.")
         rest = left(plan)
         if not rest and (plan.get("resumen") or {}).get("part"):
-            self.calculate(t, bool(self.auto().get("packages")), True)
+            try:
+                self.calculate(t, bool(self.auto().get("packages")), True)
+            except Stopped:
+                self.auto(on=False, state="stopped")
+                raise
             rest = left(self._read_json("plan.json", {"torrents": []}))
         if not rest:
             self.auto(on=False, state="done")
@@ -182,6 +192,8 @@ class Plans:
         """Sends the rules to the catalog and waits for the plan."""
         tid, last = self._server("/api/plan", query)["trabajo"], ""
         while True:
+            if t.stop.is_set():
+                raise Stopped
             r = self._server(f"/api/job/{tid}", timeout=600)
             if r["estado"] == "listo":
                 plan = r["resultado"]
@@ -241,13 +253,44 @@ class Plans:
             self._books.update(key=key, books=plan_books(plan, wanted))
         return self._books["books"]
 
+    def stale(self):
+        """There is no plan, or your rules or lists changed since it was made."""
+        plan = self._read_json("plan.json", None)
+        return not plan or plan.get("reglas") != self.final_rules()
+
+    def check_and_send(self, t, n, packages):
+        """The Download button. If the plan is not up to date it is made again, and the download goes on by itself. When
+        it turns out to be very big, or whole packages come in, it stops there and the page asks: nobody saw that size."""
+        if self.stale():
+            for _ in range(3):  # you may mark another book while the catalog is looking
+                t.data = {"step": "check"}
+                self.calculate(t, packages)
+                if not self.stale():
+                    break
+            plan = self._read_json("plan.json", {})
+            res = plan.get("resumen") or {}
+            torrents = [x for x in plan.get("torrents") or [] if x.get("btih")]
+            size = sum(max(x.get("bytes_piezas") or 0, x.get("bytes") or 0) for x in (torrents[:n] if n else torrents))
+            room = self._free_space()
+            if t.stop.is_set() or not torrents:
+                return None
+            if (res.get("part") and not n) or (res.get("paquetes_incluidos") or {}).get("torrents") \
+                    or size > self.ASK_FIRST or (room is not None and size > max(room, 1024 ** 3)):
+                t.data = {"confirm": True}
+                return None
+            t.data = None
+        return self.send(t, n)
+
     def send(self, t, n):
         plan = self._read_json("plan.json", {})
         part = (plan.get("resumen") or {}).get("part")
         if not part or n:  # it all fits in one go, or only the first N were asked for
             return self._download(t, n)
         if not self.auto().get("on"):
-            prev = (plan["resumen"].get("previous_parts") or {}).get("books") or 0
-            self.auto(on=True, state="downloading", books=prev, total=part["total_books"] + prev, note="",
+            prev, before = (plan["resumen"].get("previous_parts") or {}).get("books") or 0, self.auto()
+            total = part["total_books"] + prev
+            if before.get("state") == "stopped" and before.get("total") == total:  # it goes on where you stopped it
+                prev = before.get("books") or prev
+            self.auto(on=True, state="downloading", books=prev, total=total, note="",
                       packages=bool(plan["resumen"].get("paquetes_incluidos", {}).get("torrents")))
         self.go_on(t)

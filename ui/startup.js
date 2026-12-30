@@ -107,7 +107,7 @@ function pintarEstado() {
   pintarQbit();
 }
 async function iniciar() {
-  try { INFO = await api("/api/info"); } catch (e) { INFO = {local:false, servidor_ok:false, servidor_error:e.message}; }
+  try { INFO = await api("/api/info"); } catch (e) { INFO = {...INFO, local:true, servidor_ok:false, servidor_error:e.message}; }  // Downloads and «+ Want» never go away for this
   pintarApoyo();
   document.querySelectorAll(".local").forEach(x => x.classList.toggle("oculto", !INFO.local));
   ajustarBarra();

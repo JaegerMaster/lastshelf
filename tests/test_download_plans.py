@@ -4,7 +4,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock
 
-from lastshelf_plans import Plans
+from lastshelf_plans import Plans, Stopped
 
 
 class DownloadPlansTest(unittest.TestCase):
@@ -54,6 +54,39 @@ class DownloadPlansTest(unittest.TestCase):
         self.assertEqual(restarted.auto()["books"], 2)
         self.assertNotIn("claves", restarted.summary()["torrents"][0])
         self.assertNotIn("current", restarted.summary()["auto"])
+
+    def answer(self, size=13, **summary):
+        self.catalog.side_effect = [{"trabajo": "one"}, {"estado": "listo", "resultado": {
+            "resumen": {"archivos": 1, "bytes": size, "torrents": 1, **summary},
+            "torrents": [{"btih": "DEF0" * 10, "archivos": 1, "bytes": size, "claves": ["book"]}]}}]
+
+    def test_one_press_makes_the_plan_again_and_downloads(self):
+        self.answer()
+        self.plans.check_and_send(self.task, 0, False)
+        self.download.assert_called_once_with(self.task, 0)
+        self.catalog.reset_mock(side_effect=True)
+        self.plans.check_and_send(self.task, 0, False)  # nothing changed: it does not ask the catalog again
+        self.catalog.assert_not_called()
+        self.assertEqual(self.download.call_count, 2)
+
+    def test_one_press_asks_first_when_it_is_big(self):
+        """More than 20 GB, whole packages, a plan in parts or more than what fits: nobody has seen that size yet."""
+        for size, room, summary in ((21 * 1024 ** 3, None, {}), (3 * 1024 ** 3, 2 * 1024 ** 3, {}), (13, None, {"part": {"total_books": 9}}),
+                                    (13, None, {"paquetes_incluidos": {"torrents": 1}})):
+            with self.subTest(size=size, summary=summary):
+                self.files.pop("plan.json", None)
+                self.space.return_value = room
+                self.answer(size, **summary)
+                self.plans.check_and_send(self.task, 0, False)
+                self.download.assert_not_called()
+                self.assertEqual(self.task.data, {"confirm": True})
+
+    def test_stop_while_it_checks_downloads_nothing(self):
+        self.answer()
+        self.task.stop.set()
+        with self.assertRaises(Stopped):
+            self.plans.check_and_send(self.task, 0, False)
+        self.download.assert_not_called()
 
     def test_full_disk_then_changed_rules(self):
         self.set_part()

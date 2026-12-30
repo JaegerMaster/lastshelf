@@ -39,7 +39,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import lastshelf_library as library  # noqa: E402
 import lastshelf_nucleo as core  # noqa: E402
-from lastshelf_plans import Plans  # noqa: E402
+from lastshelf_plans import Plans, Stopped  # noqa: E402
 import lastshelf_reader as reader  # noqa: E402
 
 # LastShelf.exe (see windows/): your data goes next to the exe. RUNTIME says which Python and libraries it carries;
@@ -436,6 +436,8 @@ class Task:
         def work():
             try:
                 fn(self)
+                self.end = "ok"
+            except Stopped:
                 self.end = "ok"
             except Exception as e:  # noqa: BLE001
                 traceback.print_exc()
@@ -937,8 +939,11 @@ def _my_torrents(t, md5s):
         skip = []
         while not t.stop.is_set():
             t.data = {"mine": {"step": "find", "done": i, "of": len(md5s)}}
-            plan = PLANS.ask(t, {"reglas": {"incluir": [], "excluir": [], "siempre": [{"md5": md5s[i:i + 10_000]}]},
-                                 "contenedores": False, "piezas": False, **({"skip": skip} if skip else {})})
+            try:
+                plan = PLANS.ask(t, {"reglas": {"incluir": [], "excluir": [], "siempre": [{"md5": md5s[i:i + 10_000]}]},
+                                     "contenedores": False, "piezas": False, **({"skip": skip} if skip else {})})
+            except Stopped:
+                raise RuntimeError("stopped")
             for x in plan["torrents"]:
                 h = (x.get("btih") or "").lower()
                 if core.torrent_id(h, x.get("magnet")) and not x.get("contenedor") and not x.get("piezas"):
@@ -2591,7 +2596,7 @@ class Local(BaseHTTPRequestHandler):
                 try:
                     info = ask_server("/api/info", timeout=15)
                     info["servidor_ok"] = True
-                except RuntimeError as e:
+                except Exception as e:  # noqa: BLE001 - also half an answer, or a page of the network: the app works the same
                     info = {"nombre": "The Last Shelf", "servidor_ok": False, "servidor_error": str(e)}
                 info["local"] = True
                 return self.respond(info)
@@ -2884,8 +2889,10 @@ class Local(BaseHTTPRequestHandler):
             if u.path == "/api/descargar":
                 name = "Enviar a qBittorrent" if method(True) == "qbittorrent" else "Descargar libros"
                 n = int(b.get("max_torrents") or 0)
-
-                TASK.start(name, lambda t: PLANS.send(t, n))
+                if b.get("check"):  # the page: it makes the plan again if your list or your rules changed
+                    TASK.start(name, lambda t: PLANS.check_and_send(t, n, bool(b.get("contenedores"))))
+                else:
+                    TASK.start(name, lambda t: PLANS.send(t, n))
                 return self.respond({"ok": True, "tarea": name})
             if u.path == "/api/donar":
                 gb = donate_gb(b.get("gb"))  # a number >= 0 or 400, before starting anything

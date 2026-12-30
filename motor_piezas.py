@@ -1123,7 +1123,7 @@ class Engine:
                     "paquete_bytes": st.total if st and st.has_metadata else 0,
                     "detalle": [{k: v for k, v in book.items() if not k.startswith("_")} for book in books[:200]],
                 })
-        return {"torrents": out, "subido_total": uploaded_total}
+        return {"torrents": out, "subido_total": uploaded_total, "sin_libro": sorted(self.not_found)}
 
     def ready_books(self):
         with self.lock:
