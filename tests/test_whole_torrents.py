@@ -200,6 +200,15 @@ class WholeTorrentsTest(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             lastshelf.whole_files("0" * 40)
 
+    def test_the_page_can_ask_for_its_files(self):
+        web = ThreadingHTTPServer(("127.0.0.1", 0), lastshelf.Local)
+        threading.Thread(target=web.serve_forever, daemon=True).start()
+        self.addCleanup(web.server_close)
+        self.addCleanup(web.shutdown)
+        url = f"http://127.0.0.1:{web.server_address[1]}/api/library/files?torrent={DONE}&page=0&q="
+        with urllib.request.urlopen(url, timeout=20) as r:
+            self.assertEqual(json.load(r), json.loads(json.dumps(lastshelf.whole_files(DONE, 0, "", False))))
+
     def test_an_unchanged_list_is_not_sent_again(self):
         lastshelf.my_books()
         first = json.loads(lastshelf.book_list(True))

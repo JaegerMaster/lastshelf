@@ -151,7 +151,7 @@ function fuentesPortada(l) {
   if (l.portada && !PORTADA_BLOQUEADA.test(l.portada)) f.push(l.portada);
   const isbn = (l.isbn || (l.isbn13 || "").split(",")[0] || "").trim();
   if (isbn) f.push(`https://covers.openlibrary.org/b/isbn/${encodeURIComponent(isbn)}-M.jpg?default=false`);
-  return INFO.local ? f.map(x => x.startsWith("/") ? x : "/api/cover-proxy?u=" + encodeURIComponent(x)) : f;
+  return INFO.local ? f.filter(x => x.startsWith("/")) : f;  // the app does not ask other sites
 }
 function siguientePortada(img) {
   const resto = JSON.parse(img.dataset.resto || "[]");
