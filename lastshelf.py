@@ -82,7 +82,7 @@ DEFAULTS = {
     "donate_skip": [],
 }
 DONATE_KINDS = ("comics", "magazines", "papers")
-VERSION = "1.5.0"
+VERSION = "1.5.1"
 DONATED = "-donated"  # suffix of the qBittorrent category for what you lend
 
 
