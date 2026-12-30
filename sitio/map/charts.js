@@ -102,7 +102,7 @@ function renderCollections() {
   $("#collections").innerHTML = (SHOW_ALL ? COLLECTIONS.collections : COLLECTIONS.collections.slice(0, 10))
     .map((c) => {
       const p = c.torrents ? Math.round((100 * c.weak) / c.torrents) : 0;
-      return `<tr><td style="text-align:left">${esc(c.name)}</td><td class="optional source" style="text-align:left">${esc(c.source)}</td><td class="optional">${n(c.torrents)}</td><td>${formatBytes(c.bytes)}</td><td><div class="risk"><i class="optional" style="--share:${p}%"></i>${p}%</div></td></tr>`;
+      return `<tr><td style="text-align:left">${esc(c.name)}</td><td class="optional source" style="text-align:left">${esc(c.source)}</td><td class="optional">${n(c.torrents)}</td><td>${formatBytes(c.bytes)}</td><td><div class="risk"><i class="optional" style="--share:${p}%"></i><span>${p}%</span></div></td></tr>`;
     })
     .join("");
   $("#more-collections").hidden = COLLECTIONS.collections.length <= 10;

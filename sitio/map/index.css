@@ -295,9 +295,16 @@ canvas:focus-visible {
   gap: 10px;
 }
 .risk i {
-  flex: 0 1 110px;
+  flex: none;
+  width: 110px;
   height: 6px;
-  background: linear-gradient(90deg, var(--good) var(--share), var(--line) var(--share));
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--s1) var(--share), var(--line) var(--share));
+}
+/* as wide as "100%", so that every bar starts and ends at the same place */
+.risk span {
+  flex: none;
+  min-width: 5ch;
 }
 #more-collections {
   margin-top: 18px;
