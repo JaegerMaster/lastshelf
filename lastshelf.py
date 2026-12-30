@@ -851,6 +851,24 @@ def _check_folder(folder, needed=0):
     return free
 
 
+def _check_settings(c, before):
+    """What you wrote in Settings, before saving it: a folder that cannot be used or an address that is not one would fail
+    later, when nobody is looking at Settings. Only what changed: a drive can be unplugged while you change something else."""
+    for k, scheme in (("servidor", "https://"), ("qbit_url", "http://")):
+        c[k] = " ".join(x if "://" in x else scheme + x for x in str(c[k] or "").split())
+        for x in c[k].split() if c[k] != before[k] else ():
+            if not re.fullmatch(r"https?://[^/\s]+(/\S*)?", x):
+                raise ValueError(f"No es una dirección: {x}")
+    by_engine = c["metodo_descarga"] == "engine" or c["metodo_descarga"] == "auto" and method() == "engine"
+    for k in ("carpeta", "carpeta_piezas"):
+        c[k] = str(c[k] or "").strip().strip('"')
+        # with qBittorrent, the folder of the books is the one it sees: it can be in another computer
+        if c[k] and c[k] != before[k] and (by_engine or k == "carpeta_piezas"):
+            if not os.path.isabs(c[k]):
+                raise ValueError("Escribe la ruta completa de la carpeta.")
+            _check_folder(c[k])
+
+
 _RENAMING = {"lock": threading.Lock(), "pedido": False, "t": 0}
 
 
@@ -3459,6 +3477,9 @@ class Local(BaseHTTPRequestHandler):
                 return self.respond({"ok": True, "autostart": starts_with_windows()})
             if u.path == "/api/update":
                 return self.respond(install_update())
+            if u.path == "/api/config" and list(b) == ["donar_gb"]:  # the limit of "Donate space", from its own box
+                save_json("config.json", dict(read_json("config.json", {}), donar_gb=donate_gb(b["donar_gb"])))
+                return self.respond({"ok": True})
             if u.path == "/api/config":
                 c = config()
                 if b.get("metodo_descarga", "auto") not in METHODS:
@@ -3468,6 +3489,7 @@ class Local(BaseHTTPRequestHandler):
                         c[k] = b[k]
                 c["donar_gb"] = donate_gb(c.get("donar_gb"))
                 c["donate_skip"] = donate_skip(c.get("donate_skip"))
+                _check_settings(c, config())
                 c["calibre_folder"] = calibre_folder(c["calibre_folder"], c)
                 if c["calibre_folder"] and c["calibre_folder"] != config()["calibre_folder"]:
                     check_calibre_folder(c["calibre_folder"])
@@ -3817,6 +3839,19 @@ def _already_open(port):
     return False
 
 
+def _is_ours(port):
+    """Is it Last Shelf what answers there? It can be another program that uses the same port."""
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/tarea", timeout=5) as r:
+            return "activa" in json.loads(r.read(100_000))
+    except urllib.error.HTTPError as e:
+        return "The Last Shelf" in (e.headers.get("WWW-Authenticate") or "")
+    except TimeoutError:
+        return True  # busy: ours can take a while
+    except (OSError, ValueError, TypeError, http.client.HTTPException) as e:
+        return isinstance(getattr(e, "reason", None), TimeoutError)
+
+
 def run(port=8765, open_browser=True, host="127.0.0.1", background=False, updated=False):
     core.utf8_output()
     os.makedirs(DATA, exist_ok=True)
@@ -3832,11 +3867,16 @@ def run(port=8765, open_browser=True, host="127.0.0.1", background=False, update
             srv = ThreadingHTTPServer((host, port), Local)
             break
         except OSError:
-            if time.time() < limit:  # the copy with a window is still closing
+            if time.time() < limit and not (_already_open(port) and not _is_ours(port)):  # the copy with a window is still closing
                 time.sleep(0.5)
                 continue
+            if port < 8785 and host == "127.0.0.1" and _already_open(port) and not _is_ours(port):
+                print(f"Another program uses the port {port}: trying {port + 1}.")
+                port += 1
+                url = f"http://127.0.0.1:{port}/"
+                continue
             # It is already open (double click again): only open the browser.
-            print(f"Last Shelf ya estaba abierto en {url}")
+            print(f"Last Shelf was already open at {url}")
             if open_browser:
                 webbrowser.open(url)
             return

@@ -35,7 +35,9 @@ function parametros(pagina) {
 let SEARCHES = 0;  // the answer of a search that is no longer the last one is thrown away
 async function buscar(pagina, mantenerFacetas) {
   const p = parametros(pagina);
-  if (![...p.keys()].some(k => !["orden","pagina","tipo"].includes(k))) return;
+  if (![...p.keys()].some(k => !["orden","pagina","tipo"].includes(k))) { if (!SEARCHES) { $("#q").focus(); aviso(t("search.empty")); } return; }
+  const marks = [...document.querySelectorAll("#facetas input:checked")].map(x => [x.dataset.k, x.value]);
+  sessionStorage.setItem("search", JSON.stringify({boxes: Object.fromEntries(SEARCH_BOXES.map(id => [id, $(id).value])), tab: PESTANA, page: pagina || 1, marks}));
   return runSearch(p, mantenerFacetas);
 }
 /** A question to the catalog that can be given up: after a few seconds it says so and offers to stop. Asking again gives up the one before. */
@@ -51,6 +53,22 @@ function patient(box, id, again) {
 function failed(box, text, again) {
   box.innerHTML = `<div class="vacio">${esc(text)}<div class="fila"><button class="btn" type="button" data-again>${esc(t("again"))}</button></div></div>`;
   box.querySelector("[data-again]").onclick = again;
+}
+const SEARCH_BOXES = ["#q", "#a-autor", "#a-titulo", "#a-serie", "#a-editorial", "#a-isbn", "#orden"];
+/** After reloading the page: the same search, with its filters and its page. Returns false if there was none. */
+function searchAgain() {
+  let s; try { s = JSON.parse(sessionStorage.getItem("search")); } catch { /* not ours */ }
+  if (!s || !s.boxes) return false;
+  for (const id of SEARCH_BOXES) $(id).value = s.boxes[id] ?? "";
+  if (SEARCH_BOXES.some(id => id.startsWith("#a-") && s.boxes[id])) $("#avanzada").classList.remove("oculto");
+  if (s.tab in PESTANAS) { PESTANA = s.tab; document.querySelectorAll("#pestanas button").forEach(b => b.classList.toggle("activo", b.dataset.pest === PESTANA)); }
+  (async () => {
+    await buscar(1);
+    if (!ultimaBusqueda || !s.marks.length && s.page === 1) return;
+    for (const [k, v] of s.marks) { const box = [...document.querySelectorAll("#facetas input")].find(x => x.dataset.k === k && x.value === v); if (box) box.checked = true; }
+    syncOnly(); buscar(s.page, true);
+  })();
+  return true;
 }
 async function runSearch(p, keepFilters) {
   const turn = ++SEARCHES, box = $("#resultados"), again = () => runSearch(p, keepFilters);
@@ -290,9 +308,10 @@ document.addEventListener("click", async e => {
   const r = e.target.closest("[data-regla]");
   if (r) {
     try {
-      REGLAS = await api("/api/rules");
-      const rule = {autor: [r.dataset.autor]}, same = x => JSON.stringify(x) === JSON.stringify(rule);
-      if (!REGLAS[r.dataset.regla].some(same)) REGLAS = await api("/api/rules", {...REGLAS, [r.dataset.regla]: [...REGLAS[r.dataset.regla], rule]});
+      const kind = r.dataset.regla, rule = {autor: [r.dataset.autor]}, missing = xs => !xs[kind].some(x => JSON.stringify(x) === JSON.stringify(rule));
+      const saved = await api("/api/rules");
+      if (missing(saved)) await api("/api/rules", {...saved, [kind]: [...saved[kind], rule]});
+      if (rulesChanged()) { REGLAS = leerReglasDelFormulario(); if (missing(REGLAS)) REGLAS[kind].push(rule); pintarReglas(); }  // also in the ones you have not saved yet
     } catch (err) { return aviso(err.message); }
     aviso(t(r.dataset.regla === "incluir" ? "aviso.regla_todo" : "aviso.regla_nada", {a: r.dataset.autor}));
   }

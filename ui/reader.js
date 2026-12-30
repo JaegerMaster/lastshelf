@@ -10,10 +10,13 @@ async function leer(id) {
   $("#lec-guardar").href = "/save/" + encodeURIComponent(id);
   $("#lec-titulo").textContent = x.libro?.titulo || x.archivo;
   $("#lector").classList.remove("oculto"); document.body.style.overflow = "hidden";
+  history.pushState({reader: true}, "");  // "Back" closes the book
   pintarLector();
 }
 function pintarLector() {
-  const {info, id} = LEC, marco = $("#lec-marco"), img = $("#lec-img");
+  // a new frame for each page: the pages of a frame that stays would be steps of "Back"
+  const old = $("#lec-marco"), marco = old.cloneNode(); marco.removeAttribute("src");
+  const {info, id} = LEC, img = $("#lec-img");
   const n = info.tipo === "epub" ? info.capitulos.length : info.tipo === "cbz" ? info.paginas.length : 1;
   LEC.pos = Math.max(0, Math.min(LEC.pos, n - 1));
   localStorage.setItem("lec_pos_" + id, LEC.pos);
@@ -31,8 +34,15 @@ function pintarLector() {
     if (info.tipo === "pdf") marco.removeAttribute("sandbox"); else marco.setAttribute("sandbox", "");
     marco.src = info.tipo === "epub" ? parte(info.capitulos[LEC.pos]) + `?t=${LEC.tam}&o=${oscuro}` : "/file/" + id;
   }
+  old.replaceWith(marco);
 }
-function cerrarLector() { $("#lector").classList.add("oculto"); $("#lec-marco").src = "about:blank"; document.body.style.overflow = ""; }
+function hideReader() {
+  const old = $("#lec-marco"), empty = old.cloneNode(); empty.removeAttribute("src"); old.replaceWith(empty);
+  $("#lector").classList.add("oculto"); document.body.style.overflow = "";
+}
+const readerOpen = () => !$("#lector").classList.contains("oculto");
+function cerrarLector() { if (history.state?.reader) history.back(); else hideReader(); }
+addEventListener("popstate", () => { if (readerOpen() && !history.state?.reader) hideReader(); });
 $("#lec-cerrar").onclick = cerrarLector;
 $("#lec-ant").onclick = () => { LEC.pos--; pintarLector(); };
 $("#lec-sig").onclick = () => { LEC.pos++; pintarLector(); };
@@ -41,7 +51,7 @@ $("#lec-mas").onclick = () => { LEC.tam = Math.min(220, LEC.tam + 10); localStor
 $("#lec-externo").onclick = () => abrirFuera(LEC.id, false);
 $("#lec-carpeta").onclick = () => abrirFuera(LEC.id, true);
 document.addEventListener("keydown", e => {
-  if ($("#lector").classList.contains("oculto")) return;
+  if (!readerOpen()) return;
   if (e.key === "Escape") cerrarLector();
   if (e.key === "ArrowRight" && LEC.info && LEC.info.tipo !== "pdf") { LEC.pos++; pintarLector(); }
   if (e.key === "ArrowLeft" && LEC.info && LEC.info.tipo !== "pdf") { LEC.pos--; pintarLector(); }

@@ -105,7 +105,7 @@ class DownloadButtonTest(unittest.TestCase):
     def test_a_book_of_a_whole_torrent_of_qbittorrent(self):
         """Its files are not in the list of books, but it brings all of them."""
         whole = {"hash": T1, "name": "x", "size": 9, "total_size": 9, "progress": 1, "state": "uploading", "donado": True, "whole": True}
-        self.off("are on disk", want={B: "b"}, plan=plan({B: ready()}), qbittorrent=True, qbit={"torrents": [whole]})
+        self.off("book is on disk", want={B: "b"}, plan=plan({B: ready()}), qbittorrent=True, qbit={"torrents": [whole]})
         # with only a block of it, not
         self.on("Download 1 book", want={B: "b"}, plan=plan({B: ready()}), qbittorrent=True, qbit={"torrents": [dict(whole, whole=False)]})
 
@@ -145,6 +145,11 @@ class DownloadButtonTest(unittest.TestCase):
             html = self.off(f"answered with error {code}", qbit={"error": f"qBittorrent respondió con error {code}."}, **state)
             self.assertNotIn("Open it", html)
         self.off("doesn't answer", qbit={"error": "No encuentro qBittorrent en http://x. ¿Está abierto y con la interfaz web activada (Herramientas → Opciones → Interfaz web)?"}, **state)
+
+    def test_while_it_checks_what_it_already_had(self):
+        """After opening the app again: what it has would seem to go down."""
+        html = self.off("Checking what you already had", want={A: "a"}, plan=plan({A: ready()}), torrents=[job(T1, [A], have=1, want=10, checking=True)])
+        self.assertNotIn(" of ", re.sub(r"<[^>]+>", " ", html))
 
     def test_nobody_has_it_or_its_size_is_not_known_yet(self):
         for torrents, text in (([job(T1, [A], have=0, want=0, pares=0, bajada=0, listos=0)], "waiting for someone to connect"),

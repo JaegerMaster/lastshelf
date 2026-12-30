@@ -9,7 +9,7 @@ import threading
 import unittest
 import urllib.error
 import urllib.request
-from http.server import ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest.mock import patch
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -116,6 +116,56 @@ class OwnFilesTest(unittest.TestCase):
         self.assertEqual(self.ask("/api/folders", {"carpeta": self.data})["carpetas"], [os.path.normpath(self.data)])
         self.write("folders.json", '["."]')  # added by 1.5.0 with the box empty: it can be taken away
         self.assertEqual(self.ask("/api/folders", {"carpeta": ".", "accion": "quitar"})["carpetas"], [])
+
+    def test_settings_that_cannot_work_are_not_saved(self):
+        base = {"metodo_descarga": "engine"}
+        a_file = os.path.join(self.data, "a file")
+        open(a_file, "w").close()
+        for k, v in (("carpeta", "books"), ("carpeta", a_file), ("carpeta", os.path.join(a_file, "x")), ("carpeta_piezas", "books"), ("servidor", "ftp://x"), ("servidor", "https://")):
+            with self.subTest(k=k, v=v):
+                self.assertIn("error", self.ask("/api/config", dict(base, **{k: v})))
+                self.assertEqual(lastshelf.config()[k], lastshelf.DEFAULTS[k])
+        good = os.path.join(self.data, "new", "books")
+        self.assertEqual(self.ask("/api/config", dict(base, carpeta=f' "{good}" ', servidor="one.example https://two.example/", qbit_url="localhost:7999")), {"ok": True})
+        c = lastshelf.config()
+        self.assertEqual((c["carpeta"], c["servidor"], c["qbit_url"]), (good, "https://one.example https://two.example/", "http://localhost:7999"))
+        self.assertTrue(os.path.isdir(good))
+        with patch.object(lastshelf, "_check_folder", side_effect=RuntimeError("unplugged")):  # what you did not change is not looked at
+            self.assertEqual(self.ask("/api/config", {"nombres_legibles": False}), {"ok": True})
+        # with qBittorrent the folder is the one of its own computer
+        self.assertEqual(self.ask("/api/config", {"metodo_descarga": "qbittorrent", "carpeta": "/downloads/books"}), {"ok": True})
+
+    def test_the_limit_of_donate_space_is_saved_alone(self):
+        self.write("config.json", '{"server": "https://x.example"}')
+        with patch.dict(os.environ, {"QBIT_URL": "http://from.docker:1"}):
+            self.assertEqual(self.ask("/api/config", {"donar_gb": 250}), {"ok": True})
+        self.assertEqual(lastshelf.read_json("config.json", {}), {"servidor": "https://x.example", "donar_gb": 250})
+
+
+class PortTest(unittest.TestCase):
+    """Another program in our port is not taken for a copy of the app."""
+    def serve(self, handler):
+        server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        return server.server_port
+
+    def test_who_answers(self):
+        class Other(BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b"<h1>another program</h1>")
+
+            def log_message(self, *a):
+                pass
+
+        self.assertFalse(lastshelf._is_ours(self.serve(Other)))
+        with patch.object(lastshelf, "ACCESS", {"usuario": "", "clave": ""}):
+            self.assertTrue(lastshelf._is_ours(self.serve(lastshelf.Local)))
+        with patch.object(lastshelf, "ACCESS", {"usuario": "a", "clave": "b"}):
+            self.assertTrue(lastshelf._is_ours(self.serve(lastshelf.Local)))
 
 
 if __name__ == "__main__":

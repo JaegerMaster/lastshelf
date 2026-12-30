@@ -45,7 +45,7 @@ function pintarMis(conservar) {
   document.querySelectorAll("[data-vista-mis]").forEach(b => b.classList.toggle("activo", b.dataset.vistaMis === VISTA_MIS));
   const ls = misFiltrados();
   const listos = MIS.filter(x => x.progreso >= 1).length, bytes = MIS.reduce((a, x) => a + (x.tamano || 0), 0);
-  $("#mis-resumen").textContent = MIS.length ? t("mis.resumen", {n: miles(MIS.length), b: humano(bytes), l: miles(listos), f: miles(MIS.length - listos)}) : "";
+  $("#mis-resumen").textContent = MIS.length ? tn("mis.resumen", MIS.length, {b: humano(bytes), l: miles(listos), f: miles(MIS.length - listos)}) : "";
   paintExtras();
   if (!MIS.length) { $("#mis-lista").innerHTML = vacioHtml("read", t("mis.vacio"), `<a class="btn chico pri" href="#search">${esc(t("ir.buscar"))}</a><a class="btn chico" href="#download">${esc(t("ir.descargar"))}</a>`); return; }
   if (!ls.length) { $("#mis-lista").innerHTML = vacioHtml("search", esc(t("mis.nada"))); return; }
@@ -183,6 +183,7 @@ $("#mis-carpeta-add").onclick = async () => {
   try { MIS_CARPETAS = (await api("/api/folders", {carpeta: $("#mis-carpeta-nueva").value})).carpetas; $("#mis-carpeta-nueva").value = ""; cargarMis(true); }
   catch (e) { aviso(e.message); }
 };
+$("#mis-carpeta-nueva").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); $("#mis-carpeta-add").click(); } };
 $("#mis-carpetas-lista").onclick = async e => {
   const b = e.target.closest("[data-quitar-carpeta]"); if (!b) return;
   MIS_CARPETAS = (await api("/api/folders", {carpeta: b.dataset.quitarCarpeta, accion: "quitar"})).carpetas; cargarMis(true);

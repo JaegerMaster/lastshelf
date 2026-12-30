@@ -3,11 +3,12 @@ const CAMPOS = ["metodo_descarga","servidor","servidor_clave","qbit_url","qbit_u
 const CASILLAS = ["nombres_legibles", "piezas", "extras", "estadisticas_anonimas", "check_updates"];
 let EDITS = 0, LOADED = false;  // how many times you touched the form; until your settings arrive it cannot be touched nor saved
 function lockSettings(on) { document.querySelectorAll(CAMPOS_AJ() + ",#c-guardar,#c-probar").forEach(e => e.disabled = on); }
-async function cargarAjustes() {
+async function cargarAjustes(again) {
   cabsFijas($("#p-ajustes"));
   const edits = EDITS;
   lockSettings(!LOADED);
   let c;
+  if (unsaved("ajustes") && !again) { sucio(true); verSeccionQbit(); calibreNow(); verFondo(); return revisarMetodo(); }  // you had not saved: it is still there
   try { c = await api("/api/config"); } catch (e) { $("#c-msg").textContent = e.message; return; }
   if (LOADED && edits !== EDITS) return;  // you changed something meanwhile: it is not undone
   LOADED = true; lockSettings(false);
@@ -30,7 +31,7 @@ function sucio(s) {
 }
 $("#p-ajustes").addEventListener("input", e => { if (e.target.matches(CAMPOS_AJ())) { EDITS++; sucio(true); } });
 $("#p-ajustes").addEventListener("change", e => { if (e.target.matches(CAMPOS_AJ())) { EDITS++; sucio(true); } });
-$("#c-descartar").onclick = async () => { await cargarAjustes(); $("#c-msg").textContent = ""; };
+$("#c-descartar").onclick = async () => { await cargarAjustes(true); $("#c-msg").textContent = ""; };
 // segundo plano y arranque con Windows
 async function verFondo() {
   const f = await api("/api/background").catch(() => null);

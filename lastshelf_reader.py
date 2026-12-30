@@ -133,8 +133,9 @@ def book_part(path, inner, font_size=100, dark=False):
                   + ("html,body{background:#15171c !important;color:#dcdcdc !important}a{color:#8ab4f8 !important}"
                      "*{background-color:transparent !important;color:inherit !important}" if dark else "") + "</style>")
         text = data.decode("utf-8", "replace")
-        m = re.search(r"</head\s*>", text, re.I)
-        text = text[:m.start()] + style + text[m.start():] if m else style + text
+        # without a head, inside the body: before the page itself, a strict XHTML one would be an error
+        m = re.search(r"(?=</head\s*>)", text, re.I) or re.search(r"<body\b[^>]*>", text, re.I)
+        text = text[:m.end()] + style + text[m.end():] if m else style + text
         data = text.encode("utf-8")
         kind += "; charset=utf-8"
     return data, kind

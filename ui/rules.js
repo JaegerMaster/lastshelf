@@ -6,7 +6,14 @@ const CONDS = {
   anio_min: "", anio_max: "", tamano_min_mb: "", tamano_max_mb: "", md5: "",
 };
 const NUMERICAS = new Set(["anio_min","anio_max","tamano_min_mb","tamano_max_mb"]);
-async function cargarReglas() { REGLAS = await api("/api/rules"); pintarReglas(); cargarCoinciden(); }
+let RULES_SAVED = null;  // the form as it was when your rules were read or saved
+const rulesForm = () => JSON.stringify(leerReglasDelFormulario()), rulesChanged = () => RULES_SAVED !== null && rulesForm() !== RULES_SAVED;
+async function cargarReglas() {
+  const saved = rulesChanged() ? null : await api("/api/rules").catch(e => { aviso(e.message); return null; });
+  if (rulesChanged()) { REGLAS = leerReglasDelFormulario(); pintarReglas(); $("#reglas-msg").textContent = t("aj.sin_guardar"); }  // you had not saved: it is still there
+  else if (saved) { REGLAS = saved; pintarReglas(); RULES_SAVED = rulesForm(); $("#reglas-msg").textContent = ""; }
+  cargarCoinciden();
+}
 function pintarReglas() {
   const nuevo = sec => `<button class="btn chico" type="button" data-add="${sec}">${esc(t("reglas.nueva"))}</button>`;
   cabsFijas($("#p-reglas"), Object.fromEntries(["incluir","excluir","siempre"].map(s => ["r-" + s, esc(tn("p.r.n", (REGLAS[s] || []).length))])),
@@ -52,6 +59,7 @@ $("#p-reglas").addEventListener("click", e => {
   pintarReglas();
 });
 $("#p-reglas").addEventListener("change", e => { if (e.target.matches("[data-campo]")) e.target.nextElementSibling.placeholder = CONDS[e.target.value] ?? ""; });
+$("#p-reglas").addEventListener("keydown", e => { if (e.key === "Enter" && e.target.matches("[data-valor]")) { e.preventDefault(); $("#guardar-reglas").click(); } });
 /* Libros que encajan con tus reglas: los del plan (/api/plan «libros») que no están en «Quiero».
    El título sale de Mis libros si ya lo tienes; si no, solo se sabe el md5. */
 let COINCIDEN = null;  // {plan, libreria: {md5: entrada de /api/library}}
@@ -117,7 +125,7 @@ $("#guardar-reglas").onclick = async () => {
   try {
     const r = leerReglasDelFormulario();
     for (const s in r) r[s] = r[s].map(x => Object.fromEntries(Object.entries(x).filter(([, v]) => v !== "" && !(Array.isArray(v) && !v.length)))).filter(x => Object.keys(x).length);
-    REGLAS = await api("/api/rules", r); pintarReglas(); $("#reglas-msg").textContent = t("reglas.guardadas"); aviso(t("reglas.guardadas"));
+    REGLAS = await api("/api/rules", r); pintarReglas(); RULES_SAVED = rulesForm(); $("#reglas-msg").textContent = t("reglas.guardadas"); aviso(t("reglas.guardadas"));
   } catch (e) { $("#reglas-msg").textContent = e.message; }
 };
 

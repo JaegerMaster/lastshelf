@@ -14,6 +14,8 @@ async function seedersToday(torrents) {
     document.querySelectorAll("#ficha [data-sembrar]").forEach(e => { if (e.dataset.ruta === x.ruta) e.dataset.seeders = n; });
   }
 }
+// a book opened in its own tab has nowhere to go back to: then it goes to the search
+$("#ficha").addEventListener("click", e => { if (e.target.closest("[data-back]") && ir.times > 1) { e.preventDefault(); history.back(); } });
 let BOOKS_ASKED = 0;  // the same as in the search: only the last book you opened is painted
 async function verLibro(md5) {
   const turn = ++BOOKS_ASKED;
@@ -37,7 +39,7 @@ async function verLibro(md5) {
         <div class="torr-n mono"><span class="corta" title="${esc(x.ruta)}">${esc(x.ruta.split("/").pop())}</span></div>
         <div class="torr-m">${x.contenedor ? estado("ojo", t("ficha.paquete")) : ""}${x.obsoleto ? estado("mal", t("ficha.obsoleto")) : ""}<span class="torr-s" data-path="${esc(x.ruta)}">${seedersOf(x)}</span><span class="num">${ico("disk")} ${x.tamano ? humanoE(x.tamano) : "?"}</span><span title="${esc(x.ruta)}">${ico("layers")} ${esc(x.ruta.split("/").slice(0, 2).join("/"))}</span></div>
         <div class="torr-b">${INFO.local && x.magnet && !x.obsoleto ? `<button class="btn btn-donar" data-sembrar="${esc(x.btih || "")}" data-magnet="${esc(x.magnet)}" data-ruta="${esc(x.ruta)}" data-tam="${x.tamano || 0}" data-seeders="${x.seeders ?? ""}">${ico("heart")}${esc(t("sem.boton"))}</button>` : ""}</div></div>`).join("");
-    $("#ficha").innerHTML = `<p><a href="javascript:history.back()">${esc(t("ficha.volver"))}</a></p><div class="ficha"><div>
+    $("#ficha").innerHTML = `<p><a href="#search" data-back>${esc(t("ficha.volver"))}</a></p><div class="ficha"><div>
         ${rutaOriginal(l)}
         <h1>${esc(l.titulo || t("sin_titulo"))}</h1>
         ${l.editorial || l.edicion ? `<div class="linea">${ico("building")} ${esc([l.editorial, l.edicion].filter(Boolean).join(", "))}</div>` : ""}

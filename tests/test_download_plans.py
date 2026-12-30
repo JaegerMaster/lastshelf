@@ -2,7 +2,7 @@ import copy
 import threading
 import unittest
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from lastshelf_plans import Plans, Stopped
 
@@ -102,6 +102,17 @@ class DownloadPlansTest(unittest.TestCase):
         self.assertEqual(self.plans.auto()["state"], "changed")
         self.assertFalse(self.plans.auto()["on"])
         self.download.assert_not_called()
+
+    def test_a_full_disk_goes_on_as_soon_as_there_is_room(self):
+        self.set_part()
+        self.space.return_value = 11
+        self.plans.send(self.task, 0)
+        self.assertEqual(self.plans.auto()["state"], "full")
+        for room, starts in ((11, 0), (10 ** 12, 1)):
+            self.space.return_value, task = room, Mock(active=False)
+            with patch("lastshelf_plans.time.sleep", side_effect=[None, KeyboardInterrupt]), self.assertRaises(KeyboardInterrupt):
+                self.plans.follow(task)
+            self.assertEqual(task.start.call_count, starts)
 
     def test_first_n_does_not_enable_automatic_continuation(self):
         self.set_part()

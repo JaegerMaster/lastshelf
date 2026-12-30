@@ -9,7 +9,7 @@ PAGE = """
 const fields = {}, hears = {}, waiting = [];
 const el = id => fields[id] ||= {id, value: "", checked: false, disabled: false, textContent: "", classList: {toggle() {}}, addEventListener(k, f) { (hears[k] ||= []).push(f); }};
 const $ = el, document = {querySelectorAll: q => q.split(",").map(el)}, api = () => new Promise(ok => waiting.push(ok));
-const cabsFijas = () => {}, t = k => k, calibreNow = () => {}, revisarMetodo = async () => {}, verSeccionQbit = () => {}, verFondo = () => {};
+const unsaved = () => false, cabsFijas = () => {}, t = k => k, calibreNow = () => {}, revisarMetodo = async () => {}, verSeccionQbit = () => {}, verFondo = () => {};
 %s
 const tick = () => new Promise(r => setTimeout(r)), choose = v => { el("#c-metodo_descarga").value = v; hears.change.forEach(f => f({target: {matches: () => true}})); };
 (async () => {

@@ -73,6 +73,8 @@ document.addEventListener("click", async ev => {
     const texto = $("#com-texto").value.trim(); if (!texto) return;
     return hacer(async () => { const r = await api("/api/c/comment", {md5, texto}); if (r.pendiente) aviso(t("com.pendiente_p")); });
   }
+  const vote = el.closest("[data-votar]"), report = el.closest("[data-reportar]");
+  if ((vote || report) && (!YO || YO.sin_cuenta)) { aviso(t("com.need")); $("#com-apodo")?.focus(); return; }
   if (el.dataset.reportar) {
     const tipo = el.dataset.reportar;
     if (el.classList.contains("hecho")) return;
@@ -80,7 +82,7 @@ document.addEventListener("click", async ev => {
     return hacer(() => api("/api/c/report", {md5, tipo, nota}), t("com.gracias"));
   }
   if (!id) return;
-  if (el.dataset.votar) return hacer(() => api("/api/c/vote", {id, valor: el.classList.contains("on") ? 0 : +el.dataset.votar}));
+  if (vote) return hacer(() => api("/api/c/vote", {id, valor: vote.classList.contains("on") ? 0 : +vote.dataset.votar}));
   if (el.hasAttribute("data-com-borrar")) return hacer(() => api("/api/c/delete", {id}));
   if (el.hasAttribute("data-com-marcar")) { const motivo = (await pedir(t("com.marcar_p"))) || ""; return hacer(() => api("/api/c/flag", {id, motivo}), t("com.gracias")); }
   if (el.hasAttribute("data-com-editar")) {

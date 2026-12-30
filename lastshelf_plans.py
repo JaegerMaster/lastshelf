@@ -176,7 +176,8 @@ class Plans:
                 if not a.get("on") or task.active:
                     continue
                 if a.get("state") == "full":
-                    if time.time() - (a.get("checked") or 0) < 1800:
+                    rest = [x for x in (self._read_json("plan.json", None) or {}).get("torrents") or [] if x.get("btih") and x["btih"].lower() not in set(self.sent())]
+                    if time.time() - (a.get("checked") or 0) < 1800 and not self._that_fit(rest):  # there is room again: now
                         continue
                 else:
                     pend = dict(self._unfinished())

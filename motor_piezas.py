@@ -1302,6 +1302,7 @@ class Engine:
                 uploaded_total += st.all_time_upload if st else 0
                 out.append({
                     "btih": h, "ruta": t["ruta"],
+                    "checking": bool(st and st.state in (lt.torrent_status.checking_files, lt.torrent_status.checking_resume_data)),
                     "metadatos": bool(st and st.has_metadata), "empieza": bool(st and (choosing or not st.has_metadata)),
                     "tipo": "completo" if t.get("todo") else "archivos" if loose else "paquete",
                     "donado": bool(t.get("donado")), "extras": extras, "conserva": self._keeps_files(t),

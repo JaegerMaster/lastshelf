@@ -115,7 +115,7 @@ function torrentsD(piezas, qbit) {
   const tor = {};
   for (const x of (piezas && piezas.torrents) || []) tor[x.btih.toLowerCase()] = {via: "motor", btih: x.btih, ruta: x.ruta, tengo: x.tengo_bytes, quiero: x.quiero_bytes,
     libros: x.libros, listos: x.listos, pares: x.pares, seeds: x.seeds, bajada: x.bajada, subida: x.subida, dado: x.subido_total, fallo: x.fallo || "", errores: x.errores, empieza: !!x.empieza, whole: x.tipo === "completo",
-    donado: !!(x.bloques_donados || x.donado), md5s: x.libros_md5 || [], conserva: x.conserva, paquete: x.paquete_bytes, bloques: x.bloques || []};
+    donado: !!(x.bloques_donados || x.donado), md5s: x.libros_md5 || [], conserva: x.conserva, paquete: x.paquete_bytes, bloques: x.bloques || [], estado: x.checking ? "checking" : ""};
   for (const x of (qbit && qbit.torrents) || []) tor[x.hash.toLowerCase()] = {via: "qbit", btih: x.hash, ruta: x.name, nombre: x.name, tengo: x.size * x.progress, quiero: x.size,
     libros: 0, listos: 0, pares: (x.num_seeds || 0) + (x.num_leechs || 0), seeds: x.num_seeds, bajada: x.dlspeed, subida: x.upspeed, dado: x.uploaded,
     fallo: /error|missingFiles/.test(x.state) ? x.state : "", donado: !!x.donado, whole: !!x.whole, md5s: [], estado: x.state};
@@ -125,6 +125,7 @@ const falloD = x => x.via === "qbit" && TXT.es["e." + x.fallo] ? t("e." + x.fall
 const bajandoT = x => !x.fallo && (x.empieza || (x.libros ? x.listos < x.libros : x.quiero > 0 && x.tengo < x.quiero));
 
 const waitingT = x => bajandoT(x) && !x.pares && !x.bajada;  // nobody who has it is connected
+const checkingT = x => x.via === "motor" && x.estado === "checking" && bajandoT(x);  // reading what it already had: what it has seems to go down
 const unknownT = x => bajandoT(x) && !(x.quiero > 0);  // the list of files has not arrived: how much it is, is not known
 
 /* Is that book in what this torrent brings? You can have the torrent for another book, or for a block that you lend. */
@@ -143,6 +144,7 @@ function estadoLibro(f, lista) {
   if (lista === "no_quiero") return st("no", 9, estado("gris", t("d.e.no")));
   if (!f.x && !tr && DD.waiting) return st("espera", 3, `<span class="st st-gris"><span class="girando" aria-hidden="true"></span>${esc(t("d.e.espera"))}</span>`);
   if (!f.x && p && (p.estado === "sin_torrent" || !tr && DD.missing.has(p.btih))) return st("sin", 1, estado("mal", t("d.e.sin")));
+  if (tr && checkingT(tr)) return st("bajando", 5, estado("gris", t("d.e.checking")));
   if (tr && !f.x && waitingT(tr)) return st("bajando", 5, estado("gris", t("d.e.waiting")));
   if (tr && !f.x && (tr.empieza || unknownT(tr))) return st("bajando", 5, estado("baja", t("d.e.empieza")));
   if (tr && bajandoT(tr) && !tr.empieza) return st("bajando", 5, `<span class="st st-baja">${ico("down")}${tam(tr.tengo, tr.quiero)}</span>`);
@@ -222,7 +224,7 @@ function llamadaD(fs) {
   const rules = (DD.rules.incluir || []).length + (DD.rules.siempre || []).length;
   if (!fs.length && !rules) return ll("idle", t("d.ll.vacia.t"), t("d.ll.vacia.p"), false, irBuscar);  // nothing to look for
   const left = fresh ? seleccionD() : null, all = suma(tsBajan, x => x.quiero);
-  const progreso = !bajan.length ? "" : all > 0 ? tn("d.ll.bajando.t", bajan.length, {a: humanoE(suma(tsBajan, x => x.tengo)), b: humanoE(all)}) :
+  const progreso = !bajan.length ? "" : tsBajan.some(checkingT) ? t("d.ll.checking.t") : all > 0 ? tn("d.ll.bajando.t", bajan.length, {a: humanoE(suma(tsBajan, x => x.tengo)), b: humanoE(all)}) :
     tsBajan.some(waitingT) ? tn("d.ll.waiting.t", bajan.length) : tn("d.ll.asking.t", bajan.length);
   // is there something that can still be downloaded? With an old plan, the books that are not here, and whatever the rules may find
   const some = fresh ? left.libros > 0 : pending.length > 0 || rules > 0;
@@ -260,7 +262,7 @@ function llamadaD(fs) {
   if (sin.length) return ll("warn", tn("d.ll.sin.t", sin.length), sin.length === 1 ? t("d.ll.sin.p", {t: sin[0].titulo || sin[0].md5}) : t("d.ll.sin.pn", {n: miles(sin.length)}), false, buscar);
   if (pending.length) return ll("warn", tn("d.off.left.t", pending.length), t("d.off.left"), false, buscar);
   if (fresh && !r.archivos) return ll("warn", t("d.off.none.t"), t("d.off.none"), false, buscar);
-  return ll("idle", t("d.ll.nada.t"), t("d.ll.nada.p", {n: miles(fs.length || r.archivos || 0)}), false, irBuscar);
+  return ll("idle", t("d.ll.nada.t"), tn("d.ll.nada.p", fs.length || r.archivos || 0), false, irBuscar);
 }
 function resumenLibros(fs) {
   const n = k => fs.filter(f => f.e.k === k).length;
@@ -564,6 +566,7 @@ $("#p-descargar").addEventListener("input", e => {
     const s = seleccionD() || {}, sel = $("#d-max-sel");
     if (sel) sel.textContent = s.n ? t("d.primeros.sel", {n: miles(s.n), l: miles(s.libros), b: humanoE(s.bytes), t: miles(s.torrents)}) : ""; }
 });
+$("#p-descargar").addEventListener("change", e => { if (e.target.id === "d-gb") api("/api/config", {donar_gb: Math.max(0, +e.target.value || 0)}).catch(err => aviso(err.message)); });
 $("#p-descargar").addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "d-gb") { e.preventDefault(); D.gb = e.target.value; llenarD(); } });
 
 /* pares y velocidad en la cabecera, en todas las páginas (solo en tu equipo) */

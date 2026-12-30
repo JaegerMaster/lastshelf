@@ -41,6 +41,7 @@ let ultimaBusqueda = null, tSondeo = null, PESTANA = "todo";
 /* Mensajes que llegan del programa (siempre en español): se traducen aquí al idioma elegido. */
 const MSG = [
   ["^Escribe la ruta completa de la carpeta\\.$", "Write the whole path of the folder.", "Escreva o caminho completo da pasta."],
+  ["^No es una dirección: (.+)$", "It is not an address: $1", "Não é um endereço: $1"],
   ["^No puedo leer (.+)$", "Cannot read $1", "Não consigo ler $1"],
   ["^Calcular plan$", "Calculate plan", "Calcular plano"],
   ["^Descargar libros$", "Download books", "Baixar livros"],
@@ -200,17 +201,25 @@ function setList(md5, list, on, desc = "") {
   LISTAS = next; SENDING++; CHANGES++;
   const sent = listQueue.then(() => api("/api/lists", {md5, lista: list, accion: on ? "poner" : "quitar", desc}));
   listQueue = sent.catch(() => {});
-  return sent.then(saved => { if (turn === setList.last) LISTAS = saved; return saved; },
+  return sent.then(saved => { tellTabs(); if (turn === setList.last) LISTAS = saved; return saved; },
     async e => { LISTAS = await api("/api/lists").catch(() => LISTAS); throw e; }).finally(() => { SENDING--; CHANGES++; });
 }
 /** Several books at once to «Want», after the changes that are still on their way. */
 async function wantAll(md5s, titles) {
   const sent = listQueue.then(() => api("/api/lists", {md5s, titles}));
   listQueue = sent.catch(() => {});
-  LISTAS = await sent;
+  LISTAS = await sent; tellTabs();
+}
+/** The page stays in the browser when the app is closed: it says so, instead of going on as if something was moving. */
+function appAnswers(yes) {
+  appAnswers.failed = yes ? 0 : (appAnswers.failed || 0) + 1;
+  $("#closed-bar").classList.toggle("oculto", appAnswers.failed < 2 || $("#update-go").disabled);  // while it updates, it is expected
 }
 async function call(ruta, cuerpo, signal) {
-  const r = await fetch(ruta, cuerpo === undefined ? {signal} : {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(cuerpo)});
+  let r;
+  try { r = await fetch(ruta, cuerpo === undefined ? {signal} : {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(cuerpo)}); }
+  catch (e) { if (e.name === "AbortError") throw e; appAnswers(false); throw new Error(t("closed.e")); }
+  appAnswers(true);
   const j = await r.json().catch(() => ({error: r.statusText || "?"}));
   if (!r.ok || j.error) throw new Error(trMsg(j.error || r.statusText));
   return limpiarMd5(j);
@@ -385,7 +394,11 @@ function ir() {
   if (nombre === "lists" || nombre === "listas") { location.replace("#download"); return; }  // «Mis listas» vive ahora en Descargas
   if (VIEJAS[nombre]) { location.replace("#" + VIEJAS[nombre] + h.slice(nombre.length)); return; }  // enlaces viejos
   if (nombre === "get") { receiveBooks(arg); return; }  // a link from the website
-  const p = RUTAS[nombre] || "buscar";
+  const p = RUTAS[nombre] || "buscar", before = ir.page;
+  ir.times = (ir.times || 0) + 1;
+  if (before === "buscar") ir.results = {y: scrollY, search: SEARCHES};  // to come back to the same place
+  if (before && before !== p && unsaved(before)) aviso(t("unsaved.left"));
+  ir.page = p;
   document.querySelectorAll("main > section").forEach(s => s.classList.add("oculto"));
   ($("#p-" + p) || $("#p-buscar")).classList.remove("oculto");
   document.querySelectorAll("nav a").forEach(a => a.classList.toggle("activo", a.dataset.p === p || (p === "libro" && a.dataset.p === "buscar")));
@@ -393,15 +406,25 @@ function ir() {
     if (a && n.scrollWidth > n.clientWidth) n.scrollTo({left: Math.max(0, a.offsetLeft - n.offsetLeft - (n.clientWidth - a.offsetWidth) / 2)}); }
   clearInterval(tSondeo);
   if (p === "libro") verLibro(arg);
-  if (p === "buscar" && !SEARCHES) pintarInicio();
+  if (p === "buscar" && !SEARCHES && !searchAgain()) pintarInicio();
   if (p === "reglas") cargarReglas();
   if (p === "descargar") abrirDescargar();
   if (p === "ajustes") { cargarAjustes(); pintarCuentaAjustes(); }
   if (p === "mis") cargarMis();
   if (p === "guardo") pintarGuardo();
-  window.scrollTo(0, 0);
+  window.scrollTo(0, p === "buscar" && before !== p && ir.results?.search === SEARCHES ? ir.results.y : 0);
 }
+history.scrollRestoration = "manual";
 window.addEventListener("hashchange", ir);
+/** Rules or Settings that you changed and did not save. They stay in the form until you save, discard or close the page. */
+const unsaved = p => p === "reglas" ? rulesChanged() : p === "ajustes" && $("#aj-barra").classList.contains("sucia");
+addEventListener("beforeunload", e => { if (unsaved("reglas") || unsaved("ajustes")) e.preventDefault(); });
+// another tab changed your lists
+const tellTabs = () => localStorage.setItem("lists", Date.now() + "." + Math.random());
+addEventListener("storage", async e => {
+  if (e.key !== "lists" || SENDING) return;
+  LISTAS = await api("/api/lists").catch(() => LISTAS); repintarBotones(); if (enDescargas()) refrescarD(false);
+});
 
 /* Ventana propia en vez de la del navegador (que se puede bloquear sin que te enteres) */
 function ventana(html, alCerrar) {
