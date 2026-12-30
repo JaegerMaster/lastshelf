@@ -6,7 +6,7 @@ const PESTANAS = {
 function pintarInicio() {
   if (INFO.servidor_ok === false) return;
   const ejemplos = ["Asimov", "Cervantes", "historia", "python"];
-  $("#resultados").innerHTML = `<div class="portada-inicio"><b>${esc(t("buscar.inicio.t", {n: miles(INFO.registros)}))}</b>${esc(t("buscar.inicio"))}
+  $("#resultados").innerHTML = `<div class="portada-inicio"><b>${esc(INFO.registros ? t("buscar.inicio.t", {n: miles(INFO.registros)}) : t("buscar.inicio.t0"))}</b>${esc(t("buscar.inicio"))}
     <ol class="inicio-pasos"><li><i>1</i>${esc(t("inicio.p1"))}</li><li><i>2</i>${esc(t("inicio.p2"))}</li><li><i>3</i>${esc(t("inicio.p3"))}</li></ol>
     <div class="ejemplos"><span>${esc(t("inicio.ejemplos"))}</span>${ejemplos.map(x => `<button type="button" data-ejemplo="${esc(x)}">${esc(x)}</button>`).join("")}</div></div>`;
 }
@@ -32,16 +32,60 @@ function parametros(pagina) {
   p.set("pagina", pagina || 1);
   return p;
 }
+let SEARCHES = 0;  // the answer of a search that is no longer the last one is thrown away
 async function buscar(pagina, mantenerFacetas) {
   const p = parametros(pagina);
-  if (![...p.keys()].some(k => !["orden","pagina","tipo"].includes(k))) return;
-  $("#resultados").innerHTML = cargandoHtml("buscar.buscando");
+  if (![...p.keys()].some(k => !["orden","pagina","tipo"].includes(k))) { if (!SEARCHES) { $("#q").focus(); aviso(t("search.empty")); } return; }
+  const marks = [...document.querySelectorAll("#facetas input:checked")].map(x => [x.dataset.k, x.value]);
+  sessionStorage.setItem("search", JSON.stringify({boxes: Object.fromEntries(SEARCH_BOXES.map(id => [id, $(id).value])), tab: PESTANA, page: pagina || 1, marks}));
+  return runSearch(p, mantenerFacetas);
+}
+/** A question to the catalog that can be given up: after a few seconds it says so and offers to stop. Asking again gives up the one before. */
+function patient(box, id, again) {
+  const stop = new AbortController(); patient[id]?.abort(); patient[id] = stop;
+  const slow = setTimeout(() => {
+    box.querySelector(".vacio")?.insertAdjacentHTML("beforeend", `<div class="peq">${esc(t("slow.p"))}</div><div class="fila"><button class="btn" type="button" data-give-up>${esc(t("kit.cancelar"))}</button></div>`);
+    const b = box.querySelector("[data-give-up]");
+    if (b) b.onclick = () => { stop.abort(); failed(box, t("slow.stopped"), again); };
+  }, 5000);
+  return {signal: stop.signal, done: () => clearTimeout(slow)};
+}
+function failed(box, text, again) {
+  box.innerHTML = `<div class="vacio">${esc(text)}<div class="fila"><button class="btn" type="button" data-again>${esc(t("again"))}</button></div></div>`;
+  box.querySelector("[data-again]").onclick = again;
+}
+const SEARCH_BOXES = ["#q", "#a-autor", "#a-titulo", "#a-serie", "#a-editorial", "#a-isbn", "#orden"];
+/** After reloading the page: the same search, with its filters and its page. Returns false if there was none. */
+function searchAgain() {
+  let s; try { s = JSON.parse(sessionStorage.getItem("search")); } catch { /* not ours */ }
+  if (!s || !s.boxes) return false;
+  for (const id of SEARCH_BOXES) $(id).value = s.boxes[id] ?? "";
+  if (SEARCH_BOXES.some(id => id.startsWith("#a-") && s.boxes[id])) $("#avanzada").classList.remove("oculto");
+  if (s.tab in PESTANAS) { PESTANA = s.tab; document.querySelectorAll("#pestanas button").forEach(b => b.classList.toggle("activo", b.dataset.pest === PESTANA)); }
+  (async () => {
+    await buscar(1);
+    if (!ultimaBusqueda || !s.marks.length && s.page === 1) return;
+    for (const [k, v] of s.marks) { const box = [...document.querySelectorAll("#facetas input")].find(x => x.dataset.k === k && x.value === v); if (box) box.checked = true; }
+    syncOnly(); buscar(s.page, true);
+  })();
+  return true;
+}
+async function runSearch(p, keepFilters) {
+  const turn = ++SEARCHES, box = $("#resultados"), again = () => runSearch(p, keepFilters);
+  ultimaBusqueda = null; $("#cuenta").textContent = ""; $("#paginas").innerHTML = ""; paintWantPage();  // nothing of the search before stays with the new one
+  box.innerHTML = cargandoHtml("buscar.buscando");
+  const wait = patient(box, "search", again);
   try {
-    const r = await api("/api/search?" + p);
+    const r = await call("/api/search?" + p, undefined, wait.signal);
+    if (turn !== SEARCHES) return;
     ultimaBusqueda = r;
-    if (!mantenerFacetas) pintarFacetas(r);
-    pintarResultados();
-  } catch (e) { $("#resultados").innerHTML = `<div class="vacio">${esc(e.message)}</div>`; }
+    if (!keepFilters) pintarFacetas(r);
+    pintarResultados(); catalogIsBack();
+  } catch (e) {
+    if (turn !== SEARCHES || wait.signal.aborted) return;
+    if (!keepFilters) pintarFacetas({});
+    failed(box, e.message, again);
+  } finally { wait.done(); }
 }
 function pintarResultados() {
   const r = ultimaBusqueda; if (!r) return;
@@ -64,8 +108,8 @@ function paintWantPage() {
 }
 $("#want-page").onclick = async e => {
   const b = e.currentTarget, md5s = toWant(); if (!md5s.length) return;
-  b.disabled = true;
-  try { await wantAll(md5s); avisoIr(tn("res.wanted", md5s.length), t("p.descargas"), "#download"); }
+  b.disabled = true; b.innerHTML = `<span class="girando" aria-hidden="true"></span>${b.textContent}`;
+  try { await wantAll(md5s, Object.fromEntries(ultimaBusqueda.resultados.map(l => [l.md5, titleOf(l)]))); avisoIr(tn("res.wanted", md5s.length), t("p.descargas"), "#download"); }
   catch (err) { aviso(err.message); }
   b.disabled = false; repintarBotones();
 };
@@ -130,10 +174,11 @@ function tapa(l, enlace) {
 const etiquetaLista = (lista, on) => lista === "quiero"
   ? (on ? ico("check") + esc(t("btn.quiero.on")) : esc(t("btn.quiero")))
   : (on ? ico("x") + esc(t("btn.no.on")) : esc(t("btn.no")));
+const titleOf = l => `${l.titulo || ""} — ${l.autor || ""}`.slice(0, 120);
 function botones(l) {
   if (!INFO.local || !l.md5) return "";  // sin md5 válido no se puede marcar
   const q = LISTAS.quiero[l.md5] !== undefined, n = LISTAS.no_quiero[l.md5] !== undefined;
-  const desc = esc(JSON.stringify(`${l.titulo || ""} — ${l.autor || ""}`.slice(0, 120)));
+  const desc = esc(JSON.stringify(titleOf(l)));
   return `<div class="acc">
     <button class="btn chico ${q ? "si" : ""}" data-lista="quiero" data-md5="${esc(l.md5)}" data-desc="${desc}">${etiquetaLista("quiero", q)}</button>
     <button class="btn chico ${n ? "no" : ""}" data-lista="no_quiero" data-md5="${esc(l.md5)}" data-desc="${desc}">${etiquetaLista("no_quiero", n)}</button>
@@ -209,7 +254,7 @@ function tablaResultados(ls) {
     {k: "f", titulo: t("tabla.formato"), orden: l => l.extension || "", html: l => esc((l.extension || "").toUpperCase())},
     {k: "b", titulo: t("tabla.tamano"), num: true, orden: l => l.tamano || 0, html: l => l.tamano ? humanoE(l.tamano) : ""},
     {k: "k", titulo: t("tabla.tipo"), orden: l => nombreTipo(l.tipo), html: l => `${icoTipo(l.tipo)} ${esc(nombreTipo(l.tipo))}`},
-    {k: "x", titulo: "", html: l => botones(l).replace('class="acc"', 'class="acc" style="flex-direction:row"')}]});
+    {k: "x", titulo: "", clase: "t-want", html: l => botones(l).replace('class="acc"', 'class="acc" style="flex-direction:row"')}]});
 }
 function limpiarFacetas() { document.querySelectorAll("aside input[type=checkbox]").forEach(x => x.checked = false); $("#n-filtros").textContent = ""; syncOnly(); }
 $("#f-buscar").onsubmit = e => { e.preventDefault(); limpiarFacetas(); buscar(1); };
@@ -229,20 +274,33 @@ $("#pestanas").onclick = e => {
 };
 $("#paginas").onclick = e => { const b = e.target.closest("[data-pag]"); if (b) { buscar(+b.dataset.pag, true); window.scrollTo(0, 0); } };
 
+/* The menu of a row in a table goes over the page: the frame of the table would cut it in the last rows */
+function closeMenus(but) { document.querySelectorAll(".menu .lista").forEach(l => { if (l !== but) l.classList.add("oculto"); }); }
+function placeMenu(button, list) {
+  list.style.cssText = "";
+  if (!button.closest(".t-marco") || list.classList.contains("oculto")) return;
+  const r = button.getBoundingClientRect(), h = list.offsetHeight, below = r.bottom + 4;
+  list.style.cssText = `position:fixed;right:auto;left:${Math.max(8, r.right - list.offsetWidth)}px;top:${below + h > innerHeight ? Math.max(8, r.top - h - 4) : below}px`;
+}
+addEventListener("scroll", () => closeMenus(), {passive: true, capture: true});
+addEventListener("resize", () => closeMenus());
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeMenus(); });
 /* acciones sobre libros (resultados, tabla y ficha) */
 document.addEventListener("click", async e => {
   const menu = e.target.closest("[data-menu]");
-  document.querySelectorAll(".menu .lista").forEach(l => { if (!menu || l !== menu.nextElementSibling) l.classList.add("oculto"); });
-  if (menu) { menu.nextElementSibling.classList.toggle("oculto"); return; }
+  closeMenus(menu?.nextElementSibling);
+  if (menu) { menu.nextElementSibling.classList.toggle("oculto"); placeMenu(menu, menu.nextElementSibling); return; }
   const ba = e.target.closest("[data-buscar-autor]");
   if (ba) { location.hash = "#search"; $("#q").value = ""; $("#a-autor").value = ba.dataset.buscarAutor; $("#avanzada").classList.remove("oculto"); limpiarFacetas(); buscar(1); return; }
   const b = e.target.closest("[data-lista]");
   if (b) {
+    if (e.detail > 1) return;  // the second click of a double click would undo the first
     const ya = LISTAS[b.dataset.lista][b.dataset.md5] !== undefined;
     const saved = setList(b.dataset.md5, b.dataset.lista, !ya, JSON.parse(b.dataset.desc)); repintarBotones();
     if (enDescargas()) paintD();
-    try { await saved; } catch (err) { repintarBotones(); return aviso(err.message); }
-    if (ya) aviso(t("aviso.quitado"));
+    let r;
+    try { r = await saved; } catch (err) { repintarBotones(); return aviso(err.message); }
+    if (ya) aviso(r?.rule && r.no_quiero?.[b.dataset.md5] === undefined && b.dataset.lista === "quiero" ? t("d.ok.rule") : r?.stays ? t(r.stays.whole ? "d.ok.whole" : r.stays.whole === false ? "d.ok.half" : "d.ok.file", {c: r.stays.stays}) : t("aviso.quitado"));
     else if (b.dataset.lista === "quiero") avisoIr(t("p.ok.quiero"), t("p.descargas"), "#download");
     else aviso(t("p.ok.no"));
     if (enDescargas()) refrescarD(false);
@@ -250,9 +308,12 @@ document.addEventListener("click", async e => {
   }
   const r = e.target.closest("[data-regla]");
   if (r) {
-    REGLAS = await api("/api/rules");
-    REGLAS[r.dataset.regla].push({autor: [r.dataset.autor]});
-    await api("/api/rules", REGLAS);
+    try {
+      const kind = r.dataset.regla, rule = {autor: [r.dataset.autor]}, missing = xs => !xs[kind].some(x => JSON.stringify(x) === JSON.stringify(rule));
+      const saved = await api("/api/rules");
+      if (missing(saved)) await api("/api/rules", {...saved, [kind]: [...saved[kind], rule]});
+      if (rulesChanged()) { REGLAS = leerReglasDelFormulario(); if (missing(REGLAS)) REGLAS[kind].push(rule); pintarReglas(); }  // also in the ones you have not saved yet
+    } catch (err) { return aviso(err.message); }
     aviso(t(r.dataset.regla === "incluir" ? "aviso.regla_todo" : "aviso.regla_nada", {a: r.dataset.autor}));
   }
 });

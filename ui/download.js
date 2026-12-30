@@ -23,6 +23,7 @@ let D = {lista: "quiero", max: "", rodajas: false, agrupa: true, abiertos: new M
 let DD = null;  // datos de la última lectura
 
 async function abrirDescargar() {
+  D.opened = Date.now();
   if (FAST) paintD(); else $("#d-llamada").innerHTML = cargandoHtml("cargando");
   await refrescarD(true);
   if (!enDescargas()) return;  // te fuiste mientras cargaba: sin sondeo huérfano
@@ -34,7 +35,7 @@ async function abrirDescargar() {
    what the app knows, and completes itself when each answer arrives. */
 const SLOW = {
   qbit: {url: "/api/qbit/status", every: 4000, failed: e => ({error: e.message})},
-  lib: {url: "/api/library", every: 30000, failed: () => ({libros: []})},
+  lib: {ask: () => getLibrary(), every: 30000, failed: () => ({libros: []})},
   mias: {url: "/api/my-pieces", every: 30000, failed: () => ({torrents: []})}};
 let FAST = null;
 const usesQbit = () => !MOTOR_PROPIO || !!(METODO && METODO.qbit_usado && METODO.qbit && METODO.qbit.ok);
@@ -43,8 +44,10 @@ async function askSlow(k, now) {
   if (s.busy) { s.again ||= now; return; }
   if (!now && Date.now() - (s.t || 0) < s.every) return;
   s.busy = true; s.again = false;
-  const before = CHANGES, v = await api(s.url).catch(s.failed), old = before !== CHANGES;
+  const before = CHANGES, v = await (s.ask ? s.ask() : api(s.url)).catch(s.failed), old = before !== CHANGES;
   s.busy = false; s.t = Date.now();
+  // a slow qBittorrent: the app did not know anything yet, and it is asked again soon
+  if (v.updating && k === "qbit" && !v.version) { setTimeout(() => enDescargas() && askSlow(k, true), 1500); return; }
   if (!old || s.v === undefined) s.v = v;
   if (k === "qbit" && usesQbit()) marcarQbit(!v.error, v.version);
   if (enDescargas()) { paintD(); if (old || s.again) askSlow(k, true); }
@@ -80,43 +83,70 @@ async function readD() {
   const antes = D.tarea; D.tarea = tarea.activa ? tarea.nombre : null;
   if (antes && !D.tarea && enDescargas()) setTimeout(() => refrescarD(true), 300);  // acabó: volver a leer todo
   paintD();
+  if (D.asked && !D.tarea) {  // you pressed Download and it had to look for sources first: is it too big to start alone?
+    D.asked = false;
+    if (tarea.datos?.confirm && enDescargas()) bajarD(true);
+  }
   clearTimeout(refrescarD.rapido);
   if (tarea.activa) refrescarD.rapido = setTimeout(() => enDescargas() && refrescarD(false), 1500);
 }
 function paintD() {
   if (!FAST) return;
-  const qbit = usesQbit() ? SLOW.qbit.v : null, lib = SLOW.lib.v || {libros: []}, porMd5 = {};
-  for (const x of lib.libros || []) { const m = (x.libro?.md5 || x.md5_calc || "").toLowerCase(); if (m && !porMd5[m]) porMd5[m] = x; }
-  DD = {...FAST, listas: LISTAS, qbit, lib: porMd5, mias: SLOW.mias.v, waiting: !SLOW.lib.v || qbit === undefined, ...torrentsD(FAST.piezas, qbit, lib)};
+  const qbit = usesQbit() ? SLOW.qbit.v : null, lib = SLOW.lib.v || {libros: []}, {porMd5, unnamed, extras} = byBook(lib.libros || []);
+  // the catalog said they were in those torrents, and the file list says no: asking for them again brings nothing
+  const missing = new Set(FAST.piezas?.sin_libro || []);
+  DD = {...FAST, unnamed, missing, listas: LISTAS, qbit, lib: porMd5, mias: SLOW.mias.v, waiting: !SLOW.lib.v || qbit === undefined, extras, tor: torrentsD(FAST.piezas, qbit)};
   if (enDescargas()) { pintarLibros(); pintarDonar(); }
 }
-// todos los torrents (motor y qBittorrent) por btih, y cuántos archivos vecinos trajo cada uno
-function torrentsD(piezas, qbit, lib) {
-  const tor = {}, extras = {};
+// your books by md5, and how many extras each torrent brought. The page is painted every few seconds: only if the list changed
+function byBook(books) {
+  if (byBook.of === books) return byBook.last;
+  const porMd5 = {}, extras = {}, unnamed = new Set();  // unnamed: torrents with files that cannot be told yet which book they are
+  for (const x of books) {
+    const key = String(x.clave || "").toLowerCase(), m = (x.libro?.md5 || x.md5_calc || (ES_MD5.test(key) ? key : "")).toLowerCase(), h = (x.hash || "").toLowerCase();
+    if (m && !porMd5[m]) porMd5[m] = x; else if (!m && h) unnamed.add(h);
+    if (x.extra && h) extras[h] = (extras[h] || 0) + 1;
+  }
+  byBook.of = books;
+  return byBook.last = {porMd5, extras, unnamed};
+}
+// todos los torrents (motor y qBittorrent) por btih
+function torrentsD(piezas, qbit) {
+  const tor = {};
   for (const x of (piezas && piezas.torrents) || []) tor[x.btih.toLowerCase()] = {via: "motor", btih: x.btih, ruta: x.ruta, tengo: x.tengo_bytes, quiero: x.quiero_bytes,
-    libros: x.libros, listos: x.listos, pares: x.pares, seeds: x.seeds, bajada: x.bajada, subida: x.subida, dado: x.subido_total, fallo: x.fallo || "", errores: x.errores, empieza: !!x.empieza,
-    donado: !!(x.bloques_donados || x.donado), md5s: x.libros_md5 || [], conserva: x.conserva, paquete: x.paquete_bytes, bloques: x.bloques || []};
+    libros: x.libros, listos: x.listos, pares: x.pares, seeds: x.seeds, bajada: x.bajada, subida: x.subida, dado: x.subido_total, fallo: x.fallo || "", errores: x.errores, empieza: !!x.empieza, whole: x.tipo === "completo",
+    donado: !!(x.bloques_donados || x.donado), md5s: x.libros_md5 || [], conserva: x.conserva, paquete: x.paquete_bytes, bloques: x.bloques || [], estado: x.checking ? "checking" : ""};
   for (const x of (qbit && qbit.torrents) || []) tor[x.hash.toLowerCase()] = {via: "qbit", btih: x.hash, ruta: x.name, nombre: x.name, tengo: x.size * x.progress, quiero: x.size,
     libros: 0, listos: 0, pares: (x.num_seeds || 0) + (x.num_leechs || 0), seeds: x.num_seeds, bajada: x.dlspeed, subida: x.upspeed, dado: x.uploaded,
-    fallo: /error|missingFiles/.test(x.state) ? x.state : "", donado: !!x.donado, md5s: [], estado: x.state};
-  for (const x of lib.libros || []) if (x.extra && x.hash) extras[x.hash.toLowerCase()] = (extras[x.hash.toLowerCase()] || 0) + 1;
-  return {tor, extras};
+    fallo: /error|missingFiles/.test(x.state) ? x.state : "", donado: !!x.donado, whole: !!x.whole, md5s: [], estado: x.state};
+  return tor;
 }
 const falloD = x => x.via === "qbit" && TXT.es["e." + x.fallo] ? t("e." + x.fallo) : trMsg(x.fallo);
 const bajandoT = x => !x.fallo && (x.empieza || (x.libros ? x.listos < x.libros : x.quiero > 0 && x.tengo < x.quiero));
 
 const waitingT = x => bajandoT(x) && !x.pares && !x.bajada;  // nobody who has it is connected
+const checkingT = x => x.via === "motor" && x.estado === "checking" && bajandoT(x);  // reading what it already had: what it has seems to go down
+const unknownT = x => bajandoT(x) && !(x.quiero > 0);  // the list of files has not arrived: how much it is, is not known
+
+/* Is that book in what this torrent brings? You can have the torrent for another book, or for a block that you lend. */
+function bringsBook(tr, md5) {
+  if (!tr) return false;
+  if (tr.whole) return true;
+  if (tr.via === "motor") return tr.md5s.includes(md5);
+  return DD.waiting || !!DD.lib[md5]?.hash || DD.unnamed.has(tr.btih.toLowerCase()) || /meta|checking|moving|allocating/i.test(tr.estado || "");
+}
 
 /* ---------- tus libros ---------- */
 // cada libro de la lista con su estado: k (clave), r (rango para «lo que hay que mirar primero»), html
-function estadoLibro(f) {
+function estadoLibro(f, lista) {
   const st = (k, r, html) => ({k, r, html}), tr = f.tor, p = f.p;
   if (tr && tr.fallo) return st("fallo", 0, estado("mal", t("d.e.fallo", {e: falloD(tr)})));
-  if (D.lista === "no_quiero") return st("no", 9, estado("gris", t("d.e.no")));
+  if (lista === "no_quiero") return st("no", 9, estado("gris", t("d.e.no")));
   if (!f.x && !tr && DD.waiting) return st("espera", 3, `<span class="st st-gris"><span class="girando" aria-hidden="true"></span>${esc(t("d.e.espera"))}</span>`);
-  if (!f.x && p && p.estado === "sin_torrent") return st("sin", 1, estado("mal", t("d.e.sin")));
+  if (!f.x && p && (p.estado === "sin_torrent" || !tr && DD.missing.has(p.btih))) return st("sin", 1, estado("mal", t("d.e.sin")));
+  if (tr && checkingT(tr)) return st("bajando", 5, estado("gris", t("d.e.checking")));
   if (tr && !f.x && waitingT(tr)) return st("bajando", 5, estado("gris", t("d.e.waiting")));
-  if (tr && tr.empieza && !f.x) return st("bajando", 5, estado("baja", t("d.e.empieza")));
+  if (tr && !f.x && (tr.empieza || unknownT(tr))) return st("bajando", 5, estado("baja", t("d.e.empieza")));
   if (tr && bajandoT(tr) && !tr.empieza) return st("bajando", 5, `<span class="st st-baja">${ico("down")}${tam(tr.tengo, tr.quiero)}</span>`);
   if (tr) return tr.pares ? st("comparte", 7, estado("ok", t("d.e.comparte", {n: miles(tr.pares)}))) : st("solo", 6, estado("ok", t("d.e.solo")));
   if (f.x) return st("disco", 6, estado("ok", t("d.e.disco")));
@@ -129,12 +159,12 @@ function filasLibros(lista = D.lista) {
   for (const x of DD.plan.torrents || []) if (x.btih) DD.semillas[x.btih.toLowerCase()] = x.seeders;
   return Object.entries(DD.listas[lista] || {}).map(([m, desc]) => {
     const md5 = m.toLowerCase(), x = DD.lib[md5], p = pl[md5], l = (x && x.libro) || {}, [dt, da] = String(desc || "").split(" — ");
-    const h = ((x && x.hash) || (p && p.btih) || "").toLowerCase(), tor = h ? DD.tor[h] : null;
+    const h = ((x && x.hash) || (p && p.btih) || "").toLowerCase(), tor = h && ((x && x.hash) || bringsBook(DD.tor[h], md5)) ? DD.tor[h] : null;
     const f = {md5, x, p, tor, titulo: l.titulo || (dt && dt !== md5 ? dt : "") || (x ? x.archivo : ""), autor: l.autor || da || "",
       formato: ((x && x.formato) || l.extension || "").toUpperCase(), ruta: (p && p.ruta) || (tor && tor.ruta) || (x && x.torrent) || "",
       bytes: (p && p.bytes) || (x && x.tamano) || 0, extras: h ? DD.extras[h] || 0 : 0};
     f.col = (p && p.coleccion) || (f.ruta ? coleccionDe(f.ruta) : "");
-    f.e = estadoLibro(f);
+    f.e = estadoLibro(f, lista);
     return f;
   });
 }
@@ -147,62 +177,92 @@ function celdaDe(f) {
   return (paq ? `<span class="st">${ico("pkg")}${esc(tor ? t("d.de.paquete", {c: f.col, b: humanoE(tor)}) : f.col)}</span>` : esc(f.col)) + mas +
     (f.ruta && !paq ? `<div class="mono peq gris corta" title="${esc(f.ruta)}">${esc(nombreCorto(nombreArchivo(f.ruta)))}</div>` : "");
 }
-// lo que bajaría «Bajar N libros»: con «primeros N», los N primeros torrents del plan (con btih, paquetes incluidos), como hace el programa
-function seleccionD(listos) {
-  const n = Math.max(0, Math.floor(+D.max || 0)), ts = (DD.plan.torrents || []).filter(x => x.btih);
-  if (n) { const xs = ts.slice(0, n); return {n, libros: suma(xs, x => x.archivos), bytes: suma(xs, x => x.bytes), piezas: suma(xs, x => x.bytes_piezas || x.bytes), torrents: xs.length}; }
-  const hs = new Set(listos.map(f => f.p.btih)), xs = ts.filter(x => hs.has(x.btih));
-  return {n: 0, libros: listos.length, bytes: suma(listos, f => f.bytes), piezas: suma(xs, x => x.bytes_piezas || x.bytes), torrents: hs.size};
-}
-function llamadaD(fs) {
-  const de = k => fs.filter(f => f.e.k === k), nuevos = de("nuevo"), buscando = de("buscando"), listos = de("listo"), sin = de("sin"), bajan = de("bajando");
-  const plan = DD.plan, tr = DD.tarea, r = plan.resumen || {}, viejo = !!plan.desactualizado, tsBajan = [...new Set(bajan.map(f => f.tor))];
-  const botonBuscar = (n, pri = true) => `<button class="btn${pri ? " pri" : ""}" type="button" data-d-buscar>${ico("search")}${esc(n ? t("d.buscar.n", {n: miles(n)}) : t("d.buscar"))}</button>`;
-  const unknown = de("espera").length;
-  const botonParar = `<button class="btn" type="button" data-d-parar>${esc(t("desc.parar"))}</button>`;
-  if (D.lista === "no_quiero") return aviso2("idle", t("d.ll.no.t"), t("d.ll.no.p"));
-  if (tr.activa && tr.nombre === "Calcular plan") {
-    const ult = trMsg((tr.log || []).slice(-1)[0] || "").trim();
-    return aviso2("todo", tn("d.ll.buscando.t", Math.max(1, buscando.length)), [ult, t("d.ll.buscando.p")].filter(Boolean).join(" · "), botonParar, {icono: "girando"});
+/* What the plan can still bring: the books you marked and the ones from your rules that are not here or on their way.
+   null = there is no plan, or your lists or rules changed after it was made. */
+function leftD() {
+  const r = DD.plan.resumen, ts = (DD.plan.torrents || []).filter(x => x.btih);
+  if (!r || DD.plan.desactualizado) return null;
+  const hs = new Set(); let books = 0, bytes = 0, named = 0;
+  for (const [md5, p] of Object.entries(DD.plan.libros || {})) {
+    if (p.estado === "sin_torrent") continue;
+    named++;
+    if (DD.lib[md5] || DD.missing.has(p.btih) || bringsBook(DD.tor[p.btih], md5)) continue;
+    books++; bytes += p.bytes || 0; hs.add(p.btih);
   }
+  // some files have another name in their torrent (not the md5): those are told by the torrent, if you do not have it yet
+  const rest = Math.max(0, r.archivos - named), others = rest ? ts.filter(x => !DD.tor[x.btih.toLowerCase()] && !hs.has(x.btih.toLowerCase())) : [];
+  if (others.length) { books += Math.min(rest, suma(others, x => x.archivos) || rest); others.forEach(x => { hs.add(x.btih.toLowerCase()); bytes += x.bytes || 0; }); }
+  if (books >= r.archivos) return {n: 0, libros: books, bytes: r.bytes, piezas: Math.max(r.bytes_piezas || 0, r.bytes || 0), torrents: r.torrents};
+  const xs = ts.filter(x => hs.has(x.btih.toLowerCase()));
+  return {n: 0, libros: books, bytes, piezas: suma(xs, x => x.bytes_piezas || x.bytes) || bytes, torrents: hs.size};
+}
+// what Download would bring: with «the first N», the first N torrents of the plan, packages included, as the program does
+function seleccionD() {
+  const n = Math.max(0, Math.floor(+D.max || 0)), left = leftD();
+  if (!n || !left) return left;
+  const xs = (DD.plan.torrents || []).filter(x => x.btih).slice(0, n);
+  return {n, libros: suma(xs, x => x.archivos), bytes: suma(xs, x => x.bytes), piezas: suma(xs, x => x.bytes_piezas || x.bytes), torrents: xs.length};
+}
+/* The state of your downloads. Download is always there, the last one, in the same place. When it cannot be used it is off,
+   and the text next to it says why and what to do. */
+function llamadaD(fs) {
+  if (D.lista !== "quiero") fs = filasLibros("quiero");
+  const de = k => fs.filter(f => f.e.k === k), sin = de("sin"), bajan = de("bajando"), pending = [...de("nuevo"), ...de("listo"), ...de("espera")];
+  const plan = DD.plan, tr = DD.tarea, r = plan.resumen || {}, fresh = !!plan.resumen && !plan.desactualizado, tsBajan = [...new Set(bajan.map(f => f.tor))];
+  const boton = (dato, texto, icono) => `<button class="btn" type="button" ${dato}>${icono ? ico(icono) : ""}${esc(texto)}</button>`;
+  const buscar = boton("data-d-buscar", t("d.buscar"), "search"), parar = boton("data-d-parar", t("desc.parar"));
+  const irBuscar = `<a class="btn" href="#search">${ico("search")}${esc(t("ir.buscar"))}</a>`, ajustes = `<a class="btn" href="#settings">${ico("gear")}${esc(t("nav.ajustes"))}</a>`;
   // «Detalles» va siempre primero en la llamada cuando hay un plan (también mientras baja o sin nada pendiente)
   const det = r.archivos ? `<button class="btn" type="button" data-d-det aria-expanded="${!!D.detAbierto}">${esc(t(D.detAbierto ? "d.detalles.no" : "d.detalles"))}</button>` : "";
-  const ll = (tipo, titulo, texto, acc = "", op) => aviso2(tipo, titulo, texto, det + acc, op);
-  if (tr.activa) return ll("todo", trMsg(tr.nombre), trMsg((tr.log || []).slice(-1)[0] || t("en_marcha")).trim(), botonParar, {icono: "girando"});
-  const empty = () => aviso2("idle", t("d.ll.vacia.t"), t("d.ll.vacia.p"), `<a class="btn pri" href="#search">${ico("search")}${esc(t("ir.buscar"))}</a>`);
-  const last = (tr.log || []).slice(-1)[0] || "", chosen = fs.length || (DD.rules.incluir || []).length || (DD.rules.siempre || []).length;
-  if (!chosen && (tr.fin !== "error" || /^ERROR: No has elegido nada/.test(last))) return empty();  // nothing to look for
-  if (tr.fin === "error" && !D.errVisto) return ll("warn", t("d.ll.error.t"), trMsg((tr.log || []).slice(-1)[0] || "").replace(/^ERROR: /, ""), botonBuscar(0));
+  /* go: what Download brings; true = yes, but how much is not known yet; false = off */
+  const ll = (tipo, titulo, texto, go, acc = "", op) => aviso2(tipo, ...(D.lista === "no_quiero" ? [t("d.ll.no.t"), t("d.ll.no.p") + (go ? "" : " " + t("d.ll.no.off", {r: op?.why || titulo}))] : [titulo, texto]), det + acc +
+    `<button class="btn pri" type="button" data-d-bajar ${go ? "" : "disabled"}>${ico("down")}${esc(go?.libros ? tn("d.bajar", go.libros) : t("d.bajar.0"))}${go?.piezas ? ` <span class="d-peso">(${esc(humanoE(go.piezas))})</span>` : ""}</button>`, D.lista === "no_quiero" ? {} : op);
+  const last = trMsg((tr.log || []).slice(-1)[0] || "").trim(), then = tr.nombre === "Calcular plan" ? "" : t("d.ll.then");
+  if (tr.activa && (tr.nombre === "Calcular plan" || tr.datos?.step === "check"))
+    return ll("todo", tn("d.ll.buscando.t", Math.max(1, pending.length)), [last, then, t("d.ll.buscando.p")].filter(Boolean).join(" · "), false, parar, {icono: "girando", why: t("d.off.task")});
+  if (tr.activa) return ll("todo", trMsg(tr.nombre), [last || t("en_marcha"), t("d.off.task")].join(" · "), false, parar, {icono: "girando", why: t("d.off.task")});
+  const rules = (DD.rules.incluir || []).length + (DD.rules.siempre || []).length;
+  if (!fs.length && !rules) return ll("idle", t("d.ll.vacia.t"), t("d.ll.vacia.p"), false, irBuscar);  // nothing to look for
+  const left = fresh ? seleccionD() : null, all = suma(tsBajan, x => x.quiero);
+  const progreso = !bajan.length ? "" : tsBajan.some(checkingT) ? t("d.ll.checking.t") : all > 0 ? tn("d.ll.bajando.t", bajan.length, {a: humanoE(suma(tsBajan, x => x.tengo)), b: humanoE(all)}) :
+    tsBajan.some(waitingT) ? tn("d.ll.waiting.t", bajan.length) : tn("d.ll.asking.t", bajan.length);
+  // is there something that can still be downloaded? With an old plan, the books that are not here, and whatever the rules may find
+  const some = fresh ? left.libros > 0 : pending.length > 0 || rules > 0;
+  if (some && DD.waiting && fresh && Date.now() - D.opened < 8000) return ll("todo", t("d.ll.espera.t"), t("d.ll.espera.p"), false, "", {icono: "girando"});
+  if (some && MOTOR_PROPIO && DD.piezas?.disponible === false) return ll("warn", t("d.off.engine.t"), t("d.off.engine"), false, ajustes);
+  if (some && !MOTOR_PROPIO && DD.qbit?.error) {
+    const e = trMsg(DD.qbit.error);  // it can have answered: that it does not let us in, or an error
+    return /contrase|password|senha/i.test(e) ? ll("warn", t("d.off.login.t"), t("d.off.login"), false, ajustes)
+      : /err[oa]r? \d{3}/i.test(e) ? ll("warn", e, t("d.off.qerr"), false, ajustes) : ll("warn", t("d.off.qbit.t"), t("d.off.qbit"), false, ajustes);
+  }
+  const failed = tr.fin === "error" && !D.errVisto && !/^ERROR: (No has elegido nada|stopped)/.test((tr.log || []).slice(-1)[0] || "");
+  if (failed) return ll("warn", t("d.ll.error.t"), last.replace(/^ERRO(R)?: /, "") + (some ? "" : " " + t(bajan.length ? "d.off.all" : "d.off.here") + "."), some && (left || true), some ? buscar : "");
   // plan enorme que se baja por partes, solo (v1.4.5): su estado y el botón para pararlo o seguir
   const a = plan.auto || {}, AUTO = {downloading: ["todo", "auto.on"], full: ["warn", "auto.full"], done: ["ready", "auto.done"], stopped: ["idle", "auto.stopped"]}[a.state];
-  if (a.total && AUTO && !viejo && !(a.state === "done" && nuevos.length)) {
-    const texto = t("auto.n", {n: miles(a.books || 0), t: miles(a.total)}) + (bajan.length ? " · " + tn("d.ll.bajando.t", bajan.length, {a: humanoE(suma(tsBajan, x => x.tengo)), b: humanoE(suma(tsBajan, x => x.quiero))}) : "");
-    return ll(AUTO[0], t(AUTO[1]), texto, a.state === "done" ? "" : `<button class="btn" type="button" data-d-auto="${a.on ? "" : "1"}">${esc(t(a.on ? "auto.stop" : "auto.go"))}</button>`);
+  if (a.total && AUTO && fresh && !(a.state === "done" && some)) {
+    const texto = [t("auto.n", {n: miles(a.books || 0), t: miles(a.total)}), progreso, a.on ? t("auto.alone") : a.state === "stopped" ? t("auto.resume") : ""].filter(Boolean).join(" · ");
+    return ll(AUTO[0], t(AUTO[1]), texto, a.state === "stopped", a.on ? boton('data-d-auto=""', t("auto.stop")) : "");
   }
-  if (bajan.length && nuevos.length) return ll("todo", t("d.ll.mas.t", {n: miles(nuevos.length), m: miles(bajan.length)}), t("d.ll.mas.p"), botonBuscar(nuevos.length));
-  if (bajan.length) {
-    const ts = tsBajan;
-    if (ts.every(waitingT)) return ll("todo", tn("d.ll.waiting.t", bajan.length), t("d.ll.waiting.p"));
-    if (ts.every(x => x.empieza)) return ll("todo", t("d.ll.empieza.t"), t("d.ll.empieza.p"));
-    return ll("todo", tn("d.ll.bajando.t", bajan.length, {a: humanoE(suma(ts, x => x.tengo)), b: humanoE(suma(ts, x => x.quiero))}),
-      `${vel(suma(ts, x => x.bajada), suma(ts, x => x.subida))} · ${esc(t("d.ll.pares", {n: miles(suma(ts, x => x.pares))}))}`, "", {html: true});
-  }
-  // plan viejo: «Bajar» fallaría en el programa, así que lo que toca es buscar otra vez (los nuevos salen como No empezado)
-  if (viejo && nuevos.length) return ll("todo", tn("d.ll.nuevos.t", nuevos.length), t("d.ll.nuevos.p"), botonBuscar(0));
-  if (viejo && r.archivos) return ll("todo", t("d.ll.cambio.t"), t("d.ll.cambio.p"), botonBuscar(0));
-  const paq = r.paquetes_incluidos && r.paquetes_incluidos.torrents;
-  if (listos.length && plan.resumen) {
-    const s = seleccionD(listos), aviso = sin.length || paq;
-    const titulo = tn("d.ll.listos.t", s.libros, {b: humanoE(s.bytes)}) + (sin.length ? " · " + tn("d.ll.sin.t", sin.length) : "");
+  if (!fresh && some) return ll("todo", pending.length ? tn("d.ll.nuevos.t", pending.length) : t(plan.resumen ? "d.ll.cambio.t" : "d.ll.reglas.t"), [t("d.ll.nuevos.p"), progreso].filter(Boolean).join(" · "),
+    rules ? true : {libros: pending.length}, buscar);
+  if (some) {
+    const paq = r.paquetes_incluidos && r.paquetes_incluidos.torrents, titulo = tn("d.ll.listos.t", left.libros, {b: humanoE(left.bytes)}) + (sin.length ? " · " + tn("d.ll.sin.t", sin.length) : "");
     const texto = [sin.length === 1 ? t("d.ll.sin.p", {t: sin[0].titulo || sin[0].md5}) : sin.length ? t("d.ll.sin.pn", {n: miles(sin.length)}) : "",
-      t("d.ll.listos.p", {p: humanoE(s.piezas), t: miles(s.torrents)}), paq ? t("d.ll.paq") : "", nuevos.length ? tn("d.ll.listos.nuevos", nuevos.length) : ""].filter(Boolean).join(" ");
-    return ll(aviso ? "warn" : "ready", titulo, texto, (nuevos.length ? botonBuscar(nuevos.length, false) : "") + `<button class="btn pri" type="button" data-d-bajar>${ico("down")}${esc(tn("d.bajar", s.libros))} <span class="d-peso">(${esc(humanoE(s.piezas))})</span></button>`);
+      t("d.ll.listos.p", {p: humanoE(left.piezas), t: miles(left.torrents)}), paq ? t("d.ll.paq") : "", progreso].filter(Boolean).join(" ");
+    return ll(sin.length || paq ? "warn" : "ready", titulo, texto, left);
   }
-  if (unknown) return ll("todo", t("d.ll.espera.t"), t("d.ll.espera.p"), "", {icono: "girando"});
-  if (nuevos.length) return ll("todo", tn("d.ll.nuevos.t", nuevos.length), t("d.ll.nuevos.p"), botonBuscar(0));
-  if (sin.length) return ll("warn", tn("d.ll.sin.t", sin.length), sin.length === 1 ? t("d.ll.sin.p", {t: sin[0].titulo || sin[0].md5}) : t("d.ll.sin.pn", {n: miles(sin.length)}), botonBuscar(0));
-  if (!fs.length) return empty();
-  return ll("idle", t("d.ll.nada.t"), t("d.ll.nada.p", {n: miles(fs.length)}), `<a class="btn" href="#search">${ico("search")}${esc(t("ir.buscar"))}</a>`);
+  if (bajan.length) {
+    const why = t("d.off.all"), looking = tsBajan.some(waitingT) && tsBajan.every(x => waitingT(x) || unknownT(x));
+    if (looking) return ll("todo", tn("d.ll.waiting.t", bajan.length), t("d.ll.waiting.p"), false, "", {why});
+    if (tsBajan.every(unknownT)) return ll("todo", t("d.ll.empieza.t"), t("d.ll.empieza.p"), false, "", {why});
+    return ll("todo", progreso, `${vel(suma(tsBajan, x => x.bajada), suma(tsBajan, x => x.subida))} · ${esc(t("d.ll.pares", {n: miles(suma(tsBajan, x => x.pares))}))} · ${esc(why)}`, false, "", {html: true, why});
+  }
+  if (DD.waiting && pending.length) return ll("todo", t("d.ll.espera.t"), t("d.ll.espera.p"), false, "", {icono: "girando"});
+  if ((r.contenedores?.archivos || r.sin_posicion?.archivos)) return ll("warn", t("d.off.pkg.t"), t("d.off.pkg"), false, ajustes);
+  if (sin.length) return ll("warn", tn("d.ll.sin.t", sin.length), sin.length === 1 ? t("d.ll.sin.p", {t: sin[0].titulo || sin[0].md5}) : t("d.ll.sin.pn", {n: miles(sin.length)}), false, buscar);
+  if (pending.length) return ll("warn", tn("d.off.left.t", pending.length), t("d.off.left"), false, buscar);
+  if (fresh && !r.archivos) return ll("warn", t("d.off.none.t"), t("d.off.none"), false, buscar);
+  return ll("idle", t("d.ll.nada.t"), tn("d.ll.nada.p", fs.length || r.archivos || 0), false, irBuscar);
 }
 function resumenLibros(fs) {
   const n = k => fs.filter(f => f.e.k === k).length;
@@ -250,7 +310,7 @@ function pintarDetalles(fs) {
   caja.classList.toggle("oculto", !D.detAbierto || D.lista !== "quiero");
   if (caja.classList.contains("oculto")) return;  // plegado: se pinta al abrirlo
   if (caja.contains(document.activeElement) && document.activeElement.matches("input")) return;  // no pisar lo que se está escribiendo
-  const s = r ? seleccionD(fs.filter(f => f.e.k === "listo")) : null;
+  const s = r ? seleccionD() : null;
   caja.innerHTML = (r ? `<div class="cifras">
     <div class="caja"><div class="gris peq">${esc(t("plan.archivos"))}</div><div class="num-grande">${miles(r.archivos)}</div></div>
     <div class="caja" title="${esc(t("plan.piezas_ayuda"))}"><div class="gris peq">${esc(t("plan.bajar"))}</div><div class="num-grande">${r.bytes_piezas > r.bytes ? (r.piezas_exactas ? "" : "≤ ") + humanoE(r.bytes_piezas) : humanoE(r.bytes)}</div>${r.bytes_piezas > r.bytes ? `<div class="peq gris">${esc(t("plan.libros_pesan", {b: humanoE(r.bytes)}))}</div>` : ""}</div>
@@ -276,14 +336,19 @@ async function buscarFuentes() {
   try { await api("/api/plan", {contenedores: !!D.paquetes}); } catch (e) { return aviso(e.message); }
   refrescarD(false);
 }
-async function bajarD() {
-  const r = DD.plan.resumen || {};
+/* unseen: the plan was just made by the same press, so this is the first time you see how much it is */
+async function bajarD(unseen) {
+  const r = DD.plan.resumen || {}, max = Math.max(0, Math.floor(+D.max || 0)), fresh = !!DD.plan.resumen && !DD.plan.desactualizado, s = fresh ? seleccionD() : null;
   // la llamada solo enseña la parte de ahora: antes de seguir solo con todo, decir cuánto es en total
-  if (r.part && !Math.floor(+D.max || 0) && !(await confirmar(t("plan.confirm_big", {n: miles(r.part.total_books), b: humanoE(r.part.total_bytes)})))) return;
+  const question = !fresh ? "" : r.part && !max && !stoppedD() ? t("plan.confirm_big", {n: miles(r.part.total_books), b: humanoE(r.part.total_bytes)})
+    : unseen ? t("d.conf.size", {n: miles(s.libros || r.archivos), b: humanoE(s.piezas || r.bytes)}) : "";
+  if (question && !(await confirmar(question))) return;
   D.errVisto = false;
-  try { await api("/api/download", {max_torrents: Math.max(0, Math.floor(+D.max || 0))}); aviso(t("d.ok.bajar")); } catch (e) { return aviso(e.message); }
+  try { await api("/api/download", {max_torrents: max, check: true, contenedores: !!D.paquetes}); D.asked = !fresh; aviso(t(fresh ? "d.ok.bajar" : "d.ok.check")); } catch (e) { return aviso(e.message); }
   refrescarD(true);
 }
+// a plan in parts that you stopped was already accepted once
+const stoppedD = () => (DD.plan.auto || {}).state === "stopped";
 
 /* ---------- dona espacio ---------- */
 // bloques donados (y, si se piden, los trozos que compartes por tus libros), agrupados por colección
@@ -321,6 +386,9 @@ function rangoD(b) {
 }
 function accionesBloque(b) {
   const mapa = b.mia && b.mia.rangos ? `<a class="ib" href="${esc(enlaceMapa(b.mia))}" target="_blank" rel="noopener" title="${esc(t("gu.ver"))}" aria-label="${esc(t("gu.ver"))}">${ico("map")}</a>` : "";
+  // a slice stops with its book. If the book is no longer in your list, this is where it can be stopped
+  const wanted = b.md5s.length ? b.md5s.some(m => LISTAS.quiero[m] !== undefined) : b.para.length > 0;
+  if (b.rodaja && !wanted) return mapa + `<button class="ib" type="button" data-d-soltar="${esc(b.btih)}" data-via="${b.via}" data-nombre="${esc(b.nombre)}" title="${esc(t("d.l.soltar"))}" aria-label="${esc(t("d.l.soltar"))}">${ico("x")}</button>`;
   if (b.rodaja) return mapa + `<button class="ib" type="button" disabled title="${esc(t("d.don.rodaja.tt"))}" aria-label="${esc(t("d.don.rodaja.tt"))}">${ico("x")}</button>`;
   const q = b.via === "qbit" ? `data-quitar-qbit="${esc(b.btih)}" data-nombre="${esc(b.nombre)}"` : `data-d-quitar-b="${esc(b.btih)}" data-nombre="${esc(b.nombre)}"`;
   return mapa + `<button class="ib" type="button" ${q} title="${esc(t("d.don.parar"))}" aria-label="${esc(t("d.don.parar"))}">${ico("x")}</button>`;
@@ -346,12 +414,15 @@ function accionesFilaDonar(f) {
 function pintarDonar() {
   const sec = $("#d-donar"), bs = bloquesD(), don = bs.filter(b => !b.rodaja), rod = bs.filter(b => b.rodaja);
   const tengo = suma(don, b => b.tengo), viene = suma(don, b => Math.max(0, b.quiero - b.tengo)), limite = (+D.gb || 0) * GB, nb = don.filter(bajandoT).length;
-  const escribiendo = sec.contains(document.activeElement) && document.activeElement.matches("input[type=number]");
+  const escribiendo = sec.contains(document.activeElement) && document.activeElement.matches("input");
   if (!escribiendo) {
-    const ctl = `<label class="d-limite"><span>${esc(t("d.don.limite"))}</span><input type="number" id="d-gb" min="0" step="any" class="num" value="${esc(D.gb)}"></label><span class="info" tabindex="0" data-texto="${esc(t("don.ayuda"))}" aria-label="${esc(t("don.ayuda"))}">?</span>
-      <button class="btn chico pri" type="button" data-d-llenar>${esc(t("d.don.llenar"))}</button>`;
     novatoD();
-    ponerCab(sec, {id: "d-donar", icono: "heart", titulo: t("don.t"), resumen: esc(t("d.don.res", {h: humanoE(tengo), l: humanoE(limite), n: miles(nb)})), controles: ctl});
+    ponerCab(sec, {id: "d-donar", icono: "heart", titulo: t("don.t"), resumen: esc(t("d.don.res", {h: humanoE(tengo), l: humanoE(limite), n: miles(nb)}))});
+    // what you get and what you can leave out, before the button that brings it
+    $("#d-pick").innerHTML = `<p class="gris peq">${esc(t("d.pick"))}</p>
+      <div class="d-skip"><b>${esc(t("d.skip"))}</b>${["comics", "magazines", "papers"].map(k => `<label><input type="checkbox" data-d-skip="${k}" ${(D.skip || []).includes(k) ? "checked" : ""}> ${esc(t("d.skip." + k))}</label>`).join("")}<span class="gris peq">${esc(t("d.skip.help"))}</span></div>
+      <div class="d-fill"><label class="d-limite"><span>${esc(t("d.don.limite"))}</span><input type="number" id="d-gb" min="0" step="any" class="num" value="${esc(D.gb)}"></label><span class="info" tabindex="0" data-texto="${esc(t("don.ayuda"))}" aria-label="${esc(t("don.ayuda"))}">?</span>
+      <button class="btn chico pri" type="button" data-d-llenar>${esc(t("d.don.llenar"))}</button></div>`;
   }
   if (MOTOR_PROPIO && DD.piezas && DD.piezas.disponible === false) {
     $("#d-uso").innerHTML = aviso2("warn", t("motor.sin_lt"));
@@ -362,8 +433,7 @@ function pintarDonar() {
   const w = n => (100 * n / total).toFixed(2) + "%";
   $("#d-uso").innerHTML = `<div class="d-barra" role="img" aria-label="${esc(t("d.don.res", {h: humanoE(tengo), l: humanoE(limite), n: miles(nb)}))}"><i class="u-tengo" style="width:${w(tengo)}"></i><i class="u-viene" style="width:${w(viene)}"></i>${rodB ? `<i class="u-rodaja" style="width:${w(rodB)}"></i>` : ""}</div>
     <div class="d-leyenda peq"><span><i class="u-tengo"></i>${esc(t("d.don.tengo"))} <b class="num">${esc(humanoE(tengo))}</b></span><span><i class="u-viene"></i>${esc(t("d.don.viene"))} <b class="num">${esc(humanoE(viene))}</b></span><span><i class="u-libre"></i>${esc(t("d.don.libre"))} <b class="num">${esc(humanoE(libre))}</b></span>${rodB ? `<span><i class="u-rodaja"></i>${esc(t("d.don.rodajas.l"))} <b class="num">${esc(humanoE(rodB))}</b></span>` : ""}
-    <label class="d-rodajas"><input type="checkbox" id="d-rodajas" ${D.rodajas ? "checked" : ""}> ${esc(t("d.don.rodajas"))}</label></div>
-    <div class="d-skip peq"><span title="${esc(t("d.skip.help"))}">${esc(t("d.skip"))}</span>${["comics", "magazines", "papers"].map(k => `<label><input type="checkbox" data-d-skip="${k}" ${(D.skip || []).includes(k) ? "checked" : ""}> ${esc(t("d.skip." + k))}</label>`).join("")}</div>`;
+    <label class="d-rodajas"><input type="checkbox" id="d-rodajas" ${D.rodajas ? "checked" : ""}> ${esc(t("d.don.rodajas"))}</label></div>`;
   $("#d-totales").innerHTML = don.length ? esc(t("d.don.tot", {b: tn("d.don.bloques", don.length), c: tn("d.don.cols", new Set(don.map(b => b.col)).size), n: miles(nb), v: "\u0000", d: humanoE(suma(don, b => b.dado))}))
     .replace("\u0000", vel(suma(don, b => b.bajada), suma(don, b => b.subida))) : "";
   pintarTablaDonar(bs);
@@ -399,7 +469,7 @@ function novatoD() {
 const hayFalloD = b => !!(b.fallo || b.errores);
 const abiertoD = g => D.abiertos.get(g.col) ?? g.fallo;  // cerrados salvo que algún bloque haya fallado
 const sinAcabarD = x => x.quiero > 0 && x.tengo < x.quiero ? 1 : 0;  // «lo que aún baja, primero»
-async function quitarBloque(btih) { await api("/api/pieces/remove", {btih}); }
+const quitarBloque = btih => api("/api/pieces/remove", {btih});
 async function llenarD() {
   const gb = +D.gb || 0; if (gb <= 0) return aviso(t("d.don.limite"));
   try { await api("/api/donate", {gb}); aviso(t("d.ok.donar")); } catch (e) { return aviso(e.message); }
@@ -446,15 +516,19 @@ $("#p-descargar").addEventListener("click", async e => {
   if ("dAuto" in d) { b.disabled = true; try { await api("/api/plan/auto", {on: !!d.dAuto}); } catch (err) { aviso(err.message); } return refrescarD(false); }
   if ("dLog" in d) { D.log = !D.log; $("#d-log").classList.toggle("oculto", !D.log); return; }
   if (d.dQuitar) {
+    const coming = filasLibros().find(f => f.md5 === d.dQuitar.toLowerCase())?.e.k === "bajando";
     const saved = setList(d.dQuitar, D.lista, false); paintD();
-    try { await saved; aviso(t("aviso.quitado")); } catch (err) { aviso(err.message); }
+    try { const {stopped, stays, rule} = await saved; aviso(rule ? t("d.ok.rule") : stays ? t(stays.whole ? "d.ok.whole" : stays.whole === false ? "d.ok.half" : "d.ok.file", {c: stays.stays}) : t(stopped ? "d.ok.stopped" : coming ? "d.ok.still" : "aviso.quitado", {s: t("d.don.rodajas")})); if (stopped) return refrescarD(true); } catch (err) { aviso(err.message); }
     return paintD();
   }
   if (d.dSoltar) {  // deja de compartir el torrent de ese libro; el archivo se queda en tu disco
     const qb = d.via === "qbit";
     if (!(await confirmar(t(qb ? "q.quitar_conf" : "motor.quitar.libros", {n: d.nombre})))) return;
     b.disabled = true;
-    try { qb ? await api("/api/qbit/remove", {hash: d.dSoltar}) : await quitarBloque(d.dSoltar); dropTorrent(d.dSoltar); aviso(t(qb ? "q.quitado" : "d.ok.soltar")); }
+    try {
+      const r = qb ? await api("/api/qbit/remove", {hash: d.dSoltar}) : await quitarBloque(d.dSoltar); dropTorrent(d.dSoltar);
+      aviso(t(qb ? "q.quitado" : "d.ok.soltar") + (r?.half ? " " + t("d.ok.rest", {c: r.half}) : ""));
+    }
     catch (err) { b.disabled = false; return aviso(err.message); }
     return refrescarD(true);
   }
@@ -466,14 +540,16 @@ $("#p-descargar").addEventListener("click", async e => {
   if (d.dQuitarB) {
     if (!(await confirmar(t("motor.quitar.donado", {n: d.nombre})))) return;
     b.disabled = true;
-    try { await quitarBloque(d.dQuitarB); dropTorrent(d.dQuitarB); } catch (err) { b.disabled = false; return aviso(err.message); }
+    try { const r = await quitarBloque(d.dQuitarB); dropTorrent(d.dQuitarB); if (r?.half || r?.carpeta) aviso(t("d.ok.rest", {c: r.half || r.carpeta})); } catch (err) { b.disabled = false; return aviso(err.message); }
     return refrescarD(false);
   }
   if (d.dPararG) {
     const g = gruposD(bloquesD()).find(x => x.col === d.dPararG); if (!g || !g.donados.length) return;
     if (!(await confirmar(t("d.don.parar.conf", {n: miles(g.donados.length), c: g.col})))) return;
     b.disabled = true;
-    for (const x of g.donados) { try { x.via === "qbit" ? await api("/api/qbit/remove", {hash: x.btih}) : await quitarBloque(x.btih); dropTorrent(x.btih); } catch (err) { aviso(err.message); } }
+    let rest = "";
+    for (const x of g.donados) { try { const r = x.via === "qbit" ? await api("/api/qbit/remove", {hash: x.btih}) : await quitarBloque(x.btih); rest ||= r?.half || (x.via !== "qbit" && r?.carpeta) || ""; dropTorrent(x.btih); } catch (err) { aviso(err.message); } }
+    if (rest) aviso(t("d.ok.rest", {c: rest}));
     return refrescarD(false);
   }
   if ("dAdopMas" in d) { b.disabled = true; return cargarAdoptar(true); }
@@ -491,10 +567,11 @@ $("#p-descargar").addEventListener("change", e => {
 $("#p-descargar").addEventListener("input", e => {
   const x = e.target;
   if (x.id === "d-gb") D.gb = x.value;
-  if (x.id === "d-max") { D.max = x.value; const fs = filasLibros(); $("#d-llamada").innerHTML = llamadaD(fs);
-    const s = seleccionD(fs.filter(f => f.e.k === "listo")), sel = $("#d-max-sel");
+  if (x.id === "d-max") { D.max = x.value; $("#d-llamada").innerHTML = llamadaD(filasLibros());
+    const s = seleccionD() || {}, sel = $("#d-max-sel");
     if (sel) sel.textContent = s.n ? t("d.primeros.sel", {n: miles(s.n), l: miles(s.libros), b: humanoE(s.bytes), t: miles(s.torrents)}) : ""; }
 });
+$("#p-descargar").addEventListener("change", e => { if (e.target.id === "d-gb") api("/api/config", {donar_gb: Math.max(0, +e.target.value || 0)}).catch(err => aviso(err.message)); });
 $("#p-descargar").addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "d-gb") { e.preventDefault(); D.gb = e.target.value; llenarD(); } });
 
 /* pares y velocidad en la cabecera, en todas las páginas (solo en tu equipo) */

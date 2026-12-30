@@ -80,11 +80,13 @@ try {
 } catch (_) {}
 let gateOpen = null,
   widgetId = null;
+const GATE_WAIT = 12000; // ms until the app is offered instead
 // no element may have the id "turnstile": it would become window.turnstile and the script would never load
 function loadTurnstile() {
   return window.turnstile
     ? Promise.resolve()
     : new Promise((ok, no) => {
+        setTimeout(no, GATE_WAIT); // some networks leave it loading forever
         const s = document.createElement("script");
         s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
         s.onload = ok;
@@ -97,13 +99,18 @@ function loadTurnstile() {
 }
 function gate() {
   return (gateOpen ||= new Promise((done) => {
+    let slow = 0;
+    // the app has its own search, without this check: nobody is left outside
     const fail = () => {
+      clearTimeout(slow);
       $("#gate-error").textContent = t("human.error");
-      $("#gate-error").hidden = $("#gate-retry").hidden = false;
+      $("#gate-error").hidden = $("#gate-retry").hidden = $("#gate-app").hidden = false;
     };
     const open = async () => {
-      $("#gate-error").hidden = $("#gate-retry").hidden = true;
+      $("#gate-error").hidden = $("#gate-retry").hidden = $("#gate-app").hidden = true;
       $("#gate").hidden = false;
+      clearTimeout(slow);
+      slow = setTimeout(() => ($("#gate-app").hidden = false), GATE_WAIT); // it is there, but it does not end
       try {
         await loadTurnstile();
         if (widgetId !== null) {
@@ -126,6 +133,7 @@ function gate() {
               try {
                 sessionStorage.setItem("pase", PASS);
               } catch (_) {}
+              clearTimeout(slow);
               $("#gate").hidden = true;
               gateOpen = null;
               done();

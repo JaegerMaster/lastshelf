@@ -6,7 +6,14 @@ const CONDS = {
   anio_min: "", anio_max: "", tamano_min_mb: "", tamano_max_mb: "", md5: "",
 };
 const NUMERICAS = new Set(["anio_min","anio_max","tamano_min_mb","tamano_max_mb"]);
-async function cargarReglas() { REGLAS = await api("/api/rules"); pintarReglas(); cargarCoinciden(); }
+let RULES_SAVED = null;  // the form as it was when your rules were read or saved
+const rulesForm = () => JSON.stringify(leerReglasDelFormulario()), rulesChanged = () => RULES_SAVED !== null && rulesForm() !== RULES_SAVED;
+async function cargarReglas() {
+  const saved = rulesChanged() ? null : await api("/api/rules").catch(e => { aviso(e.message); return null; });
+  if (rulesChanged()) { REGLAS = leerReglasDelFormulario(); pintarReglas(); $("#reglas-msg").textContent = t("aj.sin_guardar"); }  // you had not saved: it is still there
+  else if (saved) { REGLAS = saved; pintarReglas(); RULES_SAVED = rulesForm(); $("#reglas-msg").textContent = ""; }
+  cargarCoinciden();
+}
 function pintarReglas() {
   const nuevo = sec => `<button class="btn chico" type="button" data-add="${sec}">${esc(t("reglas.nueva"))}</button>`;
   cabsFijas($("#p-reglas"), Object.fromEntries(["incluir","excluir","siempre"].map(s => ["r-" + s, esc(tn("p.r.n", (REGLAS[s] || []).length))])),
@@ -22,13 +29,18 @@ function pintarReglas() {
       || `<p class="gris peq">${esc(t("reglas.ninguna"))}</p>`;
   }
 }
+const numberOf = (k, v) => (k.startsWith("anio") ? /^\d{1,4}$/ : /^\d+([.,]\d+)?$/).test(v) ? +v.replace(",", ".") : null;
+/** What is written in the form. A number that is not one stays as it was written: saving will point at it. The same
+    condition twice in a rule becomes one, with both values. */
 function leerReglasDelFormulario() {
   const out = {incluir:[], excluir:[], siempre:[]};
   document.querySelectorAll("#p-reglas .regla").forEach(div => {
     const r = {};
     div.querySelectorAll(".cond").forEach(c => {
       const k = c.querySelector("[data-campo]").value, v = c.querySelector("[data-valor]").value.trim();
-      r[k] = !v ? "" : NUMERICAS.has(k) ? +v : v.split(",").map(x => x.trim()).filter(Boolean);
+      if (NUMERICAS.has(k)) { if (v || !(k in r)) r[k] = numberOf(k, v) ?? v; return; }
+      const values = v.split(",").map(x => x.trim()).filter(Boolean);
+      r[k] = [...new Set([...(r[k] || []), ...values])];
     });
     out[div.dataset.sec].push(r);
   });
@@ -42,31 +54,34 @@ $("#p-reglas").addEventListener("click", e => {
   const r = REGLAS[div.dataset.sec][+div.dataset.i] || {};
   if (e.target.closest("[data-quitar-regla]")) REGLAS[div.dataset.sec].splice(+div.dataset.i, 1);
   else if (e.target.closest("[data-mas-cond]")) { const libre = Object.keys(CONDS).find(k => !(k in r)); if (libre) r[libre] = ""; }
-  else if (e.target.closest("[data-quitar-cond]")) delete r[e.target.closest(".cond").querySelector("[data-campo]").value];
+  else if (e.target.closest("[data-quitar-cond]")) { e.target.closest(".cond").remove(); REGLAS = leerReglasDelFormulario(); }
   else return;
   pintarReglas();
 });
 $("#p-reglas").addEventListener("change", e => { if (e.target.matches("[data-campo]")) e.target.nextElementSibling.placeholder = CONDS[e.target.value] ?? ""; });
+$("#p-reglas").addEventListener("keydown", e => { if (e.key === "Enter" && e.target.matches("[data-valor]")) { e.preventDefault(); $("#guardar-reglas").click(); } });
 /* Libros que encajan con tus reglas: los del plan (/api/plan «libros») que no están en «Quiero».
    El título sale de Mis libros si ya lo tienes; si no, solo se sabe el md5. */
 let COINCIDEN = null;  // {plan, libreria: {md5: entrada de /api/library}}
 async function cargarCoinciden() {
-  const [plan, lib] = await Promise.all([api("/api/plan").catch(() => ({})), api("/api/library").catch(() => ({libros: []}))]);
+  const [plan, lib] = await Promise.all([api("/api/plan").catch(() => ({})), getLibrary().catch(() => ({libros: []}))]);
   const libreria = {};
   for (const x of lib.libros || []) { const m = (x.libro?.md5 || x.md5_calc || "").toLowerCase(); if (m) libreria[m] = x; }
-  COINCIDEN = {plan, libreria}; pintarCoinciden();
+  // the torrents you share whole bring all their books
+  const whole = new Set((lib.whole || []).filter(x => x.progress >= 1).map(x => x.hash));
+  COINCIDEN = {plan, libreria, whole}; pintarCoinciden();
 }
 function filasCoinciden() {
-  const {plan, libreria} = COINCIDEN, quiero = new Set(Object.keys(LISTAS.quiero).map(m => m.toLowerCase()));
+  const {plan, libreria, whole} = COINCIDEN, quiero = new Set(Object.keys(LISTAS.quiero).map(m => m.toLowerCase()));
   const no = new Set(Object.keys(LISTAS.no_quiero).map(m => m.toLowerCase()));
   if (plan.desactualizado) return [];  // made with other rules or lists: those books may no longer match
   return Object.entries(plan.libros || {}).filter(([m]) => !quiero.has(m) && !no.has(m)).map(([md5, p]) => {
     const x = libreria[md5], l = x?.libro || {};
-    return {md5, p, x, titulo: l.titulo || (x ? x.archivo.replace(/\.[^.]+$/, "") : ""), autor: l.autor || "", bytes: p.bytes || x?.tamano || 0};
+    return {md5, p, x, have: !!x || p.estado === "listo" && whole.has(p.btih), titulo: l.titulo || (x ? x.archivo.replace(/\.[^.]+$/, "") : ""), autor: l.autor || "", bytes: p.bytes || x?.tamano || 0};
   });
 }
-const rangoCoincide = f => f.x ? 3 : {listo: 2, paquete: 1}[f.p.estado] ?? 0;  // sin torrent primero, lo que tienes al final
-const estadoCoincide = f => f.x ? estado("ok", t("p.r.e.tengo")) : f.p.estado === "sin_torrent" ? estado("mal", t("p.r.e.sin"))
+const rangoCoincide = f => f.have ? 3 : {listo: 2, paquete: 1}[f.p.estado] ?? 0;  // sin torrent primero, lo que tienes al final
+const estadoCoincide = f => f.have ? estado("ok", t("p.r.e.tengo")) : f.p.estado === "sin_torrent" ? estado("mal", t("p.r.e.sin"))
   : estado("gris", t(f.p.estado === "paquete" ? "p.r.e.paquete" : "p.r.e.listo"));
 function pintarCoinciden() {
   const sec = $("#r-libros"); if (!sec || !COINCIDEN) return;
@@ -91,11 +106,26 @@ $("#t-r-libros").addEventListener("click", async e => {
   catch (err) { b.disabled = false; return aviso(err.message); }
   aviso(t("p.ok.no")); pintarCoinciden();
 });
+/** The numbers that cannot be understood, and a number that is written twice in the same rule. */
+function wrongConditions() {
+  return [...document.querySelectorAll("#p-reglas .regla")].flatMap(rule => {
+    const seen = new Set();
+    return [...rule.querySelectorAll(".cond")].map(c => {
+      const k = c.querySelector("[data-campo]").value, box = c.querySelector("[data-valor]"), v = box.value.trim();
+      const bad = NUMERICAS.has(k) && !!v && (numberOf(k, v) === null || seen.has(k));
+      if (v) seen.add(k);
+      box.classList.toggle("wrong", bad); box.setAttribute("aria-invalid", bad);
+      return bad && box;
+    }).filter(Boolean);
+  });
+}
 $("#guardar-reglas").onclick = async () => {
+  const wrong = wrongConditions();
+  if (wrong.length) { $("#reglas-msg").textContent = t("rules.wrong"); wrong[0].focus(); return; }
   try {
     const r = leerReglasDelFormulario();
     for (const s in r) r[s] = r[s].map(x => Object.fromEntries(Object.entries(x).filter(([, v]) => v !== "" && !(Array.isArray(v) && !v.length)))).filter(x => Object.keys(x).length);
-    REGLAS = await api("/api/rules", r); pintarReglas(); $("#reglas-msg").textContent = t("reglas.guardadas"); aviso(t("reglas.guardadas"));
+    REGLAS = await api("/api/rules", r); pintarReglas(); RULES_SAVED = rulesForm(); $("#reglas-msg").textContent = t("reglas.guardadas"); aviso(t("reglas.guardadas"));
   } catch (e) { $("#reglas-msg").textContent = e.message; }
 };
 

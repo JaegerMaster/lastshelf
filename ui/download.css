@@ -44,7 +44,7 @@ td.d-acc{text-align:right;white-space:nowrap}
 .d-notas li{display:flex;gap:8px;align-items:flex-start}.d-notas li>.i{margin-top:2px}
 .d-nota-info>.i{color:var(--suave)}.d-nota-ojo>.i{color:#d97706}.d-nota-mal>.i{color:var(--rojo)}.d-nota-mal{color:var(--rojo)}
 @media (max-width:640px){.d-rodajas,.d-agrupa{margin-left:0}
-  #d-donar .sec-ctl{margin-left:0;width:100%;flex-wrap:nowrap}#d-donar .sec-ctl .d-limite input{width:64px}#d-donar .sec-ctl [data-d-llenar]{margin-left:auto}
+  .d-fill [data-d-llenar]{margin-left:auto}
   #t-d-donar tr.t-hija td:first-child{padding-left:0}}
 /* móvil: los bloques van dentro de la tarjeta de su colección, como filas con etiqueta, no como tarjetas sueltas */
 @media (max-width:640px){
@@ -53,4 +53,6 @@ td.d-acc{text-align:right;white-space:nowrap}
   #t-d-donar tr.t-hija:not(:has(+ tr.t-hija)){border-bottom-left-radius:8px;border-bottom-right-radius:8px;margin-bottom:8px}
 }
 .d-peso{font-weight:500;opacity:.85}
-.d-skip{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;margin:2px 0 6px;color:var(--suave)}.d-skip span[title]{cursor:help}.d-skip label{display:inline-flex;gap:6px;align-items:center;cursor:pointer}
+.d-skip{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;margin:8px 0}.d-skip>.gris{flex-basis:100%}.d-fill{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+#d-pick{padding:10px 14px;margin-bottom:12px;border:1px solid var(--linea);border-radius:10px}#d-pick p{margin:0}
+.d-skip label{display:inline-flex;gap:6px;align-items:center;cursor:pointer}

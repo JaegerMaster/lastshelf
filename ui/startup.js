@@ -3,15 +3,18 @@ let QBIT = null; // null = sin comprobar; {ok, v}
 function marcarQbit(ok, v) { QBIT = {ok, v}; pintarQbit(); }
 let METODO = null;  // {elegido, activo, qbit, qbit_usado, carpeta} según el programa
 async function revisarMetodo() {
-  const m = await api("/api/method").catch(() => null);
-  if (!m) return METODO;
+  const turn = revisarMetodo.asked = (revisarMetodo.asked || 0) + 1, m = await api("/api/method").catch(() => null);
+  if (!m || turn < (revisarMetodo.shown || 0)) return METODO;  // a slow answer does not undo a newer one
+  revisarMetodo.shown = turn;
   METODO = m;
   const propio = m.activo === "engine";
   localStorage.setItem("metodo", m.activo);
-  if (propio !== MOTOR_PROPIO) { MOTOR_PROPIO = propio; traducirPagina(); if (!ultimaBusqueda) pintarInicio(); }
+  if (propio !== MOTOR_PROPIO) { MOTOR_PROPIO = propio; traducirPagina(); if (!SEARCHES) pintarInicio(); }
   pintarQbit();
   return m;
 }
+// you chose another way to download in another tab
+addEventListener("storage", e => { if (e.key === "metodo") revisarMetodo().then(() => { if (enDescargas()) refrescarD(true); }); });
 async function revisarQbit() { await revisarMetodo(); if (MOTOR_PROPIO) return; try { marcarQbit(true, (await api("/api/qbit/status")).version); } catch { marcarQbit(false); } }
 function pintarQbit() {
   const m = METODO;
@@ -107,24 +110,58 @@ function pintarEstado() {
   pintarQbit();
 }
 async function iniciar() {
-  try { INFO = await api("/api/info"); } catch (e) { INFO = {local:false, servidor_ok:false, servidor_error:e.message}; }
-  pintarApoyo();
-  document.querySelectorAll(".local").forEach(x => x.classList.toggle("oculto", !INFO.local));
-  ajustarBarra();
+  const opened = INFO.local ? openApp() : null;  // the app does not wait for the catalog: «+ Want» and the menu are there from the start
+  await readInfo();
+  if (opened) await opened;
+  else if (INFO.local) await openApp();
+  else ir();
+}
+/** What the catalog says about itself. While it does not answer, it is asked again every minute. */
+async function readInfo() {
+  try { INFO = await api("/api/info"); } catch (e) { INFO = {...INFO, local:true, servidor_ok:false, servidor_error:e.message}; }  // Downloads and «+ Want» never go away for this
+  pintarApoyo(); showLocal();
   document.title = INFO.nombre || "The Last Shelf";
   { const m = document.title.match(/^(.*?)\s*\((.+)\)$/);  // «Nombre (muestra)» -> nombre + etiqueta pequeña
     $("#nombre").innerHTML = m ? `${esc(m[1])}<small>${esc(m[2])}</small>` : esc(document.title); }
-  pintarEstado();
-  if (INFO.servidor_ok === false) $("#resultados").innerHTML = `<div class="vacio">${esc(t("sin_servidor"))}<br><span class="peq">${esc(INFO.servidor_error || "")}</span><br><a href="#settings">${esc(t("revisar_ajustes"))}</a></div>`;
-  if (INFO.local) LISTAS = await api("/api/lists").catch(() => LISTAS);
-  ir();
-  if (INFO.local) {
-    pintarVelCab(); clearInterval(iniciar.tVel); iniciar.tVel = setInterval(pintarVelCab, 5000);  // iniciar() se vuelve a llamar al guardar Ajustes
-    checkUpdate().catch(() => {});
-    if (!enDescargas()) await revisarQbit(); // en Descargas ya lo consulta refrescarD
-    else await revisarMetodo();
-    if (!localStorage.getItem("bienvenida_vista") && !$(".get-list")) abrirBienvenida();
+  pintarEstado(); paintDamaged(); ajustarBarra();
+  if (!SEARCHES) {
+    if (INFO.servidor_ok === false) $("#resultados").innerHTML = `<div class="vacio">${esc(t("sin_servidor"))}<br><span class="peq">${esc(trMsg(INFO.servidor_error))}</span><br><a href="#settings">${esc(t("revisar_ajustes"))}</a></div>`;
+    else pintarInicio();
   }
+  clearTimeout(readInfo.next);
+  if (INFO.servidor_ok === false) readInfo.next = setTimeout(readInfo, 60000);
+}
+const catalogIsBack = () => { if (INFO.servidor_ok === false) readInfo(); };  // it has just answered something else
+const showLocal = () => document.querySelectorAll(".local").forEach(x => x.classList.toggle("oculto", !INFO.local));
+/** What the page needs from the app itself, whatever the catalog does. */
+async function openApp() {
+  showLocal(); ajustarBarra();
+  LISTAS = await api("/api/lists").catch(() => LISTAS);
+  ir();
+  if (!localStorage.getItem("bienvenida_vista") && !$(".get-list") && !SEARCHES && /^(#search)?$/.test(location.hash)) abrirBienvenida();
+  pintarVelCab(); clearInterval(iniciar.tVel); iniciar.tVel = setInterval(pintarVelCab, 5000);  // iniciar() se vuelve a llamar al guardar Ajustes
+  checkUpdate().catch(() => {}); askOutside();
+  if (!enDescargas()) await revisarQbit(); // en Descargas ya lo consulta refrescarD
+  else await revisarMetodo();
+}
+/** The torrents that you already shared by yourself: they are only in the stats if you say yes. Asked once; it is also in Settings. */
+async function askOutside() {
+  const {ask} = await api("/api/outside").catch(() => ({})), bar = $("#outside-bar"); if (!ask) return;
+  bar.querySelector("span").textContent = tn("outside.ask", ask); bar.classList.remove("oculto");
+  await api("/api/config", {stats_outside_asked: true}).catch(() => {});
+}
+$("#outside-bar").addEventListener("click", async e => {
+  const b = e.target.closest("button"); if (!b) return;
+  try { await api("/api/config", {stats_outside: !!b.value}); } catch (err) { return aviso(err.message); }
+  $("#outside-bar").classList.add("oculto"); aviso(t(b.value ? "outside.ok" : "outside.left"));
+  if (!unsaved("ajustes")) $("#c-stats_outside").checked = !!b.value;
+});
+/** A file of the app was damaged (a power cut, a full disk): which one, and whether a copy could be used. */
+function paintDamaged() {
+  const bar = $("#damaged-bar"), list = INFO.damaged || [];
+  bar.classList.toggle("oculto", !list.length);
+  bar.querySelector("span").textContent = list.map(x => t(x.recovered ? "damaged.back" : "damaged.lost", {f: t("damaged." + x.file), b: x.kept})).join(" ");
+  bar.querySelector("button").onclick = async () => { INFO.damaged = []; paintDamaged(); api("/api/damaged", {kept: list.map(x => x.kept)}).catch(() => {}); };
 }
 /* cabecera en una fila si cabe; si no, el menú pasa a una fila propia debajo (depende del idioma, la pastilla y la velocidad) */
 function ajustarBarra() {

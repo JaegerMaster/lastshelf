@@ -19,7 +19,8 @@ async function pintarGuardo() {
   const xs = d.torrents || [];
   // a big library is still being read in the background: show what we have and look again
   clearTimeout(pintarGuardo.otra);
-  if (d.updating) pintarGuardo.otra = setTimeout(() => { if (location.hash.slice(1).split("/")[0] === "keeping") pintarGuardo(); }, 15000);
+  if (d.updating) pintarGuardo.otra = setTimeout(() => { if (location.hash.slice(1).split("/")[0] === "keeping") pintarGuardo(); }, xs.length > (pintarGuardo.had || 0) || !xs.length ? 3000 : 15000);
+  pintarGuardo.had = xs.length;
   $("#gu-act").classList.toggle("oculto", !d.updating);
   const suma = k => xs.reduce((a, x) => a + (x[k] || 0), 0);
   $("#gu-cifras").innerHTML = [[humano(suma("bytes")), t("gu.c.bytes")], [miles(xs.length), t("gu.c.torrents")],
@@ -31,7 +32,7 @@ async function pintarGuardo() {
     conCuenta ? `<label><input type="checkbox" id="gu-mapa" ${APODO_MAPA ? "checked" : ""}>${esc(t("gu.priv.ck"))}</label>` : `<a href="#settings" class="peq">${esc(t("gu.priv.cuenta"))}</a>`);
   if (!manda) {
     $("#gu-priv").innerHTML = llamada("lock", t("gu.off.t"), t("gu.off.p"), `<button class="btn" id="gu-encender">${esc(t("gu.off.b"))}</button>`);
-    $("#gu-encender").onclick = async () => { try { await api("/api/config", {estadisticas_anonimas: true}); aviso(t("gu.off.o")); pintarGuardo(); } catch (e) { aviso(e.message); } };
+    $("#gu-encender").onclick = async () => { try { await api("/api/config", {estadisticas_anonimas: true}); aviso(t("gu.off.o")); pintarGuardo(); askOutside(); } catch (e) { aviso(e.message); } };
   }
   pintarCabGuardo(xs, suma("bytes"));
   if (!xs.length && d.updating) { lista.innerHTML = `<p class="gris">${esc(t("gu.cargando"))}</p>`; return; }
@@ -40,11 +41,17 @@ async function pintarGuardo() {
     return;
   }
   GU_XS = xs; pintarTablaGuardo();
-  // seeders de hoy de cada torrent (del censo diario): cuánto ayuda lo que guardas
-  xs.slice(0, 40).filter(x => !(x.btih in SE_GU)).forEach(async x => {
+  const outside = xs.filter(x => x.outside);  // what you shared in qBittorrent by yourself
+  $("#gu-yours").textContent = outside.length ? tn("gu.yours.n", outside.length) + " " + t("gu.yours.p") + " " + t(manda ? "gu.yours.on" : "gu.yours.off") : "";
+  // today's seeders of your torrents: how much what you keep helps. The app matches them to the public map by itself;
+  // the few that it can't are asked one by one, only if you share the stats
+  const mine = await api("/api/my-seeders").catch(() => ({seeders: {}, ask: []}));
+  for (const x of xs) if (!mine.ask.includes(x.btih)) SE_GU[x.btih] = mine.seeders[x.btih] ?? SE_GU[x.btih] ?? null;
+  pintarTablaGuardo();
+  mine.ask.filter(h => !(h in SE_GU)).forEach(async h => {
     let se = null;
-    try { se = (await api("/api/c/map/b/" + x.btih)).seeders ?? null; } catch (_) {}
-    SE_GU[x.btih] = se; clearTimeout(pintarTablaGuardo.t); pintarTablaGuardo.t = setTimeout(pintarTablaGuardo, 60);
+    try { se = (await api("/api/c/map/b/" + h)).seeders ?? null; } catch (_) {}
+    SE_GU[h] = se; clearTimeout(pintarTablaGuardo.t); pintarTablaGuardo.t = setTimeout(pintarTablaGuardo, 60);
   });
 }
 const SE_GU = {};  // btih -> seeders de hoy (null = no se sabe)
@@ -61,12 +68,12 @@ function pintarTablaGuardo() {
   tablaOrdenable({id: "gu-lista", nombre: t("gu.c.torrents"), limite: 10, clave: x => x.btih, filas: GU_XS,
     porDefecto: (a, b) => (SE_GU[a.btih] ?? 99) - (SE_GU[b.btih] ?? 99),  // los más raros primero
     cols: [
-      {k: "n", titulo: t("gu.th1"), orden: x => norm(nombreCorto(x.nombre)), html: x => `<span class="corta" title="${esc(x.nombre)}">${esc(nombreCorto(x.nombre))}</span><div class="gris peq">${esc(coleccion(x.nombre) || "")} · ${esc(x.via === "motor" ? t("gu.motor") : "qBittorrent")}</div>`},
+      {k: "n", titulo: t("gu.th1"), orden: x => norm(nombreCorto(x.nombre)), html: x => `<span class="corta" title="${esc(x.nombre)}">${esc(nombreCorto(x.nombre))}</span><div class="gris peq">${esc(coleccion(x.nombre) || "")} · ${esc(x.via === "motor" ? t("gu.motor") : "qBittorrent")}${x.outside ? ` <span class="chip verde" title="${esc(t("gu.yours.p"))}">${esc(t("gu.yours"))}</span>` : ""}</div>`},
       {k: "p", titulo: t("gu.th3"), clase: "gu-celda", orden: x => x.tiene / (x.total || 1), html: x => `${franja(x)}<div class="gris peq num">${esc(t("gu.pie", {n: miles(x.tiene), t: miles(x.total), p: pct(x.tiene, x.total), b: humanoE(x.bytes)}))}</div>`},
       {k: "b", titulo: t("gu.th4"), num: true, orden: x => x.bytes, html: x => esc(humanoE(x.bytes))},
       {k: "u", titulo: t("p.gu.subido"), num: true, orden: x => x.subido || 0, html: x => esc(humanoE(x.subido || 0))},
       {k: "s", titulo: t("ficha.seeders"), orden: x => SE_GU[x.btih] ?? 99, html: x => x.btih in SE_GU ? riesgoGuardo(SE_GU[x.btih]) : `<span class="gris">…</span>`},
-      {k: "m", titulo: "", html: x => `<a class="ib" href="${esc(enlaceMapa(x))}" target="_blank" rel="noopener" title="${esc(t("gu.ver"))}" aria-label="${esc(t("gu.ver"))}">${ico("map")}</a>`},
+      {k: "m", titulo: "", html: x => x.outside && !x.exact ? "" : `<a class="ib" href="${esc(enlaceMapa(x))}" target="_blank" rel="noopener" title="${esc(t("gu.ver"))}" aria-label="${esc(t("gu.ver"))}">${ico("map")}</a>`},
     ]});
 }
 // la «?» de ayuda dentro de una casilla solo muestra la ayuda: no marca ni desmarca la casilla

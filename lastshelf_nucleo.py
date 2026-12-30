@@ -108,13 +108,19 @@ def year_of(s):
         return None
 
 
+# the columns that each condition looks at
+NEEDS = {"tipo": {"tipo"}, "idioma": {"idiomas"}, "formato": {"extension"}, "serie": {"edicion"}, "isbn": {"isbn13"}, "coleccion": {"colecciones"},
+         "torrent": {"torrents"}, "texto": {"titulo", "autor", "editorial", "edicion"}, "anio_min": {"anio"}, "anio_max": {"anio"},
+         "tamano_min_mb": {"tamano"}, "tamano_max_mb": {"tamano"}, **{k: {k} for k in ("autor", "titulo", "editorial", "md5")}}
+
+
 class Rule:
     """{condition: value or list of values}. A book matches if it meets all the conditions."""
 
     def __init__(self, d):
         if not isinstance(d, dict):
             raise ValueError("cada regla debe ser un objeto {condición: valor}")
-        self.checks = []
+        self.checks, self.needs = [], []
         as_list = lambda v: v if isinstance(v, list) else [v]
         for k, v in d.items():
             if k.startswith("_") or v in (None, [], ""):
@@ -163,9 +169,14 @@ class Rule:
                                    c[I["tamano"]].isdigit() and op(int(c[I["tamano"]]), limit))
             else:
                 raise ValueError(f"Condición desconocida en reglas: '{k}'")
+            self.needs.append(NEEDS[k])
 
     def matches(self, c):
         return all(f(c) for f in self.checks)
+
+    def may_match(self, c, known, doubt=True):
+        """The same with only some columns known: what cannot be looked at counts as "doubt" says."""
+        return all(f(c) if need <= known else doubt for f, need in zip(self.checks, self.needs))
 
 
 class Rules:
@@ -186,6 +197,14 @@ class Rules:
         elif self.always:
             return False
         return not any(r.matches(c) for r in self.exclude)
+
+    def may_ask_for(self, book):
+        """Does a rule ask for this book, going by what is known of it ({column: value})? In doubt, yes."""
+        known = {k for k in COLS if book.get(k) is not None}
+        text = lambda v: ",".join(map(str, v)) if isinstance(v, list) else str(v)
+        c = [text(book[k]) if k in known else "" for k in COLS]
+        return any(r.may_match(c, known) for r in self.always) or (
+            any(r.may_match(c, known) for r in self.include) and not any(r.may_match(c, known, False) for r in self.exclude))
 
 
 # ----------------------------------------------------------------------------- qBittorrent
@@ -363,5 +382,5 @@ def add_plan(plan, qb, folder=None, category="lastshelf", max_torrents=None, wai
         if h in refused and h not in had:
             qb.stop(h)
     log(f"Listos: {ready:,}." + (f" Sin lista de archivos todavía: {len(waiting):,} "
-        "(quedan parados; vuelve a lanzar la descarga más tarde y se completan)." if waiting else ""))
+        "(quedan parados; sus libros se eligen solos cuando llegue)." if waiting else ""))
     return ready, len(waiting) + sum(n >= 3 for n in refused.values())

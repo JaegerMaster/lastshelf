@@ -36,7 +36,7 @@ table.t-kit th{white-space:nowrap}
 /* llamadas: un tinte muy suave del color del tono y un filo fino del mismo color (sin bloques amarillos) */
 .llamada{--tono:var(--suave);display:flex;gap:12px;align-items:center;flex-wrap:wrap;border-radius:10px;padding:10px 14px;margin:0 0 10px;font-size:13.5px;
   background:color-mix(in srgb,var(--tono) 6%,var(--papel));border:1px solid color-mix(in srgb,var(--tono) 24%,var(--papel))}
-.ll-msg{display:flex;gap:8px;align-items:flex-start;flex:1 1 260px;min-width:0}
+.ll-msg{display:flex;gap:8px;align-items:flex-start;flex:1 1 260px;min-width:0}.ll-msg>div{min-width:0;overflow-wrap:anywhere}
 .ll-msg>.i{margin-top:2px;color:var(--suave)}
 .ll-msg b{font-weight:600;margin-right:6px}
 .ll-acc{display:flex;gap:8px;align-items:center;margin-left:auto}

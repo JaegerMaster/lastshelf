@@ -35,11 +35,14 @@ const ico = (nombre, clase) => `<svg class="i${clase ? " " + clase : ""}" aria-h
 const humano = n => { n = +n || 0; for (const u of ["B","KB","MB","GB","TB","PB"]) { if (n < 1024 || u === "PB") return (u === "B" ? n : n.toFixed(1)) + u; n /= 1024; } };
 const miles = n => (+n || 0).toLocaleString(LOCALES[LANG]);
 const norm = s => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-let INFO = {local:false}, LISTAS = {quiero:{}, no_quiero:{}}, REGLAS = {incluir:[], excluir:[], siempre:[]};
+let INFO = {local: document.body.hasAttribute("data-app")}, LISTAS = {quiero:{}, no_quiero:{}}, REGLAS = {incluir:[], excluir:[], siempre:[]};
 let ultimaBusqueda = null, tSondeo = null, PESTANA = "todo";
 
 /* Mensajes que llegan del programa (siempre en español): se traducen aquí al idioma elegido. */
 const MSG = [
+  ["^Escribe la ruta completa de la carpeta\\.$", "Write the whole path of the folder.", "Escreva o caminho completo da pasta."],
+  ["^No es una dirección: (.+)$", "It is not an address: $1", "Não é um endereço: $1"],
+  ["^No puedo leer (.+)$", "Cannot read $1", "Não consigo ler $1"],
   ["^Calcular plan$", "Calculate plan", "Calcular plano"],
   ["^Descargar libros$", "Download books", "Baixar livros"],
   ["^(\\d+) torrent\\(s\\) ya los tienes en qBittorrent: se quedan ahí\\.$", "You already have $1 torrent(s) in qBittorrent: they stay there.", "Você já tem $1 torrent(s) no qBittorrent: ficam lá."],
@@ -89,7 +92,8 @@ const MSG = [
   ["^Esperando la lista de archivos de ([\\d.,]+) torrents \\(puede tardar unos minutos\\)\\.\\.\\.$", "Waiting for the file list of $1 torrents (may take a few minutes)...", "Esperando a lista de arquivos de $1 torrents (pode levar alguns minutos)..."],
   ["^  ! (.+): el libro no está dentro de este torrent \\(el catálogo de AA se equivoca a veces\\); no se baja nada de él\\.$", "  ! $1: the book is not inside this torrent (the catalog is sometimes wrong); nothing is downloaded from it.", "  ! $1: o livro não está neste torrent (o catálogo às vezes erra); nada é baixado dele."],
   ["^  ok (.+): ([\\d.,]+) de ([\\d.,]+) archivos \\((.+)\\)$", "  ok $1: $2 of $3 files ($4)", "  ok $1: $2 de $3 arquivos ($4)"],
-  ["^Listos: ([\\d.,]+)\\. Sin lista de archivos todavía: ([\\d.,]+) \\(quedan parados; vuelve a lanzar la descarga más tarde y se completan\\)\\.$", "Ready: $1. Still without a file list: $2 (left paused; send again later and they will complete).", "Prontos: $1. Ainda sem lista de arquivos: $2 (ficam parados; envie de novo mais tarde e se completam)."],
+  ["^Listos: ([\\d.,]+)\\. Sin lista de archivos todavía: ([\\d.,]+) \\(quedan parados; sus libros se eligen solos cuando llegue\\)\\.$", "Ready: $1. Still without a file list: $2 (left paused; their books are chosen by themselves when it comes).", "Prontos: $1. Ainda sem lista de arquivos: $2 (ficam parados; seus livros são escolhidos sozinhos quando ela chegar)."],
+  ["^(.+): ya no quieres ([0-9a-f]{32}), así que dejo de bajarlo\\.$", "$1: you no longer want $2, so it stops.", "$1: você não quer mais $2, então ele para."],
   ["^Listos: ([\\d.,]+)\\.$", "Ready: $1.", "Prontos: $1."],
   ["^Ya donas (.+): no cabe nada más en (.+) GB\\.$", "You already donate $1: nothing else fits in $2 GB.", "Você já doa $1: não cabe mais nada em $2 GB."],
   ["^No encontré torrents que quepan en ese espacio\\.$", "I didn't find torrents that fit in that space.", "Não encontrei torrents que caibam nesse espaço."],
@@ -197,20 +201,34 @@ function setList(md5, list, on, desc = "") {
   LISTAS = next; SENDING++; CHANGES++;
   const sent = listQueue.then(() => api("/api/lists", {md5, lista: list, accion: on ? "poner" : "quitar", desc}));
   listQueue = sent.catch(() => {});
-  return sent.then(saved => { if (turn === setList.last) LISTAS = saved; },
+  return sent.then(saved => { tellTabs(); if (turn === setList.last) LISTAS = saved; return saved; },
     async e => { LISTAS = await api("/api/lists").catch(() => LISTAS); throw e; }).finally(() => { SENDING--; CHANGES++; });
 }
 /** Several books at once to «Want», after the changes that are still on their way. */
-async function wantAll(md5s) {
-  const sent = listQueue.then(() => api("/api/lists", {md5s}));
+async function wantAll(md5s, titles) {
+  const sent = listQueue.then(() => api("/api/lists", {md5s, titles}));
   listQueue = sent.catch(() => {});
-  LISTAS = await sent;
+  LISTAS = await sent; tellTabs();
 }
-async function call(ruta, cuerpo) {
-  const r = await fetch(ruta, cuerpo === undefined ? {} : {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(cuerpo)});
+/** The page stays in the browser when the app is closed: it says so, instead of going on as if something was moving. */
+function appAnswers(yes) {
+  appAnswers.failed = yes ? 0 : (appAnswers.failed || 0) + 1;
+  $("#closed-bar").classList.toggle("oculto", appAnswers.failed < 2 || $("#update-go").disabled);  // while it updates, it is expected
+}
+async function call(ruta, cuerpo, signal) {
+  let r;
+  try { r = await fetch(ruta, cuerpo === undefined ? {signal} : {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(cuerpo)}); }
+  catch (e) { if (e.name === "AbortError") throw e; appAnswers(false); throw new Error(t("closed.e")); }
+  appAnswers(true);
   const j = await r.json().catch(() => ({error: r.statusText || "?"}));
   if (!r.ok || j.error) throw new Error(trMsg(j.error || r.statusText));
   return limpiarMd5(j);
+}
+/* The list of My books. It can have 50,000: every page shares one copy, and it only travels when it has changed. */
+let LIB = null;
+async function getLibrary(fresh) {
+  const r = await api("/api/library?" + (fresh ? "fresh=1&" : "") + (LIB ? "v=" + LIB.v : ""));
+  return LIB = r.same && LIB ? {...LIB, ...r} : r;
 }
 /* Los md5 llegan del catálogo y van a enlaces y atributos (#book/<md5>, data-md5): si uno no es
    un md5 de verdad (32 hex) se quita, para que nunca pueda colarse HTML por ahí. */
@@ -278,6 +296,17 @@ document.addEventListener("click", e => {
   const id = b.dataset.secPlegar, sec = b.closest(".sec"), cerrar = !plegada(id);
   try { localStorage.setItem("sec_" + id, cerrar ? "1" : "0"); } catch (_) {}
   b.setAttribute("aria-expanded", !cerrar); if (sec) sec.classList.toggle("plegada", cerrar);
+});
+
+// a link to a section of a page: it is opened if it was folded, and brought into view
+document.addEventListener("click", e => {
+  const a = e.target.closest("[data-open-sec]"); if (!a) return;
+  const id = a.dataset.openSec;
+  try { localStorage.setItem("sec_" + id, "0"); } catch (_) {}
+  for (const wait of [150, 900]) setTimeout(() => {  // again when the sections above have been painted
+    const sec = document.querySelector(`[data-sec="${id}"]`); if (!sec || !sec.offsetParent) return;
+    aplicarPlegado(sec); sec.querySelector("[data-sec-plegar]")?.setAttribute("aria-expanded", "true"); sec.scrollIntoView({block: "start"});
+  }, wait);
 });
 
 /* Cabeceras del kit en secciones fijas del HTML: <section class="sec" data-sec="id" data-cab="icono:clave">.
@@ -365,7 +394,11 @@ function ir() {
   if (nombre === "lists" || nombre === "listas") { location.replace("#download"); return; }  // «Mis listas» vive ahora en Descargas
   if (VIEJAS[nombre]) { location.replace("#" + VIEJAS[nombre] + h.slice(nombre.length)); return; }  // enlaces viejos
   if (nombre === "get") { receiveBooks(arg); return; }  // a link from the website
-  const p = RUTAS[nombre] || "buscar";
+  const p = RUTAS[nombre] || "buscar", before = ir.page;
+  ir.times = (ir.times || 0) + 1;
+  if (before === "buscar") ir.results = {y: scrollY, search: SEARCHES};  // to come back to the same place
+  if (before && before !== p && unsaved(before)) aviso(t("unsaved.left"));
+  ir.page = p;
   document.querySelectorAll("main > section").forEach(s => s.classList.add("oculto"));
   ($("#p-" + p) || $("#p-buscar")).classList.remove("oculto");
   document.querySelectorAll("nav a").forEach(a => a.classList.toggle("activo", a.dataset.p === p || (p === "libro" && a.dataset.p === "buscar")));
@@ -373,15 +406,25 @@ function ir() {
     if (a && n.scrollWidth > n.clientWidth) n.scrollTo({left: Math.max(0, a.offsetLeft - n.offsetLeft - (n.clientWidth - a.offsetWidth) / 2)}); }
   clearInterval(tSondeo);
   if (p === "libro") verLibro(arg);
-  if (p === "buscar" && !ultimaBusqueda) pintarInicio();
+  if (p === "buscar" && !SEARCHES && !searchAgain()) pintarInicio();
   if (p === "reglas") cargarReglas();
   if (p === "descargar") abrirDescargar();
   if (p === "ajustes") { cargarAjustes(); pintarCuentaAjustes(); }
   if (p === "mis") cargarMis();
   if (p === "guardo") pintarGuardo();
-  window.scrollTo(0, 0);
+  window.scrollTo(0, p === "buscar" && before !== p && ir.results?.search === SEARCHES ? ir.results.y : 0);
 }
+history.scrollRestoration = "manual";
 window.addEventListener("hashchange", ir);
+/** Rules or Settings that you changed and did not save. They stay in the form until you save, discard or close the page. */
+const unsaved = p => p === "reglas" ? rulesChanged() : p === "ajustes" && $("#aj-barra").classList.contains("sucia");
+addEventListener("beforeunload", e => { if (unsaved("reglas") || unsaved("ajustes")) e.preventDefault(); });
+// another tab changed your lists
+const tellTabs = () => localStorage.setItem("lists", Date.now() + "." + Math.random());
+addEventListener("storage", async e => {
+  if (e.key !== "lists" || SENDING) return;
+  LISTAS = await api("/api/lists").catch(() => LISTAS); repintarBotones(); if (enDescargas()) refrescarD(false);
+});
 
 /* Ventana propia en vez de la del navegador (que se puede bloquear sin que te enteres) */
 function ventana(html, alCerrar) {

@@ -51,9 +51,9 @@ class EngineTest(unittest.TestCase):
     def test_a_book_that_is_really_broken_ends_in_error(self):
         book = self.package()
         self.engine._extract = Mock(side_effect=ValueError("the md5 does not match"))
-        for seconds in (0, 3, 20, 40):
+        for seconds in (0, 3, 10, 20, 40, 80, 120):
             self.after(seconds)
-        self.assertEqual((book["estado"], book["error"], book["intentos"]), ("error", "the md5 does not match", 3))
+        self.assertEqual((book["estado"], book["error"], book["intentos"]), ("error", "the md5 does not match", 6))
 
     def test_two_threads_can_save_at_once(self):
         errors = []

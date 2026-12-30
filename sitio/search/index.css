@@ -373,7 +373,10 @@ dialog::backdrop {
 }
 .gate .error {
   color: var(--bad);
-  margin: 16px auto 0;
+  margin: 16px auto;
+}
+#gate-app {
+  margin: 24px auto 0;
 }
 @media (max-width: 760px) {
   .results-grid {

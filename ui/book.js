@@ -1,10 +1,30 @@
 /* ================================================================ ficha */
 // una sección de la ficha: cabecera del kit y su contenido (HTML ya escapado)
 const secFicha = (id, icono, titulo, html, resumen) => `<section class="sec" data-sec="${id}">${cabSeccion({id, icono, titulo, resumen})}${html}</section>`;
+const seedersOf = x => `${etiquetaAyuda(x.seeders)}<span class="num">${ico("peers")} ${x.seeders ?? "?"} ${esc(t("ficha.seeders")).toLowerCase()}</span>`;
+/* The number that comes with the book can be from when the catalog was made. The public map has today's: the app looks
+   there for the torrents of this book, and the page changes the ones that are different. */
+async function seedersToday(torrents) {
+  if (!INFO.local || !torrents.length) return;
+  const r = await api("/api/seeders?" + torrents.slice(0, 50).map(x => "path=" + encodeURIComponent(x.ruta)).join("&")).catch(() => null);
+  if (r) for (const x of torrents) {
+    const n = r.seeders[x.ruta]; if (n == null || n === x.seeders) continue;
+    x.seeders = n;
+    document.querySelectorAll("#ficha .torr-s").forEach(e => { if (e.dataset.path === x.ruta) e.innerHTML = seedersOf(x); });
+    document.querySelectorAll("#ficha [data-sembrar]").forEach(e => { if (e.dataset.ruta === x.ruta) e.dataset.seeders = n; });
+  }
+}
+// a book opened in its own tab has nowhere to go back to: then it goes to the search
+$("#ficha").addEventListener("click", e => { if (e.target.closest("[data-back]") && ir.times > 1) { e.preventDefault(); history.back(); } });
+let BOOKS_ASKED = 0;  // the same as in the search: only the last book you opened is painted
 async function verLibro(md5) {
-  $("#ficha").innerHTML = cargandoHtml("cargando");
+  const turn = ++BOOKS_ASKED;
+  const box = $("#ficha"), again = () => verLibro(md5);
+  box.innerHTML = cargandoHtml("cargando");
+  const wait = patient(box, "book", again);
   try {
-    const l = await api("/api/book/" + md5), d = l.detalles || {};
+    const l = await call("/api/book/" + md5, undefined, wait.signal), d = l.detalles || {};
+    if (turn !== BOOKS_ASKED) return;
     l.nombre_original = d.original_filename_best || "";
     if (INFO.local && /^[0-9a-f]{32}$/.test(l.md5 || "")) l._local = "/api/my-cover/" + l.md5;  // si lo tienes: la portada grande del propio archivo
     const fila = (k, v) => v && String(v).trim() ? `<dt>${esc(t(k))}</dt><dd>${v}</dd>` : "";
@@ -17,9 +37,9 @@ async function verLibro(md5) {
       .map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v.slice(0, 6).map(esc).join(", ")}</dd>`).join("");
     const torr = (l.torrents || []).map(x => `<div class="torr" data-torr="${esc((x.btih || "").toLowerCase())}">
         <div class="torr-n mono"><span class="corta" title="${esc(x.ruta)}">${esc(x.ruta.split("/").pop())}</span></div>
-        <div class="torr-m">${x.contenedor ? estado("ojo", t("ficha.paquete")) : ""}${x.obsoleto ? estado("mal", t("ficha.obsoleto")) : ""}${etiquetaAyuda(x.seeders)}<span class="num">${ico("peers")} ${x.seeders ?? "?"} ${esc(t("ficha.seeders")).toLowerCase()}</span><span class="num">${ico("disk")} ${x.tamano ? humanoE(x.tamano) : "?"}</span><span title="${esc(x.ruta)}">${ico("layers")} ${esc(x.ruta.split("/").slice(0, 2).join("/"))}</span></div>
+        <div class="torr-m">${x.contenedor ? estado("ojo", t("ficha.paquete")) : ""}${x.obsoleto ? estado("mal", t("ficha.obsoleto")) : ""}<span class="torr-s" data-path="${esc(x.ruta)}">${seedersOf(x)}</span><span class="num">${ico("disk")} ${x.tamano ? humanoE(x.tamano) : "?"}</span><span title="${esc(x.ruta)}">${ico("layers")} ${esc(x.ruta.split("/").slice(0, 2).join("/"))}</span></div>
         <div class="torr-b">${INFO.local && x.magnet && !x.obsoleto ? `<button class="btn btn-donar" data-sembrar="${esc(x.btih || "")}" data-magnet="${esc(x.magnet)}" data-ruta="${esc(x.ruta)}" data-tam="${x.tamano || 0}" data-seeders="${x.seeders ?? ""}">${ico("heart")}${esc(t("sem.boton"))}</button>` : ""}</div></div>`).join("");
-    $("#ficha").innerHTML = `<p><a href="javascript:history.back()">${esc(t("ficha.volver"))}</a></p><div class="ficha"><div>
+    $("#ficha").innerHTML = `<p><a href="#search" data-back>${esc(t("ficha.volver"))}</a></p><div class="ficha"><div>
         ${rutaOriginal(l)}
         <h1>${esc(l.titulo || t("sin_titulo"))}</h1>
         ${l.editorial || l.edicion ? `<div class="linea">${ico("building")} ${esc([l.editorial, l.edicion].filter(Boolean).join(", "))}</div>` : ""}
@@ -40,8 +60,11 @@ async function verLibro(md5) {
         <section class="sec comu" data-sec="f-com" id="comu"></section>
       </div><div>${tapa(l)}</div></div>`;
     document.querySelectorAll("#ficha .sec").forEach(aplicarPlegado);
-    pintarComunidad(l.md5); marcarSembrados();
-  } catch (e) { $("#ficha").innerHTML = `<div class="vacio">${esc(e.message)}</div>`; }
+    pintarComunidad(l.md5); marcarSembrados(); seedersToday(l.torrents || []);
+  } catch (e) {
+    if (turn !== BOOKS_ASKED || wait.signal.aborted) return;
+    failed(box, e.message, again);
+  } finally { wait.done(); }
 }
 
 
@@ -57,10 +80,11 @@ function receiveBooks(arg) {
     <div class="modal-pie"><button class="btn" type="button" data-cerrar>${esc(t("kit.cancelar"))}</button><button class="btn pri" type="button" data-add>${esc(t("get.add"))}</button></div>`);
   const list = v.querySelector(".get-list"), add = v.querySelector("[data-add]");
   const row = (m, x = {}) => `<li><b>${esc(x.titulo || m)}</b> <span class="gris">${esc([x.autor, x.tamano ? humanoE(x.tamano) : ""].filter(Boolean).join(" · "))}</span></li>`;
-  api("/api/titles", {md5s}).catch(() => ({})).then(info => { list.innerHTML = md5s.map(m => row(m, info[m])).join(""); });
+  const titles = {};
+  api("/api/titles", {md5s}).catch(() => ({})).then(info => { for (const m in info) titles[m] = titleOf(info[m]); list.innerHTML = md5s.map(m => row(m, info[m])).join(""); });
   add.onclick = async () => {
     add.disabled = true;
-    try { await wantAll(md5s); }
+    try { await wantAll(md5s, titles); }
     catch (err) { add.disabled = false; return aviso(err.message); }
     v.cerrar(); aviso(t("p.ok.quiero")); location.hash = "#download";
   };

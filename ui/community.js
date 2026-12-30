@@ -26,7 +26,7 @@ async function pintarComunidad(md5) {
   caja.innerHTML = `${cabSeccion({id: "f-com", icono: "chat", titulo: t("com.titulo")})}
     ${insig ? `<div class="insignias">${insig}</div>` : ""}
     <div class="gris" style="font-size:14px">${esc(t("com.algo_mal"))}</div>
-    <div class="reportar">${TIPOS_REP.map(k => `<button class="btn${mis.has(k) ? " hecho" : ""}" data-reportar="${k}" ${cuenta ? "" : "disabled"}>${mis.has(k) ? ico("check") : ""}${esc(t("com.rep." + k))}</button>`).join("")}</div>
+    <div class="reportar">${TIPOS_REP.map(k => `<button class="btn${mis.has(k) ? " hecho" : ""}" data-reportar="${k}">${mis.has(k) ? ico("check") : ""}${esc(t("com.rep." + k))}</button>`).join("")}</div>
     <div>${coms || `<p class="gris">${esc(t("com.vacio"))}</p>`}</div>
     ${cuenta ? `<div style="margin-top:12px"><textarea id="com-texto" maxlength="4000" placeholder="${esc(t("com.escribe"))}"></textarea>
         <div class="fila"><button class="btn pri" id="com-publicar">${esc(t("com.publicar"))}</button>
@@ -39,7 +39,7 @@ async function pintarComunidad(md5) {
 /* Quitar un torrent de qBittorrent sin borrar sus archivos */
 document.addEventListener("click", async ev => {
   const b = ev.target.closest("[data-quitar-qbit]"); if (!b) return;
-  if (!(await confirmar(t("q.quitar_conf", {n: b.dataset.nombre})))) return;
+  if (!(await confirmar(t("q.quitar_don", {n: b.dataset.nombre})))) return;
   b.disabled = true;
   try { await api("/api/qbit/remove", {hash: b.dataset.quitarQbit}); aviso(t("q.quitado")); b.closest("tr").remove(); }
   catch (e) { b.disabled = false; aviso(e.message); }

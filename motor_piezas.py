@@ -13,6 +13,7 @@ still shared (seeded) while the program is open.
 
 It uses libtorrent (pip install libtorrent). Its state is kept in data/pieces/.
 """
+import contextlib
 import hashlib
 import json
 import os
@@ -21,6 +22,7 @@ import shutil
 import struct
 import threading
 import time
+import unicodedata
 import zlib
 
 from lastshelf_nucleo import file_ext, torrent_id
@@ -39,7 +41,10 @@ EXTRAS_WAIT = 120  # seconds between two questions about the extra books of the 
 #   destino   the download folder asked for; pedido: keys not yet looked up in the list of files
 #   archivos  {index: {"clave" (key), "nombre" (name), "tam" (size), "estado": bajando|listo|borrado, "extra"}}
 #   todo      the whole torrent is wanted; donado: it is lent space; completo: we already have all of it
-SAVED_KEYS = ("carpeta", "destino", "pedido", "archivos", "todo", "donado", "completo", "raiz", "pieces_root")
+SAVED_KEYS = ("carpeta", "destino", "pedido", "archivos", "todo", "donado", "completo", "raiz", "pieces_root",
+              "anotar", "propios", "propio_parts")  # what was not on the disk before the app: see _note
+CHECKING = (lt.torrent_status.checking_files, lt.torrent_status.checking_resume_data) if lt else ()
+SETTLE = 60  # seconds that a busy disk has to write the end of a file before it is called wrong
 REASONS = {112: "no queda espacio en el disco", 28: "no queda espacio en el disco", 39: "no queda espacio en el disco",
            5: "no tengo permiso para escribir en esa carpeta", 13: "no tengo permiso para escribir en esa carpeta",
            2: "falta un archivo o la carpeta", 3: "falta un archivo o la carpeta",
@@ -58,6 +63,27 @@ def md5_of(path):
     return m.hexdigest()
 
 
+def _inside(path, folder):
+    """Is that file really inside the folder, also after following links?"""
+    if os.path.islink(path):
+        return False
+    path, folder = (os.path.normcase(os.path.realpath(x)) for x in (path, folder))
+    return path.startswith(folder.rstrip("\\/") + os.sep)
+
+
+def _taken(target, path):
+    """Is there already another file with that name? Renaming would write over it."""
+    try:
+        return os.path.lexists(target) and not os.path.samefile(target, path)
+    except OSError:
+        return True
+
+
+def _plain(name):
+    """To compare names as the disk does: many do not tell capitals apart, and macOS can write the accents in another way."""
+    return unicodedata.normalize("NFC", name).lower()
+
+
 def inflate(chunks):
     """The content of a zip member, bit by bit. One that grows far more than any book does is a trap: the disk would
     be filled with it before its md5 can say so."""
@@ -74,6 +100,23 @@ def inflate(chunks):
         if z.eof:
             return
     yield z.flush()
+
+
+class _Layout:
+    """(start, size, name) of each file of a torrent (name None = padding), read from libtorrent when it is asked for."""
+    def __init__(self, ti):
+        self.ti, self.fs = ti, ti.orig_files() if hasattr(ti, "orig_files") else ti.files()
+        self.padding = self.fs.flag_pad_file
+
+    def __len__(self):
+        return self.fs.num_files()
+
+    def __getitem__(self, i):
+        fs = self.fs
+        if not 0 <= i < fs.num_files():
+            raise IndexError(i)
+        return (fs.file_offset(i), fs.file_size(i),
+                None if fs.file_flags(i) & self.padding else fs.file_path(i).replace("\\", "/"))
 
 
 class Engine:
@@ -97,6 +140,7 @@ class Engine:
         # pieces_root() -> folder for the pieces of new packages; "" = next to the app's data (as always)
         self.pieces_root = pieces_root or (lambda: "")
         self.layouts = {}  # btih -> [(start, size, name)] of each file (name None = padding)
+        self.counts = {}  # btih -> (number of pieces, when, [files, complete ones, complete ones with an id]) of whole torrents
         self.seen = {}  # btih -> number of pieces the last time its files were looked at
         self.faults = {}  # btih -> {"motivo" (reason), "t"}: the disk cannot be written or read
         self.disk_reasons = {}  # btih -> the last reason libtorrent gave
@@ -105,6 +149,7 @@ class Engine:
         self.not_found = set()  # btih asked for whose book was not in the torrent
         self.finished = set()  # btih that had everything when something more was asked for
         self.readd = set()  # btih to add again
+        self.noted = False  # there are notes of what is ours to write down before anything is downloaded
         self.to_save = set()  # btih whose state has to be written down now
         self.dirty, self.last_save, self.hurry = False, 0, False
         self.extras_checked = {}  # btih -> number of pieces we had the last time
@@ -164,6 +209,9 @@ class Engine:
                     if x.get("estado") == "error":
                         x["estado"], x["intentos"] = "esperando", 0
                         x.pop("error", None)
+            for a in (t.get("archivos") or {}).values():  # clocks of the last time it was open
+                a.pop("_t", None)
+                a.pop("_n", None)
             self.jobs[h] = {"ruta": t["ruta"], "magnet": t["magnet"], "libros": {x["md5"]: x for x in t["libros"]},
                                 "rangos": t.get("rangos") or {}, **{k: t[k] for k in SAVED_KEYS if t.get(k)}}
             try:
@@ -213,12 +261,12 @@ class Engine:
         are taken back."""
         n = 0
         for a in (self.jobs[h].get("archivos") or {}).values():
-            there = os.path.exists(self.path_of(h, a))
+            there = os.path.exists(self.path_of(h, a)) or bool(a.get("nuevo")) and os.path.exists(os.path.join(self._base(h), a["nuevo"]))
             if a["estado"] == "listo" and not there:
                 a["estado"] = "borrado"
                 n += 1
             elif a["estado"] == "borrado" and there:
-                a["estado"] = "bajando"
+                a["estado"], a["propio"] = "bajando", False  # you put it there
                 self.recheck.add(h)
                 n += 1
         self.dirty |= bool(n)
@@ -226,7 +274,10 @@ class Engine:
 
     def _add_handle(self, h):
         t = self.jobs[h]
-        folder = t.get("carpeta")
+        folder, atp = t.get("carpeta"), None
+        with contextlib.suppress(Exception):  # there is none, or it is damaged
+            with open(os.path.join(self.resume_dir, h + ".fastresume"), "rb") as fh:
+                atp = lt.read_resume_data(fh.read())
         if folder:
             if self._folder_missing(h):
                 self._fault(h, "falta un archivo o la carpeta")
@@ -237,29 +288,22 @@ class Engine:
                 del self.jobs[h]
                 self.dirty = True
                 return
+            self._find_renamed(h, dict(atp.renamed_files) if atp else {})
             self._mark_deleted(h)
         elif self._folder_missing(h):
             self._fault(h, "falta un archivo o la carpeta")
             return
-        resume = os.path.join(self.resume_dir, h + ".fastresume")
-        atp = None
-        if os.path.exists(resume):
-            try:
-                with open(resume, "rb") as fh:
-                    atp = lt.read_resume_data(fh.read())
-            except Exception:  # noqa: BLE001
-                atp = None
         if atp is None:
             atp = lt.parse_magnet_uri(t["magnet"])
             # "upload only" until we have the metadata and have marked the pieces we want
             atp.flags |= lt.torrent_flags.upload_mode
-            if folder and t.get("archivos"):  # the state was lost but the files are still there, with their new name
-                atp.renamed_files = {int(i): a["nombre"] for i, a in t["archivos"].items()}
         if not atp.peers:
             atp.peers = lt.parse_magnet_uri(t["magnet"]).peers  # the ones that the link itself brings
         atp.save_path = self._base(h)
         atp.flags &= ~lt.torrent_flags.paused
         if folder:
+            if t.get("archivos"):  # its state can be lost, or older than the names
+                atp.renamed_files = {**dict(atp.renamed_files), **{int(i): a["nombre"] for i, a in t["archivos"].items()}}
             atp.flags |= lt.torrent_flags.auto_managed | lt.torrent_flags.upload_mode  # _apply lifts it
             deleted = [int(i) for i, a in (t.get("archivos") or {}).items() if a["estado"] == "borrado"]
             if deleted and len(atp.file_priorities) > max(deleted):
@@ -288,7 +332,10 @@ class Engine:
             t = self.jobs.setdefault(h, {"ruta": torrent["ruta"], "magnet": torrent["magnet"], "libros": {}})
             n = 0
             for book in torrent["libros"]:
-                if t["libros"].get(book["md5"], {"estado": "error"})["estado"] == "error":  # new, or it failed: try again
+                known = t["libros"].get(book["md5"])
+                if known:
+                    known.pop("regalo", None)  # it came along for free and now it is asked for: it is one of yours
+                if not known or known["estado"] in ("error", "borrado"):  # new, it failed or it was removed: get it
                     t["libros"][book["md5"]] = {**book, "estado": "esperando"}
                     n += 1
             if new:
@@ -312,6 +359,8 @@ class Engine:
         # if we already had it as a block or package, it stays where it is and its files are copied when done
         t = self.jobs.setdefault(h, {"ruta": path, "magnet": magnet, "libros": {}, "carpeta": folder})
         t["destino"] = folder
+        if new:
+            t["anotar"] = True
         return h, t, new
 
     def add_files(self, path, btih, magnet, keys, names, folder):
@@ -333,7 +382,8 @@ class Engine:
         """The whole torrent, with all its files. Returns False if you already had it (then it is completed)."""
         with self.lock:
             h, t, new = self._add_loose(path, btih, magnet, folder)
-            t["todo"] = True
+            if not t.get("todo"):
+                t["todo"] = t["anotar"] = True
             if new:
                 if donated:
                     t["donado"] = True
@@ -423,58 +473,232 @@ class Engine:
         s, e = min(max(0, s), total - 1), min(e or total, total)
         return range(s // plen, (max(e, s + 1) - 1) // plen + 1)
 
-    def remove(self, h):
-        """Stops sharing a torrent. What was lent and the pieces of packages are deleted; the books you downloaded to your
-        folder stay. Returns where they are (None if nothing is left)."""
+    # ------------------------------------------------------------------ what is ours on the disk
+    def _made_here(self, h, name):
+        """Asked before a file is wanted: is the app the one that will make it? Not if there is something with its name."""
+        base = self._base(h)
+        return os.path.isdir(base) and not os.path.lexists(os.path.join(base, name))
+
+    def _note(self, h, layout):
+        """Before anything is written: which files of the torrent are not on the disk yet. Those are the only ones that the
+        app will ever delete. What has no note (jobs of 1.5.0, or a disk that could not be read) counts as yours."""
+        t = self.jobs[h]
+        if not t.pop("anotar", None) or not t.get("carpeta") or not os.path.isdir(t["carpeta"]):
+            return
+        if "propio_parts" not in t:
+            t["propio_parts"] = not os.path.lexists(os.path.join(t["carpeta"], f".{h}.parts"))
+        if t.get("todo"):
+            there, ours = {}, []
+            for i, (_, _, name) in enumerate(layout):
+                if name is not None:
+                    folder, _, file = name.rpartition("/")
+                    if folder not in there:  # one look at each folder: there can be 100,000 files
+                        try:
+                            there[folder] = {_plain(x) for x in os.listdir(os.path.join(t["carpeta"], folder))}
+                        except FileNotFoundError:
+                            there[folder] = set()
+                        except OSError:
+                            there[folder] = None
+                    if there[folder] is None or _plain(file) in there[folder]:
+                        continue
+                if ours and ours[-1][1] == i:
+                    ours[-1][1] = i + 1
+                else:
+                    ours.append([i, i + 1])
+            t["propios"] = ours
+        self.noted = True
+
+    @staticmethod
+    def _ours(t):
+        return {i for s, e in t.get("propios") or [] for i in range(s, e)}
+
+    @staticmethod
+    def _whole(path, key, size):
+        """Is that the whole book? True or False if it can be proved, None if not."""
+        try:
+            if os.path.getsize(path) != size:
+                return False
+            return md5_of(path) == key if re.fullmatch(r"[0-9a-f]{32}", key or "") else None
+        except OSError:
+            return None
+
+    def _sort_out(self, h, hd, t, layout, only=None):
+        """Of the files of a torrent that is no longer wanted: (what may go, what stays). What may go: (path, key, size, does
+        the torrent prove that it is half done). What stays: (path, key, size, is it whole, is it ours)."""
+        go, stay = [], []
+        if not hd or not hd.is_valid() or not layout:
+            return go, stay
+        files, ours, lent = t.get("archivos") or {}, self._ours(t), not self._keeps_files(t)
+        # while it looks at the disk, libtorrent says that it has nothing
+        sure = hd.status().state not in CHECKING and h not in self.recheck
+        plen, bits = hd.torrent_file().piece_length(), self.have(hd)
+        with self.lock:
+            others = {os.path.normcase(self.path_of(k, a)) for k, x in self.jobs.items() if k != h and x.get("carpeta")
+                      for a in (x.get("archivos") or {}).values()}
+        for i, (begin, size, name) in enumerate(layout):
+            a = files.get(str(i))
+            if name is None or not (a or t.get("todo")) or (a and a["estado"] == "borrado") or (only is not None and str(i) not in only):
+                continue
+            path = os.path.normpath(os.path.join(t["carpeta"], a["nombre"] if a else name))
+            key, own = a["clave"] if a else self.key_of(name), a.get("propio") is True if a else i in ours
+            own = own and os.path.normcase(path) not in others
+            if own and lent:
+                go.append((path, None, size, True))
+                continue
+            done = bool(a and a["estado"] == "listo") or not size or all(bits[begin // plen:(begin + size - 1) // plen + 1])
+            if done or not own or not sure:
+                stay.append((path, key, size, done, own))
+                continue
+            half = not all(bits[-(-begin // plen):(begin + size) // plen])  # the pieces that are only of this file
+            # of a whole torrent, reading again what the pieces already say could take hours
+            go.append((path, key if a or not half else None, size, half))
+        return go, stay
+
+    def _is_half(self, path, key, size, half):
+        whole = self._whole(path, key, size)
+        return whole is False or bool(half and whole is None)
+
+    def _remove(self, h):
+        """Takes a torrent out. Returns what _sort_out says that stays."""
         with self.lock:
             hd = self.handles.pop(h, None)
             t = self.jobs.pop(h, None) or {}
             layout = self.layouts.pop(h, None) or []
-            self.applied.discard(h)
-            for d in (self.seen, self.faults, self.waits, self.extras_checked, self.extras_next):
+            go, stay = self._sort_out(h, hd, t, layout) if t.get("carpeta") else ([], [])
+            for s in (self.applied, self.recheck, self.finished, self.readd):
+                s.discard(h)
+            for d in (self.seen, self.counts, self.faults, self.waits, self.extras_checked, self.extras_next):
                 d.pop(h, None)
-        left = None
-        if hd and self._keeps_files(t):
-            done = hd.file_progress(lt.torrent_handle.piece_granularity) if layout else []
-            files = t.get("archivos") or {}
-            partial = [os.path.join(t["carpeta"], f".{h}.parts")]
-            for i, (_, size, name) in enumerate(layout):
-                a = files.get(str(i))
-                if name is None or not (a or t.get("todo")) or (a and a["estado"] == "borrado"):
-                    continue
-                if i < len(done) and done[i] >= size:
-                    left = os.path.join(t["carpeta"], name.split("/")[0])
-                else:
-                    partial.append(os.path.join(t["carpeta"], a["nombre"] if a else name))
-            self.ses.remove_torrent(hd)
-            threading.Thread(target=self._delete, args=(partial,), daemon=True).start()
-        elif hd:
-            self.ses.remove_torrent(hd, lt.session.delete_files)
+            if hd and t.get("carpeta"):
+                self.ses.remove_torrent(hd)
+            elif hd:  # a package or a block, in a folder of the app with nothing else in it
+                self.ses.remove_torrent(hd, lt.session.delete_files)
+        if hd and t.get("propio_parts"):
+            go.append((os.path.join(t["carpeta"], f".{h}.parts"), None, -1, True))
+        if go:
+            threading.Thread(target=self._delete, args=(h, go, None if self._keeps_files(t) else t["carpeta"]), daemon=True).start()
         try:
             os.remove(os.path.join(self.resume_dir, h + ".fastresume"))
         except OSError:
             pass
         self._save()
-        return left
+        return t, stay
+
+    def remove(self, h):
+        """Stops sharing a torrent. What was lent, the pieces of packages and the half-done files are deleted, if the app made
+        them; the books you downloaded to your folder stay, and so does everything that was there before or cannot be
+        proved to be half done. Returns (where the books are, where something unfinished stays), or None."""
+        t, stay = self._remove(h)
+        left = half = None
+        for path, _, _, done, own in stay:
+            if (done or not own) and not left and os.path.lexists(path):
+                inside = os.path.relpath(path, t["carpeta"]).split(os.sep)
+                left = os.path.join(t["carpeta"], inside[0])
+            if not done and not half and os.path.lexists(path):
+                half = os.path.dirname(path)
+            if left and half:
+                break
+        return left, half
+
+    def coming(self, h, key):
+        """What there is to stop of a book that is not ready: (its files, is it in a package, was it only asked for). Of a
+        whole torrent nothing: there every file is wanted."""
+        with self.lock:
+            t = self.jobs.get(h)
+            if not t or t.get("todo"):
+                return [], False, False
+            half = [i for i, a in (t.get("archivos") or {}).items() if a.get("clave") == key and a["estado"] == "bajando" and not a.get("extra")]
+            book = t["libros"].get(key)
+            packed = bool(book) and book["estado"] not in ("listo", "borrado") and not book.get("regalo")
+            return half, packed, key in (t.get("pedido") or {}).get("claves", [])
+
+    def cancel(self, h, key):
+        """You no longer want a book that is still coming: only what no other book needs stops. What is ready stays, and is
+        still shared. Returns None if nothing stopped; if not, {"stays": the folder where its file is still, "whole":
+        None if it cannot be known}."""
+        with self.lock:
+            half, packed, asked = self.coming(h, key)
+            if not (half or packed or asked):
+                return None
+            t = self.jobs[h]
+            p, files, books = t.get("pedido") or {"claves": [], "nombres": []}, t.get("archivos") or {}, t["libros"]
+            self.log(f"{self._short(h)}: ya no quieres {key}, así que dejo de bajarlo.")
+            go, stay = self._sort_out(h, self.handles.get(h), t, self.layouts.get(h), half) if half and t.get("carpeta") else ([], [])
+            stay += [(*x[:3], True, True) for x in go if os.path.lexists(x[0]) and not self._is_half(*x)]
+            if not (set(p["claves"]) - {key} or p["nombres"] or set(files) - set(half) or set(books) - ({key} if packed else set()) or t.get("rangos")):
+                self._remove(h)
+            else:
+                if key in p["claves"]:
+                    p["claves"].remove(key)
+                    if not p["claves"] and not p["nombres"]:
+                        t.pop("pedido", None)
+                if packed:
+                    del books[key]
+                for i in half:
+                    files.pop(i)
+                gone = {x[0] for x in go} - {x[0] for x in stay}
+                if gone:
+                    self._drop_half(h, gone)
+                self.seen.pop(h, None)
+                self.applied.discard(h)
+        self._save()
+        for path, k, size, done, _ in stay:
+            if os.path.lexists(path):
+                return {"stays": os.path.dirname(path), "whole": done or self._whole(path, k, size)}
+        return {"stays": None, "whole": False}
+
+    def _drop_half(self, h, paths):
+        """Deletes half-done files of a torrent that goes on. libtorrent has them open, and it also keeps in them the pieces
+        they share with their neighbors: it lets go of the torrent, and takes it back looking again at what there is."""
+        hd = self.handles.pop(h, None)
+        if hd and hd.is_valid():
+            self.ses.remove_torrent(hd)
+        for path in paths:
+            for _ in range(30):
+                try:
+                    os.remove(path)
+                except FileNotFoundError:
+                    break
+                except OSError:
+                    time.sleep(0.1)
+                    continue
+                break
+        self.recheck.add(h)
+        self._add_handle(h)
 
     @staticmethod
     def _keeps_files(t):
         """Do its files stay when it is removed? Yes if you downloaded them for you; not if it was only lent space."""
         return bool(t.get("carpeta")) and not (t.get("donado") and not t.get("archivos"))
 
-    @staticmethod
-    def _delete(paths):
-        """Deletes the half-done files; libtorrent can take a moment to let go of them."""
+    def _delete(self, h, go, lent):
+        """Deletes what _sort_out allowed, looking at each file once more; libtorrent can take a moment to let go of them."""
+        time.sleep(0.5)
+        paths = [x[0] for x in go if x[1] is None and x[3] or self._is_half(*x)]
         for _ in range(20):
-            time.sleep(0.5)
+            left = []
             for r in paths:
+                with self.lock:
+                    if h in self.jobs:  # it was asked for again meanwhile, and these files are its own now
+                        return
+                    try:
+                        os.remove(r)
+                    except FileNotFoundError:
+                        pass
+                    except OSError:
+                        left.append(r)
+            if not left:
+                break
+            paths = left
+            time.sleep(0.5)
+        folders = {os.path.dirname(x[0]) for x in go} if lent else ()
+        for d in sorted(folders, key=len, reverse=True):
+            while _inside(d, lent):
                 try:
-                    os.remove(r)
+                    os.rmdir(d)  # only if it is empty
                 except OSError:
-                    pass
-            paths = [r for r in paths if os.path.exists(r)]
-            if not paths:
-                return
+                    break
+                d = os.path.dirname(d)
 
     # ------------------------------------------------------------------ loose files
     def _short(self, h):
@@ -486,14 +710,12 @@ class Engine:
 
     def _layout(self, h, ti):
         if h not in self.layouts:
-            fs = ti.orig_files() if hasattr(ti, "orig_files") else ti.files()
-            padding = fs.flag_pad_file
-            self.layouts[h] = [(fs.file_offset(i), fs.file_size(i),
-                              None if fs.file_flags(i) & padding else fs.file_path(i).replace("\\", "/"))
-                             for i in range(fs.num_files())]
-            names = [x[2] for x in self.layouts[h] if x[2]]
-            if names:
-                self.jobs[h]["raiz"] = names[0].split("/")[0]
+            layout = _Layout(ti)
+            # a whole torrent can have 100,000 files: libtorrent already has the list, and it is not copied
+            self.layouts[h] = layout if self.jobs[h].get("todo") else list(layout)
+            name = next((x[2] for x in layout if x[2]), None)
+            if name:
+                self.jobs[h]["raiz"] = name.split("/")[0]
         return self.layouts[h]
 
     def _resolve(self, h, layout):
@@ -505,7 +727,8 @@ class Engine:
         if not self._folder_missing(h):
             self._mark_deleted(h)  # you may have deleted one while we were open, and that is why you ask for it
         keys, names = set(p["claves"]), set(p["nombres"])
-        files, n = t.setdefault("archivos", {}), 0
+        files, n, ours = t.setdefault("archivos", {}), 0, self._ours(t)
+        self.noted = True
         for i, (_, size, name) in enumerate(layout):
             if name is None:
                 continue
@@ -515,12 +738,14 @@ class Engine:
             n += 1
             a = files.get(str(i))
             if a is None:
-                files[str(i)] = {"clave": key, "nombre": name, "tam": size, "estado": "bajando"}
+                files[str(i)] = {"clave": key, "nombre": name, "tam": size, "estado": "bajando",
+                                 "propio": i in ours if t.get("todo") else self._made_here(h, name)}
             else:
                 a.pop("extra", None)
                 if a["estado"] == "borrado":  # you deleted it and ask for it again
                     a["estado"] = "bajando"
                     a.pop("copia", None)
+                    a["propio"] = self._made_here(h, a["nombre"])
                     self.recheck.add(h)
         t.pop("pedido", None)
         self.seen.pop(h, None)
@@ -552,7 +777,7 @@ class Engine:
         t = self.jobs.get(h)
         if not t or not self.is_loose(h) or h not in self.layouts:
             return False
-        if st.state in (lt.torrent_status.checking_files, lt.torrent_status.checking_resume_data) \
+        if st.state in CHECKING \
                 or self.seen.get(h) == st.num_pieces:
             return False
         plen, bits, t0 = hd.torrent_file().piece_length(), self.have(hd), time.time()
@@ -592,23 +817,28 @@ class Engine:
         in the catalog. Returns False if it has to be looked at again."""
         source = os.path.join(self._base(h), a["nombre"])
         elapsed = time.time() - a.setdefault("_t", time.time())  # the disk can take a while to write the last bit
+        if time.time() < a.get("_n", 0):
+            return False
         try:
             if os.path.getsize(source) != a["tam"]:
                 raise OSError("a medias")
             if re.fullmatch(r"[0-9a-f]{32}", a.get("clave") or ""):
                 if md5_of(source) != a["clave"]:
-                    if elapsed < 5:
+                    if elapsed < SETTLE:  # it looks again after 2, 4, 8, 16... seconds
+                        a["_n"] = time.time() + max(2, elapsed)
+                        hd.flush_cache()
                         return False
                     a["distinto"] = True
             if not self.jobs[h].get("carpeta"):
                 a["copia"] = self._copy(source, self.jobs[h].get("destino") or self.folder)
         except OSError as e:
-            if elapsed > 60:
+            if elapsed > SETTLE:
                 self.log(f"ERROR con {os.path.basename(a['nombre'])}: {e}")
                 a.pop("_t", None)
                 hd.force_recheck()
             return False
         a.pop("_t", None)
+        a.pop("_n", None)
         a["estado"] = "listo"
         self.log(f"Listo: {os.path.basename(a['nombre'])}")
         if a.get("distinto"):
@@ -649,7 +879,9 @@ class Engine:
             if all(p in mine and bits[p] for p in range(begin // plen, (begin + size - 1) // plen + 1)):
                 key = self.key_of(name)
                 if self.want_extra(key):
-                    t["archivos"][str(i)] = {"clave": key, "nombre": name, "tam": size, "estado": "bajando", "extra": True}
+                    t["archivos"][str(i)] = {"clave": key, "nombre": name, "tam": size, "estado": "bajando", "extra": True,
+                                                "propio": self._made_here(h, name)}
+                    self.noted = True
                     n += 1
         if n:
             self.log(f"{n} libro(s) más venían completos en esas piezas: los guardo también como extras.")
@@ -657,35 +889,160 @@ class Engine:
             self.seen.pop(h, None)
         return bool(n)
 
-    def rename(self, h, index, new):
-        """Changes the name of a file on the disk without ceasing to share it. "new" is relative to its folder."""
+    def extras(self):
+        """The extra books that are on the disk: [{"h", "id", "clave", "ruta", "tam"}]. Not the ones of a torrent that you
+        share whole: there they are part of it."""
+        out = []
         with self.lock:
-            t = self.jobs.get(h)
-            a = ((t or {}).get("archivos") or {}).get(str(index))
-            hd = self.handles.get(h)
-            if not a or a["estado"] != "listo" or not hd or not hd.is_valid():
-                return False
-            if a.get("copia"):
-                target = os.path.join(os.path.dirname(a["copia"]), os.path.basename(new))
-                os.rename(a["copia"], target)
-                a["copia"] = target
+            for h, t in self.jobs.items():
+                if t.get("todo") or t.get("donado"):
+                    continue
+                for md5, book in t["libros"].items():
+                    if book.get("regalo") and book["estado"] == "listo" and book.get("ruta_local") and book.get("propio") is not False:
+                        out.append({"h": h, "id": md5, "clave": md5, "ruta": os.path.normpath(book["ruta_local"]), "tam": book.get("tam") or 0})
+                if t.get("carpeta"):
+                    for i, a in (t.get("archivos") or {}).items():
+                        if a.get("extra") and a["estado"] == "listo" and not a.get("copia") and a.get("propio") is not False:
+                            out.append({"h": h, "id": i, "clave": a["clave"], "ruta": self.path_of(h, a), "tam": a["tam"]})
+        return out
+
+    def remove_extra(self, h, id):
+        """Deletes an extra book from your folder and remembers it, so that it does not come back by itself. Only if it is
+        the same as when it came, and if what you share does not need it. Returns the bytes freed, or None if it stays."""
+        with self.lock:
+            t = self.jobs.get(h) or {}
+            loose = id in (t.get("archivos") or {})
+            x = t["archivos"][id] if loose else (t.get("libros") or {}).get(id) or {}
+            if t.get("todo") or t.get("donado") or x.get("estado") != "listo" or not x.get("extra" if loose else "regalo") or x.get("copia") \
+                    or x.get("propio") is False:  # it was there before
+                return None
+            path = self.path_of(h, x) if loose else x.get("ruta_local") or ""
+            root = t.get("carpeta") if loose else os.path.join(self.folder, "Extras")
+        if not root or not _inside(path, root):
+            return None
+        try:
+            before = os.stat(path)
+            if not (self._in_parts(h, int(id), path) if loose else md5_of(path) == id):
+                return None
+            with self.lock:
+                now = os.stat(path)
+                if self.jobs.get(h) is not t or x["estado"] != "listo" or not x.get("extra" if loose else "regalo") \
+                        or (now.st_size, now.st_mtime_ns) != (before.st_size, before.st_mtime_ns):
+                    return None  # it changed while it was being checked
+                os.remove(path)
+                x["estado"] = "borrado"
                 self.dirty = True
-                return True
-        hd.rename_file(int(index), new)  # the result comes as an alert (_renamed)
+                if loose:
+                    # at once: from now on libtorrent reads its own copy. If somebody asks for that piece while it still
+                    # looks for the file, the torrent stops until it is tried again
+                    self.handles[h].file_priority(int(id), 0)
+                    self.applied.discard(h)
+                    self.to_save.add(h)
+        except OSError:  # in use, without permission or no longer there
+            return None
+        return now.st_size if now.st_nlink == 1 else 0
+
+    def _in_parts(self, h, index, path):
+        """Does the .parts file have the same bytes as this file? libtorrent keeps there whole the pieces that a book shares
+        with its neighbors. If it does, the file is a second copy, and without it everything is still shared."""
+        hd, layout = self.handles.get(h), self.layouts.get(h)
+        if not hd or not hd.is_valid() or not layout:
+            return False
+        begin, size, _ = layout[index]
+        ti = hd.torrent_file()
+        plen, n = ti.piece_length(), ti.num_pieces()
+        with open(os.path.join(self._base(h), f".{h}.parts"), "rb") as parts, open(path, "rb") as fh:
+            head = parts.read(8 + 4 * n)  # number of pieces, their size, and in which place each one is
+            if len(head) < 8 + 4 * n or struct.unpack(">2I", head[:8]) != (n, plen) or os.fstat(fh.fileno()).st_size != size:
+                return False
+            places, start = struct.unpack(f">{n}I", head[8:]), (8 + 4 * n + 1023) // 1024 * 1024
+            pos = begin
+            while pos < begin + size:
+                p, inside = divmod(pos, plen)
+                take = min(plen - inside, begin + size - pos, CHUNK)
+                if places[p] == 0xFFFFFFFF:
+                    return False
+                parts.seek(start + places[p] * plen + inside)
+                mine = fh.read(take)
+                if len(mine) != take or parts.read(take) != mine:
+                    return False
+                pos += take
         return True
 
-    def _renamed(self, alert):
+    def rename(self, h, index, new):
+        """Changes the name of a file on the disk without ceasing to share it. "new" is relative to its folder."""
+        r = self.rename_many([(h, index, new)])[0]
+        if isinstance(r, OSError):
+            raise r
+        return r
+
+    def rename_many(self, items):
+        """rename() for many: [(btih, index, new name)]. For each one True, False or the error. The new names are written down
+        before touching anything: if the app is killed halfway, it knows its files by either of the two (_find_renamed)."""
+        out, todo = [False] * len(items), []
+        with self.lock:
+            for n, (h, index, new) in enumerate(items):
+                a, hd = ((self.jobs.get(h) or {}).get("archivos") or {}).get(str(index)), self.handles.get(h)
+                if not a or a["estado"] != "listo" or not hd or not hd.is_valid():
+                    continue
+                copy = a.get("copia")
+                target = os.path.join(os.path.dirname(copy), os.path.basename(new)) if copy else os.path.join(self._base(h), new)
+                if not _taken(target, self.path_of(h, a)):
+                    a["nuevo"] = target if copy else new
+                    todo.append((n, hd, index, a, new, copy, target))
+            try:
+                if todo:
+                    self._save()
+            except OSError:  # without writing it down, better not
+                for x in todo:
+                    x[3].pop("nuevo", None)
+                return out
+        for n, hd, index, a, new, copy, target in todo:
+            out[n] = True
+            if not copy:
+                hd.rename_file(int(index), new)  # the result comes as an alert (_renamed)
+                continue
+            with self.lock:
+                try:
+                    os.rename(copy, target)
+                    a["copia"] = target
+                except OSError as e:
+                    out[n] = e
+                a.pop("nuevo", None)
+                self.dirty = True
+        return out
+
+    def _renamed(self, alert, failed=False):
         h = str(alert.handle.info_hashes().v1).lower()
         with self.lock:
             a = ((self.jobs.get(h) or {}).get("archivos") or {}).get(str(int(alert.index)))
             if a:
-                new = alert.new_name  # a function in libtorrent 2; a property in other versions
-                a["nombre"] = (new() if callable(new) else new).replace("\\", "/")
+                a.pop("nuevo", None)
+                if not failed:
+                    new = alert.new_name  # a function in libtorrent 2; a property in other versions
+                    a["nombre"] = (new() if callable(new) else new).replace("\\", "/")
                 self.dirty = True
                 self.to_save.add(h)
 
+    def _find_renamed(self, h, names):
+        """When opening: files that got another name just before the app was killed. The new name was written down, or
+        libtorrent knows it ("names": the ones of its own state)."""
+        for i, a in (self.jobs[h].get("archivos") or {}).items():
+            noted, old = a.pop("nuevo", None), self.path_of(h, a)
+            for new in (noted, None if a.get("copia") else names.get(int(i))):
+                if not new or os.path.lexists(old):
+                    continue
+                try:
+                    if os.path.getsize(os.path.join(self._base(h), new)) != a["tam"]:
+                        continue
+                except OSError:
+                    continue
+                a["copia" if a.get("copia") else "nombre"] = new if a.get("copia") else new.replace("\\", "/")
+                self.dirty = True
+                break
+
     def files(self):
-        """All the chosen files (and the ones of whole torrents), for "My Books"."""
+        """All the chosen files, for "My Books". The rest of a torrent that you share whole is in whole()."""
         out = []
         for h, t in list(self.jobs.items()):
             layout, hd = self.layouts.get(h), self.handles.get(h)
@@ -693,22 +1050,66 @@ class Engine:
                 continue
             with self.lock:
                 chosen = {int(i): dict(a) for i, a in (t.get("archivos") or {}).items()}
+            if not chosen:
+                continue
             done = hd.file_progress(lt.torrent_handle.piece_granularity)
             uploaded, base = hd.status().all_time_upload, self._base(h)
-            for i in (range(len(layout)) if t.get("todo") else sorted(chosen)):
+            for i, a in sorted(chosen.items()):
                 _, size, name = layout[i]
-                a = chosen.get(i)
-                if name is None or (a and a["estado"] == "borrado"):
+                if name is None or a["estado"] == "borrado":
                     continue
                 prog = min(1, done[i] / size) if size and i < len(done) else 0
-                if a:
-                    prog = 1 if a["estado"] == "listo" else min(prog, 0.999)  # 0.999: still to be checked
-                out.append({"btih": h, "indice": i, "clave": a["clave"] if a else self.key_of(name),
-                            "nombre": a["nombre"] if a else name, "tam": size, "progreso": prog,
-                            "ruta": self.path_of(h, a) if a else os.path.normpath(os.path.join(base, name)),
-                            "extra": bool(a and a.get("extra")), "donado": bool(t.get("donado")) and not a,
+                prog = 1 if a["estado"] == "listo" else min(prog, 0.999)  # 0.999: still to be checked
+                out.append({"btih": h, "indice": i, "clave": a["clave"], "nombre": a["nombre"], "tam": size,
+                            "progreso": prog, "ruta": self.path_of(h, a), "extra": bool(a.get("extra")),
                             "torrent": self._short(h), "subido": uploaded})
         return out
+
+    def whole(self):
+        """The torrents you share whole, one entry each. "_root" is where it is on the disk."""
+        out = []
+        for h, t in list(self.jobs.items()):
+            hd = self.handles.get(h)
+            if not t.get("todo") or not hd or not hd.is_valid():
+                continue
+            st, base = hd.status(), os.path.normpath(self._base(h))
+            n, ready, books = self._count_whole(h, hd, st) if h in self.layouts else (0, 0, 0)
+            out.append({"hash": h, "name": self._short(h), "via": "engine", "donated": bool(t.get("donado")),
+                        "size": st.total_wanted, "progress": st.total_wanted_done / st.total_wanted if st.total_wanted else 0,
+                        "state": "error" if h in self.faults else "" if st.has_metadata else "metaDL",
+                        "down": st.download_rate, "up": st.upload_rate, "given": st.all_time_upload, "files": n, "ready": ready,
+                        "_books": books, "_base": base,
+                        "_root": os.path.join(base, t["raiz"]) if t.get("raiz") else ""})
+        return out
+
+    def whole_files(self, h):
+        """[(index, name, size, progress)] of a torrent that you share whole. Only for when somebody opens it."""
+        hd, layout = self.handles.get(h), self.layouts.get(h)
+        if not hd or not hd.is_valid() or not layout:
+            return []
+        done = hd.file_progress(lt.torrent_handle.piece_granularity)
+        return [(i, name, size, min(1, done[i] / size) if size and i < len(done) else 1)
+                for i, (_, size, name) in enumerate(layout) if name is not None]
+
+    def _count_whole(self, h, hd, st=None):
+        """(files, complete ones, complete ones with the id of a book that you had not chosen one by one). Going through
+        all the files takes time: only if there are new pieces, and every 30 seconds at most."""
+        st = st or hd.status()
+        hit = self.counts.get(h)
+        if hit and (hit[0] == st.num_pieces or 0 <= time.time() - hit[1] < 30 and not st.is_seeding):
+            return hit[2]
+        done = hd.file_progress(lt.torrent_handle.piece_granularity)
+        mine = (self.jobs.get(h) or {}).get("archivos") or {}
+        n = ready = books = 0
+        for i, (_, size, name) in enumerate(self.layouts[h]):
+            if name is None:
+                continue
+            n += 1
+            if i < len(done) and done[i] >= size:
+                ready += 1
+                books += str(i) not in mine and bool(self.key_of(name))
+        self.counts[h] = (st.num_pieces, time.time(), (n, ready, books))
+        return n, ready, books
 
     def totals(self, only_loose=False):
         """What you share by torrent: [(btih, complete books, bytes)]."""
@@ -724,9 +1125,7 @@ class Engine:
     def _count_complete(self, h, t, hd):
         """(files we want, how many are complete) of a torrent by files."""
         if t.get("todo") and h in self.layouts:
-            done = hd.file_progress(lt.torrent_handle.piece_granularity)
-            real = [(x[1], v) for x, v in zip(self.layouts[h], done) if x[2] is not None]
-            return len(real), sum(v >= size for size, v in real)
+            return self._count_whole(h, hd)[:2]
         mine = [a for a in list((t.get("archivos") or {}).values()) if a["estado"] != "borrado"]
         return len(mine), sum(a["estado"] == "listo" for a in mine)
 
@@ -794,8 +1193,15 @@ class Engine:
             if t is None:
                 return False
             layout = self._layout(h, ti)
+            self._note(h, layout)
             if not self._resolve(h, layout):
                 return False
+            if self.noted:  # on the disk before the first byte. If it cannot be written, those files will count as yours
+                try:
+                    self._save()
+                    self.noted = False
+                except OSError:
+                    pass
             for book in t["libros"].values():
                 if book.get("global"):  # positions counted from the start of the torrent (scihub)
                     base = 0
@@ -861,6 +1267,9 @@ class Engine:
         while os.path.exists(target) and md5_of(target) != book["md5"]:
             target = f"{base} ({k}){ext}"
             k += 1
+        if os.path.exists(target):  # the same book was there: it is left as it is
+            book.setdefault("propio", False)
+            return target
         tmp, m = target + ".parcial", hashlib.md5()
         try:
             with open(tmp, "wb") as fh:
@@ -870,6 +1279,7 @@ class Engine:
             if m.hexdigest() != book["md5"]:
                 raise ValueError("el md5 no coincide")
             os.replace(tmp, target)
+            book["propio"] = True
         except BaseException:
             try:
                 os.remove(tmp)
@@ -945,8 +1355,8 @@ class Engine:
                     except Exception as e:  # noqa: BLE001
                         book["intentos"] = book.get("intentos", 0) + 1
                         # the disk can take a while to write the last pieces: a good book looks broken until then
-                        self.retry_at[h, book["md5"]] = time.time() + (2 if book["intentos"] == 1 else 10)
-                        if book["intentos"] >= 3:
+                        self.retry_at[h, book["md5"]] = time.time() + 2 ** book["intentos"]
+                        if book["intentos"] >= 6:
                             book["estado"], book["error"] = "error", str(e)
                             self.log(f"ERROR con {book['md5']}: {e}")
                     changed = True
@@ -1019,6 +1429,7 @@ class Engine:
                     elif isinstance(a, lt.file_rename_failed_alert):
                         self.log(f"  no pude renombrar {self._short(str(a.handle.info_hashes().v1).lower())}: "
                                       f"error {a.error.value()}")
+                        self._renamed(a, failed=True)
                     elif isinstance(a, lt.file_error_alert):
                         n = a.error.value()
                         self.disk_reasons[str(a.handle.info_hashes().v1).lower()] = REASONS.get(n, f"error de disco {n}")
@@ -1098,7 +1509,7 @@ class Engine:
                 # for a moment after the file list arrives, and before _apply chooses, libtorrent counts the
                 # whole torrent as wanted. Nothing is requested yet, so do not show "0 B of 115 GB"
                 choosing = bool(st and st.has_metadata and h not in self.applied and not t.get("todo"))
-                books = list(t["libros"].values())
+                books = [book for book in t["libros"].values() if book["estado"] != "borrado"]
                 loose = self.is_loose(h)
                 wanted, ready = self._count_complete(h, t, hd) if loose and st else (0, 0)
                 extras = sum(bool(book.get("regalo")) for book in books) + \
@@ -1106,6 +1517,7 @@ class Engine:
                 uploaded_total += st.all_time_upload if st else 0
                 out.append({
                     "btih": h, "ruta": t["ruta"],
+                    "checking": bool(st and st.state in (lt.torrent_status.checking_files, lt.torrent_status.checking_resume_data)),
                     "metadatos": bool(st and st.has_metadata), "empieza": bool(st and (choosing or not st.has_metadata)),
                     "tipo": "completo" if t.get("todo") else "archivos" if loose else "paquete",
                     "donado": bool(t.get("donado")), "extras": extras, "conserva": self._keeps_files(t),
@@ -1123,7 +1535,7 @@ class Engine:
                     "paquete_bytes": st.total if st and st.has_metadata else 0,
                     "detalle": [{k: v for k, v in book.items() if not k.startswith("_")} for book in books[:200]],
                 })
-        return {"torrents": out, "subido_total": uploaded_total}
+        return {"torrents": out, "subido_total": uploaded_total, "sin_libro": sorted(self.not_found)}
 
     def ready_books(self):
         with self.lock:

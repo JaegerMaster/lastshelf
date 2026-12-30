@@ -1,13 +1,22 @@
 /* ================================================================ ajustes */
 const CAMPOS = ["metodo_descarga","servidor","servidor_clave","qbit_url","qbit_usuario","qbit_clave","carpeta","categoria","carpeta_piezas","calibre_folder"];
-const CASILLAS = ["nombres_legibles", "piezas", "extras", "estadisticas_anonimas", "check_updates"];
-async function cargarAjustes() {
+const CASILLAS = ["nombres_legibles", "piezas", "extras", "estadisticas_anonimas", "stats_outside", "check_updates"];
+let EDITS = 0, LOADED = false;  // how many times you touched the form; until your settings arrive it cannot be touched nor saved
+function lockSettings(on) { document.querySelectorAll(CAMPOS_AJ() + ",#c-guardar,#c-probar").forEach(e => e.disabled = on); }
+async function cargarAjustes(again) {
   cabsFijas($("#p-ajustes"));
-  const c = await api("/api/config");
+  const edits = EDITS;
+  lockSettings(!LOADED);
+  let c;
+  if (unsaved("ajustes") && !again) { sucio(true); verSeccionQbit(); calibreNow(); verFondo(); return revisarMetodo(); }  // you had not saved: it is still there
+  try { c = await api("/api/config"); } catch (e) { $("#c-msg").textContent = e.message; return; }
+  if (LOADED && edits !== EDITS) return;  // you changed something meanwhile: it is not undone
+  LOADED = true; lockSettings(false);
   CAMPOS.forEach(k => $("#c-" + k).value = c[k] || "");
   $("#c-donar_gb").value = c.donar_gb || "";
   CASILLAS.forEach(k => $("#c-" + k).checked = c[k] !== false);
-  calibreNow(); await revisarMetodo(); verSeccionQbit(); verFondo(); sucio(false);
+  verSeccionQbit(); sucio(false);
+  calibreNow(); verFondo(); await revisarMetodo();
 }
 async function calibreNow() {
   const c = await api("/api/calibre").catch(() => null), p = $("#cal-now"); if (!c) return;
@@ -20,9 +29,9 @@ function sucio(s) {
   $("#aj-barra").classList.toggle("sucia", s); $("#c-descartar").disabled = !s;
   if (s) $("#c-msg").textContent = t("aj.sin_guardar");
 }
-$("#p-ajustes").addEventListener("input", e => { if (e.target.matches(CAMPOS_AJ())) sucio(true); });
-$("#p-ajustes").addEventListener("change", e => { if (e.target.matches(CAMPOS_AJ())) sucio(true); });
-$("#c-descartar").onclick = async () => { await cargarAjustes(); $("#c-msg").textContent = ""; };
+$("#p-ajustes").addEventListener("input", e => { if (e.target.matches(CAMPOS_AJ())) { EDITS++; sucio(true); } });
+$("#p-ajustes").addEventListener("change", e => { if (e.target.matches(CAMPOS_AJ())) { EDITS++; sucio(true); } });
+$("#c-descartar").onclick = async () => { await cargarAjustes(true); $("#c-msg").textContent = ""; };
 // segundo plano y arranque con Windows
 async function verFondo() {
   const f = await api("/api/background").catch(() => null);
@@ -47,17 +56,21 @@ $("#fon-salir").onclick = async () => {
 // updates: a notice at the top, and LastShelf.exe can replace itself
 let UPDATE = null;
 async function checkUpdate(now) {
-  const u = await api("/api/update" + (now ? "?now=1" : ""));
+  const late = now ? new Promise((_, no) => setTimeout(() => no(new Error(t("up.noanswer"))), 15000)) : null;
+  const asked = api("/api/update" + (now ? "?now=1" : "")), u = await (late ? Promise.race([asked, late]) : asked);
   UPDATE = u; paintUpdate(); return u;
 }
+// "There is a new version", and how to get it if this copy does not replace itself
+const newVersion = u => t("up.new", {v: u.latest, c: u.current}) + (u.can_install ? "" : " " + t("up.how." + (u.how || "source")));
+const versionLink = u => t(u.can_install || u.how === "git" || u.how === "docker" ? "up.page" : "up.get");  // those do not download a file
 function paintUpdate() {
   const u = UPDATE; if (!u) return;
   $("#up-now").textContent = t("up.have", {v: u.current});
   const show = u.newer && (sessionStorage.getItem("update_later") !== u.latest);
   $("#update-bar").classList.toggle("oculto", !show); if (!show) return;
-  $("#update-text").textContent = t("up.new", {v: u.latest, c: u.current});
+  $("#update-text").textContent = newVersion(u);
   $("#update-go").textContent = t("up.go"); $("#update-go").classList.toggle("oculto", !u.can_install);
-  $("#update-page").href = u.page; $("#update-page").textContent = t(u.can_install ? "up.page" : "up.get");
+  $("#update-page").href = u.page; $("#update-page").textContent = versionLink(u);
 }
 $("#update-later").onclick = () => { sessionStorage.setItem("update_later", UPDATE.latest); paintUpdate(); };
 $("#update-go").onclick = async () => {
@@ -76,9 +89,14 @@ $("#update-go").onclick = async () => {
   go.disabled = false; $("#update-later").classList.remove("oculto");
 };
 $("#up-check").onclick = async () => {
-  $("#up-msg").textContent = "…"; sessionStorage.removeItem("update_later");
-  try { const u = await checkUpdate(true); $("#up-msg").textContent = u.newer ? t("up.new", {v: u.latest, c: u.current}) : t("up.latest"); }
-  catch (e) { $("#up-msg").textContent = t("up.fail", {e: e.message}); }
+  const b = $("#up-check"), msg = $("#up-msg");
+  b.disabled = true; b.textContent = t("up.checking"); msg.textContent = ""; sessionStorage.removeItem("update_later");
+  try {
+    const u = await checkUpdate(true); msg.textContent = u.newer ? newVersion(u) : t("up.latest");
+    if (u.newer) msg.insertAdjacentHTML("beforeend", u.can_install ? ` <button class="btn chico pri" type="button" id="up-go">${esc(t("up.go"))}</button>` : ` <a href="${esc(u.page)}" target="_blank" rel="noopener">${esc(versionLink(u))}</a>`);
+    if ($("#up-go")) $("#up-go").onclick = () => { scrollTo({top: 0}); $("#update-go").click(); };
+  } catch (e) { msg.textContent = t("up.nocheck", {e: e.message}); }
+  b.disabled = false; b.textContent = t("up.check");
 };
 // con el motor propio elegido, los datos de qBittorrent sobran
 function verSeccionQbit() {
