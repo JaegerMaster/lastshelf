@@ -58,7 +58,7 @@ table.t-kit th{white-space:nowrap}
 td.mis-acc{white-space:nowrap;text-align:right}td.mis-acc .ib{vertical-align:middle}
 .libro .bot .ib{flex:none;padding:4px}
 .aj-secs{max-width:680px}.aj-secs .sec h3{font-size:14px;margin:14px 0 4px}
-.aj-secs .botonera{margin-top:12px;padding-top:12px}
+.aj-secs .botonera{margin-top:12px;padding-top:12px} #cal-now .st{white-space:normal;align-items:flex-start}
 .aj-barra{position:sticky;bottom:0;z-index:5;display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:18px;padding:12px 0;background:var(--papel);border-top:1px solid var(--linea)}
 .aj-barra .aj-hueco{flex:1}.aj-barra.sucia #c-msg{color:var(--ambar);font-weight:600}
 .fila-campo{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}.fila-campo .campo{margin-bottom:0;max-width:160px}

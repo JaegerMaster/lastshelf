@@ -50,7 +50,9 @@ def copy_book(source, folder, name):
     """A real copy, never a link: whoever takes it can change or delete it, and the original stays as it is. It gets its
     name when it is whole, so that nobody picks up half a book."""
     base, ext = os.path.splitext(name)
-    target, k = os.path.join(folder, name), 2
+    if os.name == "nt":  # 259 letters with the folder, if Windows was not told to allow more. 14: " (99)" and ".partial"
+        base = base[:max(20, 259 - 14 - len(os.path.join(folder, ext)))].rstrip(" .")
+    target, k = os.path.join(folder, base + ext), 2
     while os.path.exists(target):
         target, k = os.path.join(folder, f"{base} ({k}){ext}"), k + 1
     partial = target + ".partial"

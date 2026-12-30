@@ -2220,6 +2220,9 @@ def _my_books(quick=False):
 
 _CALIBRE = {"error": "", "read": set()}
 CALIBRE_NO = "La carpeta de Calibre no puede ser una donde ya tienes libros: Calibre borra lo que toma de ella."
+CALIBRE_NOT_EMPTY = "Esa carpeta ya tiene libros, y Calibre los borraría después de tomarlos. Elige una vacía."
+CALIBRE_LIBRARY = "Esa es la biblioteca de Calibre. Elige una carpeta aparte y vacía: Calibre toma los libros de ahí."
+CALIBRE_NAME = "Calibre no acepta carpetas cuyo nombre empieza con un punto o un guion bajo. Elige otra."
 CALIBRE_MARGIN = 2 * 1024 ** 3  # never fill the disk: it stops when this is what is left
 
 
@@ -2236,6 +2239,28 @@ def calibre_folder(v, c):
         if mine_too and library.contains(v, mine_too):
             raise ValueError(CALIBRE_NO)
     return v
+
+
+def check_calibre_folder(v):
+    """The same, for a folder that was just chosen. It looks at what is inside: calibre would take all of it and delete it."""
+    if os.path.basename(v)[:1] in (".", "_"):
+        raise ValueError(CALIBRE_NAME)
+    up = v
+    while up:  # its library has this file at the top, and calibre keeps a folder for each author below
+        if os.path.isfile(os.path.join(up, "metadata.db")):
+            raise ValueError(CALIBRE_LIBRARY)
+        up = os.path.dirname(up) if os.path.dirname(up) != up else ""
+    if _books_inside(v, _my_books(quick=True)[0]):
+        raise ValueError(CALIBRE_NO)
+    if v not in read_json("calibre_sent.json", {}):  # in one already used, they are copies waiting for calibre
+        with contextlib.suppress(OSError), os.scandir(v) as found:
+            if any(e.name.rsplit(".", 1)[-1].lower() in library.READABLE and e.is_file() for e in found):
+                raise ValueError(CALIBRE_NOT_EMPTY)
+
+
+def _books_inside(folder, books):
+    """Is some of those books in there? By folders, that are far fewer: following each path takes time."""
+    return any(library.contains(folder, x) for x in {os.path.dirname(b["ruta"]) for b in books if b["ruta"]})
 
 
 def _calibre_ids(x):
@@ -2258,13 +2283,14 @@ def give_to_calibre():
     def pending(books):
         return [x for x in books if x["motivo"] in ("quiero", "reglas") and x.get("existe", True) and x.get("progreso", 1) >= 1
                 and not ids & _calibre_ids(x)]
-    new = pending(_my_books(quick=True)[0])
+    books = _my_books(quick=True)[0]
+    if _books_inside(folder, books):  # also extras, donated and the ones already copied: calibre deletes them all the same
+        _CALIBRE["error"] = "inside"
+        return 0
+    new = pending(books)
     if any(x["id"] not in _CALIBRE["read"] and not ((x["libro"] or {}).get("titulo") and x["formato"]) for x in new):
         new = pending(my_books()[0])  # with its title and format, that may need to open the file or ask the catalog
         _CALIBRE["read"].update(x["id"] for x in new)
-    if any(library.contains(folder, x["ruta"]) for x in new):
-        _CALIBRE["error"] = "inside"  # your books are there: a copy next to them would not protect them
-        return 0
     n, saved, error = 0, time.time(), ""
     try:
         for x in new:
@@ -2278,7 +2304,7 @@ def give_to_calibre():
             try:
                 with _RENAMING["lock"]:  # it may be getting its readable name right now
                     library.copy_book(x["ruta"], folder, readable_name(x["libro"], x["formato"]) or
-                                      os.path.splitext(x["archivo"])[0] + "." + x["formato"])
+                                      (_clean(os.path.splitext(x["archivo"])[0]) or x["id"]) + "." + x["formato"])
             except OSError as e:
                 if not isinstance(e, FileNotFoundError):  # that one was renamed a moment ago: next time
                     error = "write"
@@ -2294,6 +2320,13 @@ def give_to_calibre():
             save_json("calibre_sent.json", sent)
     _CALIBRE["error"] = error
     return n
+
+
+def calibre_status():
+    """For Settings. "problem" and not "error": the page takes any answer with "error" as a request that failed."""
+    folder = config()["calibre_folder"]
+    return {"folder": folder, "problem": _CALIBRE["error"] if folder else "",
+            "books": (read_json("calibre_sent.json", {}).get(folder) or {}).get("books", 0)}
 
 
 def _follow_calibre():
@@ -2598,9 +2631,7 @@ class Local(BaseHTTPRequestHandler):
                     c[k] = "•••" if c.get(k) else ""
                 return self.respond(c)
             if u.path == "/api/calibre":
-                folder = config()["calibre_folder"]
-                return self.respond({"folder": folder, "error": _CALIBRE["error"] if folder else "",
-                                     "books": (read_json("calibre_sent.json", {}).get(folder) or {}).get("books", 0)})
+                return self.respond(calibre_status())
             if u.path == "/api/update":
                 return self.respond(check_update(bool(urllib.parse.parse_qs(u.query).get("now"))))
             if u.path == "/api/tarea":
@@ -2797,6 +2828,7 @@ class Local(BaseHTTPRequestHandler):
                 c["donate_skip"] = donate_skip(c.get("donate_skip"))
                 c["calibre_folder"] = calibre_folder(c["calibre_folder"], c)
                 if c["calibre_folder"] and c["calibre_folder"] != config()["calibre_folder"]:
+                    check_calibre_folder(c["calibre_folder"])
                     _check_folder(c["calibre_folder"])
                     _CALIBRE["error"] = ""
                 save_json("config.json", c)

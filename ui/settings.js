@@ -7,12 +7,12 @@ async function cargarAjustes() {
   CAMPOS.forEach(k => $("#c-" + k).value = c[k] || "");
   $("#c-donar_gb").value = c.donar_gb || "";
   CASILLAS.forEach(k => $("#c-" + k).checked = c[k] !== false);
-  await revisarMetodo(); verSeccionQbit(); verFondo(); calibreNow(); sucio(false);
+  calibreNow(); await revisarMetodo(); verSeccionQbit(); verFondo(); sucio(false);
 }
 async function calibreNow() {
   const c = await api("/api/calibre").catch(() => null), p = $("#cal-now"); if (!c) return;
   p.classList.toggle("oculto", !c.folder);
-  p.innerHTML = !c.folder ? "" : c.error ? estado("mal", t("cal.e." + c.error)) : c.books ? estado("ok", tn("cal.n", c.books)) : estado("gris", t("cal.wait"));
+  p.innerHTML = !c.folder ? "" : c.problem ? estado("mal", t("cal.e." + c.problem)) : c.books ? estado("ok", tn("cal.n", c.books)) : estado("gris", t("cal.wait"));
 }
 // la barra de abajo avisa cuando hay cambios sin guardar
 const CAMPOS_AJ = () => [...CAMPOS, ...CASILLAS, "donar_gb"].map(k => "#c-" + k).join(",");

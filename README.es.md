@@ -144,9 +144,9 @@ anterior: la primera vez que lo abres se pone al día.
 ### 📖 Calibre
 
 En **Ajustes → Carpeta para Calibre**, elige una carpeta vacía. La app deja ahí, una sola vez, una copia de cada libro
-terminado que pediste. En las preferencias de Calibre elige esa misma carpeta para añadir libros automáticamente: Calibre
-borra lo que toma de ella, pero solo toma la copia, y tú sigues compartiendo el original. Nunca le des a Calibre tu
-carpeta de descargas.
+terminado que pediste. En Calibre elige esa misma carpeta en *Preferencias → Añadir libros → Adición automática*, acepta
+su aviso, y cierra y abre Calibre. Borra lo que toma de esa carpeta, pero solo toma la copia, y tú sigues compartiendo el
+original. Nunca le des a Calibre tu carpeta de descargas.
 
 ### 🐳 Docker
 

@@ -75,6 +75,13 @@ class CalibreTest(unittest.TestCase):
         os.rmdir(self.out)
         self.assertEqual((lastshelf.give_to_calibre(), lastshelf._CALIBRE["error"], os.path.exists(self.out)), (0, "missing", False))
 
+    def test_the_page_gets_the_problem(self):
+        """The page throws away an answer with "error" in it, so the reason was never shown."""
+        self.book(A)
+        os.rmdir(self.out)
+        lastshelf.give_to_calibre()
+        self.assertEqual(lastshelf.calibre_status(), {"folder": self.out, "problem": "missing", "books": 0})
+
     def test_a_copy_that_fails_leaves_nothing_behind(self):
         self.book(A)
         with patch("lastshelf_library.os.replace", side_effect=PermissionError):
@@ -92,10 +99,50 @@ class CalibreTest(unittest.TestCase):
         self.assertEqual(lastshelf.calibre_folder(inside, lastshelf.config()), inside)
         self.assertEqual(lastshelf.calibre_folder("  ", lastshelf.config()), "")
 
+    def test_a_folder_that_calibre_would_not_take_or_would_empty_is_refused(self):
+        root = os.path.dirname(self.books)
+        shelf = os.path.join(root, "Calibre Library")
+        os.makedirs(os.path.join(shelf, "Author", "Book"))
+        with open(os.path.join(shelf, "metadata.db"), "w"):
+            pass
+        full = os.path.join(root, "my things")
+        os.mkdir(full)
+        with open(os.path.join(full, "letter.pdf"), "w"):
+            pass
+        self.book(A, why="extra")  # an extra counts too: calibre deletes it all the same
+        for bad, why in ((shelf, lastshelf.CALIBRE_LIBRARY), (os.path.join(shelf, "Author", "Book"), lastshelf.CALIBRE_LIBRARY),
+                         (full, lastshelf.CALIBRE_NOT_EMPTY), (os.path.join(root, "_new"), lastshelf.CALIBRE_NAME),
+                         (os.path.join(root, ".new"), lastshelf.CALIBRE_NAME), (self.books, lastshelf.CALIBRE_NO)):
+            with self.subTest(bad=bad), self.assertRaises(ValueError) as e:
+                lastshelf.check_calibre_folder(bad)
+            self.assertEqual(str(e.exception), why)
+        lastshelf.check_calibre_folder(self.out)
+        lastshelf.check_calibre_folder(os.path.join(root, "not there yet"))
+        lastshelf.save_json("calibre_sent.json", {full: {"books": 1, "ids": [A]}})  # copies that calibre did not take yet
+        lastshelf.check_calibre_folder(full)
+
+    def test_names_that_calibre_skips_or_that_do_not_fit(self):
+        """calibre never takes a file that starts with a dot, and a name of 250 letters has no room for ".partial"."""
+        self.book(A, libro=None, archivo="n" * 250 + ".epub")
+        self.book(B, libro=None, archivo=".hidden.epub")
+        self.assertEqual((lastshelf.give_to_calibre(), lastshelf._CALIBRE["error"]), (2, ""))
+        self.assertIn("hidden.epub", os.listdir(self.out))
+
+    @unittest.skipUnless(os.name == "nt", "the limit of 259 letters is from Windows")
+    def test_a_deep_folder_gets_shorter_names(self):
+        deep = os.path.join(self.out, "d" * 60)
+        os.mkdir(deep)
+        copies = [lastshelf.library.copy_book(self.book(A)["ruta"], deep, "word " * 38 + ".epub") for _ in range(2)]
+        self.assertTrue(all(len(x) + len(".partial") < 260 and os.path.exists(x) for x in copies))
+        self.assertEqual(len(set(copies)), 2)
+
     def test_books_found_inside_the_folder_stop_everything(self):
         self.book(A)
-        self.book(B, ruta=os.path.join(self.out, "b.epub"))
-        self.assertEqual((lastshelf.give_to_calibre(), lastshelf._CALIBRE["error"]), (0, "inside"))
+        for why in ("quiero", "extra", "donado"):
+            with self.subTest(why=why):
+                other = self.book(B, why=why, ruta=os.path.join(self.out, "b.epub"))
+                self.assertEqual((lastshelf.give_to_calibre(), lastshelf._CALIBRE["error"]), (0, "inside"))
+                self.list.remove(other)
 
     def test_the_copies_are_not_listed_as_books_of_your_folders(self):
         inside = os.path.join(self.books, "for calibre")
