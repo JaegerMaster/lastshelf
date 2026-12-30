@@ -76,7 +76,8 @@ Eliges un apodo y te llevas un token: **sin correo ni contraseña.** Foro en
 ### 🔒 Tuyo y privado
 Tus listas y ajustes se guardan en tu computadora: el catálogo recibe tus reglas y listas solo para armar un plan, y
 no las guarda. Sin cuentas, sin rastreo, sin anuncios. Las estadísticas
-anónimas vienen apagadas; tú decides si las enciendes en Ajustes. Para ponerles título y portada, el programa le pregunta
+anónimas vienen apagadas; tú decides si las enciendes en Ajustes; con ellas encendidas también cuentan los torrents de la
+biblioteca que ya compartías en qBittorrent por tu cuenta. Se reconocen en tu computadora y lo demás nunca se manda. Para ponerles título y portada, el programa le pregunta
 al catálogo por tus archivos usando su huella.
 Español, English y Português; modo claro y oscuro.
 

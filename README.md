@@ -76,7 +76,8 @@ Pick a nickname and get a token: **no email, no password.** Forum at
 Your lists and settings are kept on your computer: the catalog gets your rules and lists only to make a plan, and
 does not save them. **Donate space**
 tells the server which torrents Last Shelf handles, never the rest of your qBittorrent. No accounts, no tracking, no ads. Anonymous stats are off
-until you turn them on in Settings. To show titles and covers, the app asks the catalog about your files by hash.
+until you turn them on in Settings; with them on, the torrents of the library that you already shared in qBittorrent by
+yourself count too. They are recognised on your computer, and the rest is never sent. To show titles and covers, the app asks the catalog about your files by hash.
 English, Español and Português; light and dark.
 
 </td>

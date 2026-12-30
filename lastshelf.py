@@ -1245,6 +1245,7 @@ def task_donate(t, gb):
     in_qbit = json.loads(qb.get("/api/v2/torrents/info")) if qb else []
     ours = {(c["categoria"] or "lastshelf") + suf for suf in ("", DONATED, "-donado")}
     have = [x["hash"].lower() for x in in_qbit if x.get("category") in ours]
+    have += [x["hash"].lower() for x in _no_error(_outside_to_count, qb) or ()]  # with the stats on: so as not to get them again
     mine_too = {x["hash"].lower() for x in in_qbit}
     kept = _kept_blocks()
     already = sum(x["size"] for x in json.loads(qb.get(f"/api/v2/torrents/info?category={urllib.parse.quote(cat)}"))) if qb else 0
@@ -1471,6 +1472,13 @@ def my_pieces():
                               "rangos": ranges, "via": "qbittorrent", "subido": int(t.get("uploaded") or 0), "ruta": ""}
             if not _MY_PIECES["listo"] and time.time() - shown > 1:
                 _MY_PIECES["partial"], shown = _with_sizes(out), time.time()
+        for t in qb_outside(qb) if qb else ():
+            h = t["hash"].lower()
+            with contextlib.suppress(Exception):
+                total, piece, ranges = qb_pieces(qb, t)
+                if ranges and h not in out:
+                    out[h] = {"btih": h, "nombre": t.get("name") or h, "total": total, "pieza": piece, "rangos": ranges, "via": "qbittorrent",
+                              "subido": int(t.get("uploaded") or 0), "ruta": t["_path"], "outside": True, "exact": t["_exact"]}
     except Exception:  # noqa: BLE001 - qBittorrent is off: only what the engine has
         pass
     save_qb_cache()
@@ -1483,7 +1491,7 @@ _MAP = {"by_name": {}, "next": 0, "lock": threading.Lock()}
 
 
 def _map_by_name():
-    """{torrent name: [(collection, seeders)]} from the public map. It is one file, the same for everyone, so asking for
+    """{torrent name: [(collection, seeders, GB, place in the map)]} from the public map. It is one file, the same for everyone, so asking for
     it does not tell the server which torrents are yours. Without the community token, for the same reason."""
     with _MAP["lock"]:
         if time.time() >= _MAP["next"]:
@@ -1491,8 +1499,8 @@ def _map_by_name():
             with contextlib.suppress(RuntimeError, LookupError, TypeError, ValueError, AttributeError):
                 d, by_name = ask_server("/api/c/map", timeout=30), {}
                 for group in d["grupos"]:
-                    for cell in d["celdas"][group[1]:group[1] + group[2]]:
-                        by_name.setdefault(cell[4], []).append((group[0].rsplit("/", 1)[-1], cell[0]))
+                    for i, cell in enumerate(d["celdas"][group[1]:group[1] + group[2]], group[1]):
+                        by_name.setdefault(cell[4], []).append((group[0].rsplit("/", 1)[-1], cell[0], cell[1], i))
                 _MAP.update(by_name=by_name, next=time.time() + 6 * 3600)
         return _MAP["by_name"]
 
@@ -1512,18 +1520,93 @@ def my_seeders():
     qBittorrent gives the name inside the torrent, often another one: those are found by the path that the plan or the
     donation gave. "ask": the ones left, to be asked one by one. That tells the server that you have them, so only if
     you turned on sharing the stats, that already say it."""
-    paths = {k.split(":")[0]: v["ruta"] for k, v in _kept_blocks().items() if v.get("ruta")}
-    paths.update({x["btih"].lower(): x["ruta"] for x in (read_json("plan.json", None) or {}).get("torrents") or [] if x.get("btih") and x.get("ruta")})
+    paths = _known_paths()
     found, data = {}, _MY_PIECES["datos"] if _MY_PIECES["listo"] else _engine_pieces()
     for x in data:
         found[x["btih"]] = _seeders_on_map(x["nombre"], x["ruta"] or paths.get(x["btih"]) or "")
     ask = config().get("estadisticas_anonimas", False)
-    return {"seeders": found, "ask": [h for h, n in found.items() if n is None][:40] if ask else []}
+    sure = {x["btih"] for x in data if not x.get("outside") or x["exact"]}  # the server is never asked about others
+    return {"seeders": found, "ask": [h for h, n in found.items() if n is None and h in sure][:40] if ask else []}
+
+
+def _known_paths():
+    """{btih: path in the catalog} of the torrents of the plan and of the ones you lent space to."""
+    paths = {k.split(":")[0]: v["ruta"] for k, v in _kept_blocks().items() if v.get("ruta")}
+    paths.update({x["btih"].lower(): x["ruta"] for x in (read_json("plan.json", None) or {}).get("torrents") or [] if x.get("btih") and x.get("ruta")})
+    return paths
+
+
+# ------------------------------------------------- what you already shared in qBittorrent before Last Shelf
+# Only read, never changed. Your qBittorrent can have anything, so the server is not told about it: the torrents of the
+# library are recognised on this computer, and with the stats off nothing about them is sent.
+
+_OUTSIDE = {"t": 0, "ts": [], "lock": threading.Lock()}
+_STOPPED = re.compile(r"paused|stopped|error|missing|meta|checking|unknown", re.I)
+
+
+def qb_outside(qb):
+    """The torrents of the library that qBittorrent shares outside our categories. "_exact": its id is the one of the
+    catalog. If not, it has the same name and the same size as only one torrent of the public map."""
+    with _OUTSIDE["lock"]:
+        if time.time() - _OUTSIDE["t"] < 300:
+            return _OUTSIDE["ts"]
+        c, out = config(), []
+        cat, m = c["categoria"] or "lastshelf", _ENGINE["m"]
+        ours = {cat, cat + DONATED, cat + "-donado"}
+        paths, sure = _known_paths(), read_json("outside.json", {})
+        for t in json.loads(qb.get("/api/v2/torrents/info")):
+            h = str(t.get("hash") or "").lower()
+            if t.get("category") in ours or _STOPPED.search(t.get("state") or "") or not t.get("completed") or m and h in m.jobs:
+                continue
+            path = sure.get(h)
+            if path is None:
+                path = paths.get(h)
+            if path == "":  # its name and size are the ones of another torrent
+                continue
+            t.update(_donado=False, _whole=True, _exact=bool(path), _path=path or "", _place=None)
+            if not path:
+                name = re.sub(r"\.torrent$", "", t.get("name") or "")
+                same = _map_by_name().get(re.sub(r"^annas_archive_(data|meta)__aacid__", "", name)) or []
+                size = int(t.get("total_size") or 0) / 1e9
+                same = [f for f in same if size > 0.05 and abs(size - f[2]) < 0.006]  # the map has two decimals
+                if len(same) != 1:
+                    continue
+                t["_place"] = same[0][3]
+            out.append(t)
+        _OUTSIDE.update(t=time.time(), ts=out)
+        return out
+
+
+def _confirm_outside(qb):
+    """Only with the stats on. The map says which torrent is in each place: with it, the id of yours is compared here.
+    The server is asked for a place of its own map, never for an id of your qBittorrent."""
+    sure, new = read_json("outside.json", {}), 0
+    for t in qb_outside(qb):
+        if t["_exact"] or new >= 40:
+            continue
+        r = ask_server(f"/api/c/map/{t['_place']}", timeout=30)
+        name = str(r.get("ruta") or "").rsplit("/", 1)[-1]
+        if re.sub(r"\.torrent$|^annas_archive_(data|meta)__aacid__", "", name) != re.sub(r"\.torrent$|^annas_archive_(data|meta)__aacid__", "", t["name"]):
+            _MAP["next"] = 0  # the map has changed since: with the new one, the next time
+            break
+        sure[t["hash"].lower()] = r["ruta"] if str(r.get("btih")).lower() == t["hash"].lower() else ""
+        new += 1
+        time.sleep(0.2)
+    if new:
+        save_json("outside.json", sure)
+        _OUTSIDE["t"] = 0
+
+
+def _outside_to_count(qb):
+    """The ones that count in what you share: with the stats on, and only the ones whose id is the one of the catalog."""
+    if not qb or not config().get("estadisticas_anonimas", False):
+        return []
+    return [t for t in qb_outside(qb) if t["_exact"]]
 
 
 def _report_pieces(inst):
     """Sends the map of the website which pieces you keep (anonymous; with your nickname only if you turned it on)."""
-    data = my_pieces()
+    data = [x for x in my_pieces() if not x.get("outside") or x["exact"]]
     community("/api/c/pieces", {"instalacion": inst, "mostrar_apodo": bool(config().get("apodo_en_mapa")),
                                 "torrents": [[x["btih"], x["total"], x["rangos"]] for x in data]})
 
@@ -3612,7 +3695,7 @@ def _how_much_we_share():
     qb, ours = qbit_to_read(), _from_engine()
     if qb is None:
         return {"books": sum(x[1] for x in ours), "bytes": sum(x[2] for x in ours), "torrents": len(ours)}
-    ts, books = qb_torrents(qb), 0
+    ts, books = qb_torrents(qb) + _outside_to_count(qb), 0
     for t in ts:
         with contextlib.suppress(Exception):
             books += qb_whole(qb, t)["ready"] if t["_whole"] else sum(1 for f in qb_files(qb, t) if f.get("priority", 0) > 0 and f.get("progress", 0) >= 1)
@@ -3691,7 +3774,7 @@ def _guardian_beat():
     if not _community_token() or not community("/api/c/me").get("ranking"):
         return
     qb = qbit_to_read()
-    ts = [{"hash": h, "completed": n} for h, _, n in _from_engine()] + (qb_torrents(qb) if qb else [])
+    ts = [{"hash": h, "completed": n} for h, _, n in _from_engine()] + (qb_torrents(qb) + _outside_to_count(qb) if qb else [])
     # of a whole torrent, the finished files that are on this computer: its pieces are already checked
     books = len(_MY.get("verificados") or ()) + sum(x["_books"] for x in _MY.get("whole") or ()
                                                      if x["_books"] and os.path.exists(x["_root"] or x["_base"]))
@@ -3710,6 +3793,7 @@ def _beats():
                     inst = {"id": secrets.token_hex(16)}
                     save_json("instalacion.json", inst)
                 # each notice on its own: if one fails, the others are sent anyway
+                _no_error(lambda: _confirm_outside(qbit_to_read()))
                 _no_error(lambda: ask_server("/api/heartbeat", dict(_how_much_we_share(), id=inst["id"], version=VERSION), timeout=30))
                 _send_verified(inst["id"])
                 _send_covers()

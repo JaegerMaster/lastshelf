@@ -41,6 +41,8 @@ async function pintarGuardo() {
     return;
   }
   GU_XS = xs; pintarTablaGuardo();
+  const outside = xs.filter(x => x.outside);  // what you shared in qBittorrent by yourself
+  $("#gu-yours").textContent = outside.length ? tn("gu.yours.n", outside.length) + " " + t("gu.yours.p") + " " + t(manda ? "gu.yours.on" : "gu.yours.off") : "";
   // today's seeders of your torrents: how much what you keep helps. The app matches them to the public map by itself;
   // the few that it can't are asked one by one, only if you share the stats
   const mine = await api("/api/my-seeders").catch(() => ({seeders: {}, ask: []}));
@@ -66,12 +68,12 @@ function pintarTablaGuardo() {
   tablaOrdenable({id: "gu-lista", nombre: t("gu.c.torrents"), limite: 10, clave: x => x.btih, filas: GU_XS,
     porDefecto: (a, b) => (SE_GU[a.btih] ?? 99) - (SE_GU[b.btih] ?? 99),  // los más raros primero
     cols: [
-      {k: "n", titulo: t("gu.th1"), orden: x => norm(nombreCorto(x.nombre)), html: x => `<span class="corta" title="${esc(x.nombre)}">${esc(nombreCorto(x.nombre))}</span><div class="gris peq">${esc(coleccion(x.nombre) || "")} · ${esc(x.via === "motor" ? t("gu.motor") : "qBittorrent")}</div>`},
+      {k: "n", titulo: t("gu.th1"), orden: x => norm(nombreCorto(x.nombre)), html: x => `<span class="corta" title="${esc(x.nombre)}">${esc(nombreCorto(x.nombre))}</span><div class="gris peq">${esc(coleccion(x.nombre) || "")} · ${esc(x.via === "motor" ? t("gu.motor") : "qBittorrent")}${x.outside ? ` <span class="chip verde" title="${esc(t("gu.yours.p"))}">${esc(t("gu.yours"))}</span>` : ""}</div>`},
       {k: "p", titulo: t("gu.th3"), clase: "gu-celda", orden: x => x.tiene / (x.total || 1), html: x => `${franja(x)}<div class="gris peq num">${esc(t("gu.pie", {n: miles(x.tiene), t: miles(x.total), p: pct(x.tiene, x.total), b: humanoE(x.bytes)}))}</div>`},
       {k: "b", titulo: t("gu.th4"), num: true, orden: x => x.bytes, html: x => esc(humanoE(x.bytes))},
       {k: "u", titulo: t("p.gu.subido"), num: true, orden: x => x.subido || 0, html: x => esc(humanoE(x.subido || 0))},
       {k: "s", titulo: t("ficha.seeders"), orden: x => SE_GU[x.btih] ?? 99, html: x => x.btih in SE_GU ? riesgoGuardo(SE_GU[x.btih]) : `<span class="gris">…</span>`},
-      {k: "m", titulo: "", html: x => `<a class="ib" href="${esc(enlaceMapa(x))}" target="_blank" rel="noopener" title="${esc(t("gu.ver"))}" aria-label="${esc(t("gu.ver"))}">${ico("map")}</a>`},
+      {k: "m", titulo: "", html: x => x.outside && !x.exact ? "" : `<a class="ib" href="${esc(enlaceMapa(x))}" target="_blank" rel="noopener" title="${esc(t("gu.ver"))}" aria-label="${esc(t("gu.ver"))}">${ico("map")}</a>`},
     ]});
 }
 // la «?» de ayuda dentro de una casilla solo muestra la ayuda: no marca ni desmarca la casilla
