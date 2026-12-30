@@ -9,7 +9,7 @@ async function revisarMetodo() {
   METODO = m;
   const propio = m.activo === "engine";
   localStorage.setItem("metodo", m.activo);
-  if (propio !== MOTOR_PROPIO) { MOTOR_PROPIO = propio; traducirPagina(); if (!ultimaBusqueda) pintarInicio(); }
+  if (propio !== MOTOR_PROPIO) { MOTOR_PROPIO = propio; traducirPagina(); if (!SEARCHES) pintarInicio(); }
   pintarQbit();
   return m;
 }
@@ -117,7 +117,7 @@ async function iniciar() {
   document.title = INFO.nombre || "The Last Shelf";
   { const m = document.title.match(/^(.*?)\s*\((.+)\)$/);  // «Nombre (muestra)» -> nombre + etiqueta pequeña
     $("#nombre").innerHTML = m ? `${esc(m[1])}<small>${esc(m[2])}</small>` : esc(document.title); }
-  pintarEstado();
+  pintarEstado(); paintDamaged();
   if (INFO.servidor_ok === false) $("#resultados").innerHTML = `<div class="vacio">${esc(t("sin_servidor"))}<br><span class="peq">${esc(INFO.servidor_error || "")}</span><br><a href="#settings">${esc(t("revisar_ajustes"))}</a></div>`;
   if (INFO.local) LISTAS = await api("/api/lists").catch(() => LISTAS);
   ir();
@@ -128,6 +128,13 @@ async function iniciar() {
     else await revisarMetodo();
     if (!localStorage.getItem("bienvenida_vista") && !$(".get-list")) abrirBienvenida();
   }
+}
+/** A file of the app was damaged (a power cut, a full disk): which one, and whether a copy could be used. */
+function paintDamaged() {
+  const bar = $("#damaged-bar"), list = INFO.damaged || [];
+  bar.classList.toggle("oculto", !list.length);
+  bar.querySelector("span").textContent = list.map(x => t(x.recovered ? "damaged.back" : "damaged.lost", {f: t("damaged." + x.file), b: x.kept})).join(" ");
+  bar.querySelector("button").onclick = async () => { INFO.damaged = []; paintDamaged(); api("/api/damaged", {}).catch(() => {}); };
 }
 /* cabecera en una fila si cabe; si no, el menú pasa a una fila propia debajo (depende del idioma, la pastilla y la velocidad) */
 function ajustarBarra() {

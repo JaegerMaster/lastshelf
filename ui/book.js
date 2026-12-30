@@ -14,10 +14,13 @@ async function seedersToday(torrents) {
     document.querySelectorAll("#ficha [data-sembrar]").forEach(e => { if (e.dataset.ruta === x.ruta) e.dataset.seeders = n; });
   }
 }
+let BOOKS_ASKED = 0;  // the same as in the search: only the last book you opened is painted
 async function verLibro(md5) {
+  const turn = ++BOOKS_ASKED;
   $("#ficha").innerHTML = cargandoHtml("cargando");
   try {
     const l = await api("/api/book/" + md5), d = l.detalles || {};
+    if (turn !== BOOKS_ASKED) return;
     l.nombre_original = d.original_filename_best || "";
     if (INFO.local && /^[0-9a-f]{32}$/.test(l.md5 || "")) l._local = "/api/my-cover/" + l.md5;  // si lo tienes: la portada grande del propio archivo
     const fila = (k, v) => v && String(v).trim() ? `<dt>${esc(t(k))}</dt><dd>${v}</dd>` : "";
@@ -54,7 +57,11 @@ async function verLibro(md5) {
       </div><div>${tapa(l)}</div></div>`;
     document.querySelectorAll("#ficha .sec").forEach(aplicarPlegado);
     pintarComunidad(l.md5); marcarSembrados(); seedersToday(l.torrents || []);
-  } catch (e) { $("#ficha").innerHTML = `<div class="vacio">${esc(e.message)}</div>`; }
+  } catch (e) {
+    if (turn !== BOOKS_ASKED) return;
+    $("#ficha").innerHTML = `<div class="vacio">${esc(e.message)}<div class="fila"><button class="btn" type="button" data-again>${esc(t("again"))}</button></div></div>`;
+    $("#ficha [data-again]").onclick = () => verLibro(md5);
+  }
 }
 
 

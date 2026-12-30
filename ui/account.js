@@ -31,13 +31,24 @@ async function pintarCuentaAjustes() {
     </details>`);
   aplicarPlegado(caja);
 }
+/** The key is the only way back to a nickname, and it is kept nowhere else: it is shown before it is deleted. */
+function leaveCommunity(after) {
+  const v = ventana(`<h2>${esc(t("leave.t"))}</h2><p class="dialogo-texto">${esc(t("leave.p"))}</p>
+    <div class="fila"><code class="mono peq" style="word-break:break-all;flex:1;user-select:all">${esc(YO.token || "")}</code><button class="btn" type="button" data-copy>${esc(t("com.copiar"))}</button></div>
+    <div class="modal-pie"><button class="btn pri" type="button" data-cerrar>${esc(t("kit.cancelar"))}</button><button class="btn" type="button" data-leave>${esc(t("leave.do"))}</button></div>`);
+  v.querySelector("[data-copy]").onclick = async e => {
+    const b = e.currentTarget;
+    try { await navigator.clipboard.writeText(YO.token); b.textContent = t("com.copiado"); } catch { getSelection().selectAllChildren(v.querySelector("code")); }
+  };
+  v.querySelector("[data-leave]").onclick = async () => { v.cerrar(); try { await api("/api/community/leave", {}); after(); } catch (e) { aviso(e.message); } };
+}
 document.addEventListener("click", async ev => {
   const caja = $("#aj-com"); if (!caja || !caja.contains(ev.target)) return;
   const id = ev.target.id;
   const hacer = async (fn, ok) => { try { await fn(); if (ok) aviso(ok); pintarCuentaAjustes(); } catch (e) { aviso(e.message); } };
   if (id === "aj-com-crear") return hacer(() => api("/api/community/join", {apodo: $("#aj-com-apodo").value.trim()}), t("com.hola"));
   if (id === "aj-com-usar") return hacer(() => api("/api/community/token", {token: $("#aj-com-token").value.trim()}), t("com.hola"));
-  if (id === "aj-com-salir") return hacer(() => api("/api/community/leave", {}));
+  if (id === "aj-com-salir") return leaveCommunity(pintarCuentaAjustes);
   if (id === "aj-com-ver") return $("#aj-com-tk").classList.toggle("oculto");
   if (id === "aj-com-copiar") { try { await navigator.clipboard.writeText(YO.token); aviso(t("com.copiado")); } catch (_) {} }
 });
@@ -55,7 +66,7 @@ document.addEventListener("click", async ev => {
   const hacer = async (fn, ok) => { try { await fn(); if (ok) aviso(ok); pintarComunidad(md5); } catch (e) { aviso(e.message); } };
   if (el.id === "com-crear") return hacer(() => api("/api/community/join", {apodo: $("#com-apodo").value.trim()}), t("com.hola"));
   if (el.id === "com-usar") return hacer(() => api("/api/community/token", {token: $("#com-token").value.trim()}), t("com.hola"));
-  if (el.id === "com-salir") return hacer(() => api("/api/community/leave", {}));
+  if (el.id === "com-salir") return leaveCommunity(() => pintarComunidad(md5));
   if (el.id === "com-ver-token") return $("#com-token-caja").classList.toggle("oculto");
   if (el.id === "com-copiar") { try { await navigator.clipboard.writeText(YO.token); aviso(t("com.copiado")); } catch (_) {} return; }
   if (el.id === "com-publicar") {

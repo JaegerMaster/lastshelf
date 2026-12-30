@@ -1,6 +1,7 @@
 /* otras páginas */
 .intro{margin:0 0 16px;max-width:760px}
 .regla{border:1px solid var(--linea);border-radius:8px;padding:10px 12px;margin:8px 0;background:var(--raya)}
+.cond input.wrong{border-color:#dc2626;outline:1px solid #dc2626}
 .cond{display:grid;grid-template-columns:200px 1fr 30px;gap:6px;margin:5px 0}
 .x{border:0;background:none;color:var(--tenue);cursor:pointer;font-size:20px;line-height:1;border-radius:6px;padding:0 4px}
 .x:hover{color:var(--rojo);background:var(--rojo-claro)}

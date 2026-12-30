@@ -66,6 +66,11 @@ def plan_books(plan, wanted):
     return books
 
 
+def says_something(rule):
+    """False for a rule without any condition: it would be true for every book of the catalog."""
+    return bool(rule) and (not isinstance(rule, dict) or any(v not in (None, "", []) for k, v in rule.items() if not k.startswith("_")))
+
+
 class Stopped(Exception):
     """You pressed Stop: the task ends there, and it is not an error."""
 
@@ -89,7 +94,7 @@ class Plans:
         """Your rules + your lists: 'quiero' (want) goes to 'siempre' (always), 'no_quiero' to 'excluir' (exclude)."""
         r = self._read_json("reglas.json", {"incluir": [], "excluir": [], "siempre": []})
         lists = self._read_json("listas.json", {"quiero": {}, "no_quiero": {}})
-        r = {k: [x for x in (r.get(k) or []) if x] for k in ("incluir", "excluir", "siempre")}
+        r = {k: [x for x in (r.get(k) or []) if says_something(x)] for k in ("incluir", "excluir", "siempre")}
         if lists.get("quiero"):
             r["siempre"].append({"md5": sorted(lists["quiero"])})
         if lists.get("no_quiero"):

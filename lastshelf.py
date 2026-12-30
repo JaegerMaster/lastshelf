@@ -39,7 +39,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import lastshelf_library as library  # noqa: E402
 import lastshelf_nucleo as core  # noqa: E402
-from lastshelf_plans import Plans, Stopped  # noqa: E402
+from lastshelf_plans import Plans, Stopped, says_something  # noqa: E402
 import lastshelf_reader as reader  # noqa: E402
 
 # LastShelf.exe (see windows/): your data goes next to the exe. RUNTIME says which Python and libraries it carries;
@@ -115,19 +115,82 @@ def migrate_data():
                 os.rename(a, b)
 
 
-def read_json(n, default):
+# What you decided and nobody can give back: the version before is kept next to each one (.bak), and one that is
+# damaged is put aside (.bad) instead of being written over.
+PRECIOUS = {"listas.json": dict, "reglas.json": dict, "carpetas.json": list, "config.json": dict, "comunidad.json": dict}
+_WRITING = threading.RLock()  # two tasks can save the same file at once, and they share its temporary name
+
+
+def _load(path, kind=None):
+    """The JSON of a file. FileNotFoundError if there is none, ValueError if it is damaged or it is not a "kind"."""
+    for attempt in range(20):
+        try:
+            with open(path, encoding="utf-8") as fh:
+                obj = json.load(fh)
+            break
+        except PermissionError:  # Windows, while another program looks at it
+            if not kind or attempt == 19:
+                raise
+            time.sleep(0.05)
+    if kind and not isinstance(obj, kind):
+        raise ValueError("not what this file has to have")
+    return obj
+
+
+def _repair(n, default):
+    """A precious file cannot be read: it is put aside, and the copy of the version before takes its place."""
+    path = data_path(n)
+    with _WRITING:
+        try:
+            return _load(path, PRECIOUS[n])  # another request has just repaired it
+        except FileNotFoundError:
+            return default
+        except ValueError:
+            pass
+        try:
+            back = _load(path + ".bak", PRECIOUS[n])
+        except (OSError, ValueError):
+            back = None
+        kept = f"{os.path.basename(path)}.bad-{time.strftime('%Y%m%d-%H%M%S')}-{time.time_ns() % 10 ** 6}"
+        os.replace(path, os.path.join(DATA, kept))
+        if back is not None:
+            shutil.copyfile(path + ".bak", path)
+        save_json("damaged.json", read_json("damaged.json", []) + [
+            {"file": os.path.basename(path).split(".")[0], "kept": kept, "recovered": back is not None}])
+        return default if back is None else back
+
+
+def _keep_before(path, kind):
+    """The version that is about to be replaced becomes the .bak, only if it is whole."""
     try:
-        with open(data_path(n), encoding="utf-8") as fh:
-            obj = json.load(fh)
-    except (OSError, ValueError):
+        with open(path, "rb") as fh:
+            raw = fh.read()
+        if raw.strip()[:1] + raw.strip()[-1:] == (b"[]" if kind is list else b"{}"):
+            with open(path + ".bak.tmp", "wb") as fh:
+                fh.write(raw)
+            os.replace(path + ".bak.tmp", path + ".bak")
+    except OSError:
+        pass  # a copy that cannot be made does not stop you from saving
+
+
+def read_json(n, default):
+    kind = PRECIOUS.get(n)
+    try:
+        obj = _load(data_path(n), kind)
+    except FileNotFoundError:
         return default
+    except OSError:
+        if kind and n != "config.json":  # taking it as empty would write over it at the next change
+            raise RuntimeError(f"No puedo leer {data_path(n)}")
+        return default
+    except ValueError:
+        if not kind:
+            return default
+        obj = _repair(n, default)
     if n in KEYS and isinstance(obj, dict):
         inv = {v: k for k, v in KEYS[n].items()}
         obj = {inv.get(k, k): v for k, v in obj.items()}
     return obj
-
-
-_WRITING = threading.Lock()  # two tasks can save the same file at once, and they share its temporary name
 
 
 def json_steps(obj, step=1000):
@@ -175,6 +238,11 @@ def save_json(n, obj, small=False):
                     fh.write(piece)
             else:
                 json.dump(obj, fh, ensure_ascii=False, indent=1)
+            if n in PRECIOUS:  # on the disk before it takes the place of the good one
+                fh.flush()
+                os.fsync(fh.fileno())
+        if n in PRECIOUS:
+            _keep_before(data_path(n), PRECIOUS[n])
         os.replace(tmp, data_path(n))
 
 
@@ -3061,7 +3129,7 @@ class Local(BaseHTTPRequestHandler):
                     info["servidor_ok"] = True
                 except Exception as e:  # noqa: BLE001 - also half an answer, or a page of the network: the app works the same
                     info = {"nombre": "The Last Shelf", "servidor_ok": False, "servidor_error": str(e)}
-                info["local"] = True
+                info["local"], info["damaged"] = True, read_json("damaged.json", [])
                 return self.respond(info)
             if u.path.startswith("/api/portada_md5/"):
                 md5_p = u.path.split("/")[3]
@@ -3092,9 +3160,11 @@ class Local(BaseHTTPRequestHandler):
             if u.path == "/api/buscar" or u.path.startswith("/api/libro/"):
                 return self.respond(ask_server(u.path + ("?" + u.query if u.query else "")))
             if u.path == "/api/listas":
-                return self.respond(read_json("listas.json", {"quiero": {}, "no_quiero": {}}))
+                lists = read_json("listas.json", {})
+                return self.respond({k: lists.get(k) or {} for k in ("quiero", "no_quiero")})
             if u.path == "/api/reglas":
-                return self.respond(read_json("reglas.json", {"incluir": [], "excluir": [], "siempre": []}))
+                rules = read_json("reglas.json", {})
+                return self.respond({k: rules.get(k) or [] for k in ("incluir", "excluir", "siempre")})
             if u.path == "/api/config":
                 c = config()
                 for k in ("qbit_clave", "servidor_clave"):
@@ -3252,6 +3322,11 @@ class Local(BaseHTTPRequestHandler):
                 return self.respond(community_use_token(b.get("token")))
             if u.path == "/api/comunidad/salir":
                 save_json("comunidad.json", {})
+                with contextlib.suppress(OSError):  # you asked to delete the key: from its copy too
+                    os.remove(data_path("comunidad.json") + ".bak")
+                return self.respond({"ok": True})
+            if u.path == "/api/damaged":  # you read the notice
+                save_json("damaged.json", [])
                 return self.respond({"ok": True})
             if u.path.startswith("/api/c/") and u.path != "/api/c/registro":
                 return self.respond(community(u.path, b))
@@ -3272,7 +3347,7 @@ class Local(BaseHTTPRequestHandler):
             if u.path == "/api/titles":
                 return self.respond(ask_server("/api/identify", {"claves": book_ids(b.get("md5s"))}))
             if u.path == "/api/reglas":
-                rules = {k: b.get(k) or [] for k in ("incluir", "excluir", "siempre")}
+                rules = {k: [r for r in b.get(k) or [] if says_something(r)] for k in ("incluir", "excluir", "siempre")}
                 core.Rules(rules)  # valida
                 save_json("reglas.json", rules)
                 return self.respond(rules)
@@ -3323,6 +3398,8 @@ class Local(BaseHTTPRequestHandler):
                 if b.get("accion") == "quitar":
                     cs = [x for x in cs if x != c]
                 else:
+                    if not os.path.isabs(c):  # empty, or a name: it would be a folder of the program
+                        raise ValueError("Escribe la ruta completa de la carpeta.")
                     if not os.path.isdir(c):
                         raise RuntimeError(f"No existe la carpeta {c}")
                     if config()["calibre_folder"] and library.contains(config()["calibre_folder"], c):

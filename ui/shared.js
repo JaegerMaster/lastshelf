@@ -40,6 +40,8 @@ let ultimaBusqueda = null, tSondeo = null, PESTANA = "todo";
 
 /* Mensajes que llegan del programa (siempre en español): se traducen aquí al idioma elegido. */
 const MSG = [
+  ["^Escribe la ruta completa de la carpeta\\.$", "Write the whole path of the folder.", "Escreva o caminho completo da pasta."],
+  ["^No puedo leer (.+)$", "Cannot read $1", "Não consigo ler $1"],
   ["^Calcular plan$", "Calculate plan", "Calcular plano"],
   ["^Descargar libros$", "Download books", "Baixar livros"],
   ["^(\\d+) torrent\\(s\\) ya los tienes en qBittorrent: se quedan ahí\\.$", "You already have $1 torrent(s) in qBittorrent: they stay there.", "Você já tem $1 torrent(s) no qBittorrent: ficam lá."],
@@ -390,7 +392,7 @@ function ir() {
     if (a && n.scrollWidth > n.clientWidth) n.scrollTo({left: Math.max(0, a.offsetLeft - n.offsetLeft - (n.clientWidth - a.offsetWidth) / 2)}); }
   clearInterval(tSondeo);
   if (p === "libro") verLibro(arg);
-  if (p === "buscar" && !ultimaBusqueda) pintarInicio();
+  if (p === "buscar" && !SEARCHES) pintarInicio();
   if (p === "reglas") cargarReglas();
   if (p === "descargar") abrirDescargar();
   if (p === "ajustes") { cargarAjustes(); pintarCuentaAjustes(); }

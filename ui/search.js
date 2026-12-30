@@ -32,16 +32,28 @@ function parametros(pagina) {
   p.set("pagina", pagina || 1);
   return p;
 }
+let SEARCHES = 0;  // the answer of a search that is no longer the last one is thrown away
 async function buscar(pagina, mantenerFacetas) {
   const p = parametros(pagina);
   if (![...p.keys()].some(k => !["orden","pagina","tipo"].includes(k))) return;
+  return runSearch(p, mantenerFacetas);
+}
+async function runSearch(p, keepFilters) {
+  const turn = ++SEARCHES;
+  ultimaBusqueda = null; $("#cuenta").textContent = ""; $("#paginas").innerHTML = ""; paintWantPage();  // nothing of the search before stays with the new one
   $("#resultados").innerHTML = cargandoHtml("buscar.buscando");
   try {
     const r = await api("/api/search?" + p);
+    if (turn !== SEARCHES) return;
     ultimaBusqueda = r;
-    if (!mantenerFacetas) pintarFacetas(r);
+    if (!keepFilters) pintarFacetas(r);
     pintarResultados();
-  } catch (e) { $("#resultados").innerHTML = `<div class="vacio">${esc(e.message)}</div>`; }
+  } catch (e) {
+    if (turn !== SEARCHES) return;
+    if (!keepFilters) pintarFacetas({});
+    $("#resultados").innerHTML = `<div class="vacio">${esc(e.message)}<div class="fila"><button class="btn" type="button" data-again>${esc(t("again"))}</button></div></div>`;
+    $("#resultados [data-again]").onclick = () => runSearch(p, keepFilters);
+  }
 }
 function pintarResultados() {
   const r = ultimaBusqueda; if (!r) return;
@@ -249,6 +261,7 @@ document.addEventListener("click", async e => {
   if (ba) { location.hash = "#search"; $("#q").value = ""; $("#a-autor").value = ba.dataset.buscarAutor; $("#avanzada").classList.remove("oculto"); limpiarFacetas(); buscar(1); return; }
   const b = e.target.closest("[data-lista]");
   if (b) {
+    if (e.detail > 1) return;  // the second click of a double click would undo the first
     const ya = LISTAS[b.dataset.lista][b.dataset.md5] !== undefined;
     const saved = setList(b.dataset.md5, b.dataset.lista, !ya, JSON.parse(b.dataset.desc)); repintarBotones();
     if (enDescargas()) paintD();
@@ -261,9 +274,11 @@ document.addEventListener("click", async e => {
   }
   const r = e.target.closest("[data-regla]");
   if (r) {
-    REGLAS = await api("/api/rules");
-    REGLAS[r.dataset.regla].push({autor: [r.dataset.autor]});
-    await api("/api/rules", REGLAS);
+    try {
+      REGLAS = await api("/api/rules");
+      const rule = {autor: [r.dataset.autor]}, same = x => JSON.stringify(x) === JSON.stringify(rule);
+      if (!REGLAS[r.dataset.regla].some(same)) REGLAS = await api("/api/rules", {...REGLAS, [r.dataset.regla]: [...REGLAS[r.dataset.regla], rule]});
+    } catch (err) { return aviso(err.message); }
     aviso(t(r.dataset.regla === "incluir" ? "aviso.regla_todo" : "aviso.regla_nada", {a: r.dataset.autor}));
   }
 });
