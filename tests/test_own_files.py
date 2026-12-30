@@ -82,6 +82,40 @@ class OwnFilesTest(unittest.TestCase):
         with patch.object(lastshelf, "ask_server", side_effect=RuntimeError("no catalog")):
             self.assertEqual(self.ask("/api/info")["damaged"], [])
 
+    def test_a_slow_save_does_not_undo_another(self):
+        """Checking the settings can wait a minute for qBittorrent: only the keys that were sent are saved after it."""
+        lastshelf.save_json("config.json", {"servidor": "http://127.0.0.1:9", "estadisticas_anonimas": True})
+        checking, go_on, check = threading.Event(), threading.Event(), lastshelf._check_settings
+
+        def slow(c, before):
+            if c["stats_outside_asked"] and not checking.is_set():
+                checking.set()
+                go_on.wait(20)
+            check(c, before)
+        with patch.object(lastshelf, "_check_settings", slow):
+            page = threading.Thread(target=self.ask, args=("/api/config", {"stats_outside_asked": True}))
+            page.start()
+            self.assertTrue(checking.wait(20))
+            self.ask("/api/config", {"estadisticas_anonimas": False, "metodo_descarga": "engine"})
+            lastshelf.set_config(share_mine=True)
+            go_on.set()
+            page.join()
+        c = lastshelf.config()
+        self.assertEqual((c["estadisticas_anonimas"], c["metodo_descarga"], c["share_mine"], c["stats_outside_asked"]), (False, "engine", True, True))
+
+    def test_folders_added_at_once(self):
+        folders = [os.path.join(self.data, f"books{i}") for i in range(12)]
+        for f in folders:
+            os.makedirs(f)
+        adding = [threading.Thread(target=self.ask, args=("/api/folders", {"carpeta": f})) for f in folders]
+        for t in adding:
+            t.start()
+        for t in adding:
+            t.join()
+        self.assertEqual(sorted(lastshelf.read_json("carpetas.json", [])), sorted(folders))
+        self.ask("/api/folders", {"carpeta": folders[0], "accion": "quitar"})
+        self.assertEqual(len(lastshelf.read_json("carpetas.json", [])), 11)
+
     def test_several_damaged_at_once(self):
         """The notice names all of them, also the ones that nothing has read yet, and what comes later is not lost."""
         for name in ("lists", "rules", "folders", "community"):

@@ -522,6 +522,39 @@ class Engine:
         except OSError:
             return None
 
+    def _files_of(self, h, hd):
+        """Its list of files, also just after opening, when the engine has not got to it yet."""
+        layout = self.layouts.get(h)
+        if layout is None and hd and hd.is_valid():
+            ti = hd.torrent_file()
+            layout = _Layout(ti) if ti else None
+        return layout or []
+
+    def is_lent(self, h):
+        """Is it a whole torrent that you only lent space to?"""
+        t = self.jobs.get(h) or {}
+        return bool(t.get("carpeta")) and not self._keeps_files(t)
+
+    def what_stays(self, h):
+        """Of a torrent you lent space to, what remove() would leave on the disk because it cannot be sure that the app made
+        it: {"bytes", "folder", "deletes": does something go?}. None if nothing stays."""
+        with self.lock:
+            t, hd = self.jobs.get(h) or {}, self.handles.get(h)
+            if not self.is_lent(h) or not hd or not hd.is_valid():
+                return None
+            layout, ours, folder = self._files_of(h, hd), self._ours(t), os.path.join(t["carpeta"], t.get("raiz") or "")
+            # while it looks at the disk, libtorrent says that it has nothing
+            have = hd.file_progress() if layout and hd.status().state not in CHECKING else None
+        stays = goes = 0
+        size = lambda path: os.path.getsize(path) if os.path.isfile(path) else 0
+        if not layout and t.get("raiz"):  # its state was lost: remove() leaves all there is
+            stays = size(folder) + sum(size(os.path.join(d, f)) for d, _, fs in os.walk(folder) for f in fs)
+        for i, (_, _, name) in enumerate(layout):
+            if name is not None:
+                n = have[i] if have else size(os.path.join(t["carpeta"], name))
+                goes, stays = (goes + n, stays) if i in ours else (goes, stays + n)
+        return {"bytes": stays, "folder": os.path.normpath(folder), "deletes": goes > 0} if stays else None
+
     def _sort_out(self, h, hd, t, layout, only=None):
         """Of the files of a torrent that is no longer wanted: (what may go, what stays). What may go: (path, key, size, does
         the torrent prove that it is half done). What stays: (path, key, size, is it whole, is it ours)."""
@@ -559,11 +592,12 @@ class Engine:
         return whole is False or bool(half and whole is None)
 
     def _remove(self, h):
-        """Takes a torrent out. Returns what _sort_out says that stays."""
+        """Takes a torrent out. Returns its job, what _sort_out says that stays, and if its list of files was known."""
         with self.lock:
             hd = self.handles.pop(h, None)
             t = self.jobs.pop(h, None) or {}
-            layout = self.layouts.pop(h, None) or []
+            layout = self._files_of(h, hd)
+            self.layouts.pop(h, None)
             go, stay = self._sort_out(h, hd, t, layout) if t.get("carpeta") else ([], [])
             for s in (self.applied, self.recheck, self.finished, self.readd):
                 s.discard(h)
@@ -582,14 +616,16 @@ class Engine:
         except OSError:
             pass
         self._save()
-        return t, stay
+        return t, stay, bool(layout)
 
     def remove(self, h):
         """Stops sharing a torrent. What was lent, the pieces of packages and the half-done files are deleted, if the app made
         them; the books you downloaded to your folder stay, and so does everything that was there before or cannot be
         proved to be half done. Returns (where the books are, where something unfinished stays), or None."""
-        t, stay = self._remove(h)
+        t, stay, listed = self._remove(h)
         left = half = None
+        if not listed and t.get("carpeta") and t.get("raiz") and os.path.lexists(os.path.join(t["carpeta"], t["raiz"])):
+            left = os.path.join(t["carpeta"], t["raiz"])  # its state was lost: nothing was touched
         for path, _, _, done, own in stay:
             if (done or not own) and not left and os.path.lexists(path):
                 inside = os.path.relpath(path, t["carpeta"]).split(os.sep)
@@ -623,7 +659,7 @@ class Engine:
             t = self.jobs[h]
             p, files, books = t.get("pedido") or {"claves": [], "nombres": []}, t.get("archivos") or {}, t["libros"]
             self.log(f"{self._short(h)}: ya no quieres {key}, así que dejo de bajarlo.")
-            go, stay = self._sort_out(h, self.handles.get(h), t, self.layouts.get(h), half) if half and t.get("carpeta") else ([], [])
+            go, stay = self._sort_out(h, self.handles.get(h), t, self._files_of(h, self.handles.get(h)), half) if half and t.get("carpeta") else ([], [])
             stay += [(*x[:3], True, True) for x in go if os.path.lexists(x[0]) and not self._is_half(*x)]
             if not (set(p["claves"]) - {key} or p["nombres"] or set(files) - set(half) or set(books) - ({key} if packed else set()) or t.get("rangos")):
                 self._remove(h)

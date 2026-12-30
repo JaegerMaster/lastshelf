@@ -262,6 +262,25 @@ def save_json(n, obj, small=False):
         os.replace(tmp, data_path(n))
 
 
+def change_json(n, default, change):
+    """Reads a file, changes it and saves it in one go: what another request saves meanwhile is not undone. "change" gets
+    what there is and returns what has to be; anything slow (a question to qBittorrent, a disk) goes before."""
+    with _WRITING:
+        obj = change(read_json(n, default))
+        save_json(n, obj)
+        return obj
+
+
+def set_config(**keys):
+    return change_json("config.json", {}, lambda c: dict(c, **keys))
+
+
+def add_folder(folder):
+    """One more of «your folders», if it was not there."""
+    folder = os.path.normpath(folder)
+    return change_json("carpetas.json", [], lambda cs: cs if folder in [os.path.normpath(x) for x in cs] else cs + [folder])
+
+
 # In Docker/servers the settings can come from environment variables (LASTSHELF_SERVER, QBIT_URL, ...).
 # (the names in Spanish still work, for compatibility)
 ENVIRONMENT = {"metodo_descarga": ("LASTSHELF_DOWNLOAD_METHOD",), "servidor": ("LASTSHELF_SERVER", "LASTSHELF_SERVIDOR"), "servidor_clave": ("LASTSHELF_SERVER_KEY", "LASTSHELF_SERVIDOR_CLAVE"),
@@ -874,11 +893,11 @@ def _check_settings(c, before):
         for x in c[k].split() if c[k] != before[k] else ():
             if not re.fullmatch(r"https?://[^/\s]+(/\S*)?", x):
                 raise ValueError(f"No es una dirección: {x}")
-    by_engine = c["metodo_descarga"] == "engine" or c["metodo_descarga"] == "auto" and method() == "engine"
+    by_engine = lambda: c["metodo_descarga"] == "engine" or c["metodo_descarga"] == "auto" and method() == "engine"
     for k in ("carpeta", "carpeta_piezas"):
         c[k] = str(c[k] or "").strip().strip('"')
         # with qBittorrent, the folder of the books is the one it sees: it can be in another computer
-        if c[k] and c[k] != before[k] and (by_engine or k == "carpeta_piezas"):
+        if c[k] and c[k] != before[k] and (k == "carpeta_piezas" or by_engine()):
             if not os.path.isabs(c[k]):
                 raise ValueError("Escribe la ruta completa de la carpeta.")
             _check_folder(c[k])
@@ -1209,7 +1228,7 @@ def mine(create=False):
             folder = c.get("share_mine_folder")
             if not folder:  # next to your downloads: the edges can take some GB
                 folder = os.path.join(c["carpeta"], "shared-edges") if c.get("carpeta") else data_path("mine")
-                save_json("config.json", dict(read_json("config.json", {}), share_mine_folder=folder))
+                set_config(share_mine_folder=folder)
             _MINE["m"] = share_mine.ShareMine(folder, int(c.get("puerto_piezas") or 6891) + 1, log=_log_engine)
         return _MINE["m"]
 
@@ -1392,7 +1411,7 @@ def task_start_mine(t):
     whole = scan.get("torrents") or []
     if not whole:
         raise RuntimeError("There is nothing to share in your folders.")
-    save_json("config.json", dict(read_json("config.json", {}), share_mine=True))
+    set_config(share_mine=True)
     m = mine(create=True)
     _check_folder(m.dir, sum(x["edges"] for x in whole))
     for n, x in enumerate(whole):
@@ -3543,15 +3562,14 @@ class Local(BaseHTTPRequestHandler):
             if u.path == "/api/update":
                 return self.respond(install_update())
             if u.path == "/api/config" and list(b) == ["donar_gb"]:  # the limit of "Donate space", from its own box
-                save_json("config.json", dict(read_json("config.json", {}), donar_gb=donate_gb(b["donar_gb"])))
+                set_config(donar_gb=donate_gb(b["donar_gb"]))
                 return self.respond({"ok": True})
             if u.path == "/api/config":
                 c = config()
                 if b.get("metodo_descarga", "auto") not in METHODS:
                     raise ValueError("download_method: auto, engine, qbittorrent")
-                for k in DEFAULTS:
-                    if k in b and not (k in ("qbit_clave", "servidor_clave") and b[k] == "•••"):
-                        c[k] = b[k]
+                got = [k for k in DEFAULTS if k in b and not (k in ("qbit_clave", "servidor_clave") and b[k] == "•••")]
+                c.update({k: b[k] for k in got})
                 c["donar_gb"] = donate_gb(c.get("donar_gb"))
                 c["donate_skip"] = donate_skip(c.get("donate_skip"))
                 _check_settings(c, config())
@@ -3560,7 +3578,7 @@ class Local(BaseHTTPRequestHandler):
                     check_calibre_folder(c["calibre_folder"])
                     _check_folder(c["calibre_folder"])
                     _CALIBRE["error"] = ""
-                save_json("config.json", c)
+                set_config(**{k: c[k] for k in got})  # the checks can take a minute: nothing else of what was read
                 _QBIT_UP["ok"] = None  # the address or the password may have changed
                 _MY_PIECES["t"] = 0
                 _TRANSFER.update(qb=None, fallo=0)  # /api/transfer logs in again with the new ones
@@ -3575,10 +3593,9 @@ class Local(BaseHTTPRequestHandler):
                     TASK.start("Share my folders", {"scan": task_scan_mine, "start": task_start_mine}[b["action"]])
                 return self.respond({"ok": True})
             if u.path == "/api/carpetas":
-                cs = read_json("carpetas.json", [])
                 c = os.path.normpath(str(b.get("carpeta") or "").strip().strip('"'))
                 if b.get("accion") == "quitar":
-                    cs = [x for x in cs if x != c]
+                    cs = change_json("carpetas.json", [], lambda cs: [x for x in cs if x != c])
                 else:
                     if not os.path.isabs(c):  # empty, or a name: it would be a folder of the program
                         raise ValueError("Escribe la ruta completa de la carpeta.")
@@ -3586,9 +3603,7 @@ class Local(BaseHTTPRequestHandler):
                         raise RuntimeError(f"No existe la carpeta {c}")
                     if config()["calibre_folder"] and library.contains(config()["calibre_folder"], c):
                         raise ValueError(CALIBRE_NO)
-                    if c not in cs:
-                        cs.append(c)
-                save_json("carpetas.json", cs)
+                    cs = add_folder(c)
                 return self.respond({"carpetas": cs})
             if u.path == "/api/extras/remove":
                 TASK.start("Remove extras", task_remove_extras)
@@ -3599,13 +3614,21 @@ class Local(BaseHTTPRequestHandler):
             if u.path == "/api/abrir":
                 open_file(str(b.get("ruta") or ""), bool(b.get("carpeta")))
                 return self.respond({"ok": True})
+            if u.path == "/api/piezas/stays":  # before asking whether to stop donating them: what is not going to be deleted
+                hs, m = [str(h).lower() for h in b.get("btihs") or []], _ENGINE["m"]
+                xs = [x for x in (m.what_stays(h) for h in hs) if x] if m else []
+                folders = sorted({x["folder"] for x in xs})
+                with contextlib.suppress(ValueError):  # in two drives: the first one
+                    folders = [os.path.commonpath(folders)] if folders else []
+                return self.respond({"n": len(xs), "bytes": sum(x["bytes"] for x in xs), "folder": folders[0] if folders else None,
+                                     "deletes": len(xs) < len(hs) or any(x["deletes"] for x in xs)})
             if u.path == "/api/piezas/quitar":
-                folder, half = engine().remove(str(b.get("btih") or "").lower())
+                h, m = str(b.get("btih") or "").lower(), engine()
+                lent = m.is_lent(h)
+                folder, half = m.remove(h)
                 _MY_PIECES["t"] = 0
-                if folder and os.path.isdir(folder):  # the books stay: keep them in My Books
-                    cs = read_json("carpetas.json", [])
-                    if os.path.normpath(folder) not in [os.path.normpath(x) for x in cs]:
-                        save_json("carpetas.json", cs + [os.path.normpath(folder)])
+                if folder and os.path.isdir(folder) and not lent:  # the books stay: keep them in My Books
+                    add_folder(folder)
                 return self.respond({"ok": True, "carpeta": folder, "half": half})
             if u.path == "/api/qbit/probar":
                 return self.respond({"version": qbit().version})
@@ -3627,7 +3650,7 @@ class Local(BaseHTTPRequestHandler):
                 gb = donate_gb(b.get("gb"))  # a number >= 0 or 400, before starting anything
                 TASK.start("Donar espacio", lambda t: task_donate(t, float(gb)))
                 with contextlib.suppress(OSError):  # remembered for the next time; if it cannot be, the donation goes on
-                    save_json("config.json", dict(read_json("config.json", {}), donar_gb=gb))
+                    set_config(donar_gb=gb)
                 return self.respond({"ok": True})
             if u.path == "/api/qbit/quitar":  # without deleting files: deleteFiles=false, always
                 h = (b.get("hash") or "").lower()
@@ -3645,9 +3668,7 @@ class Local(BaseHTTPRequestHandler):
                 folder = os.path.normpath(info.get("content_path") or "")
                 saved = False
                 if folder and os.path.isdir(folder) and not (info.get("category") or "").endswith((DONATED, "-donado")):
-                    cs = read_json("carpetas.json", [])
-                    if folder not in [os.path.normpath(x) for x in cs]:
-                        save_json("carpetas.json", cs + [folder])
+                    add_folder(folder)
                     saved = True
                 return self.respond({"ok": True, "carpeta": folder if saved else None})
             if u.path == "/api/sembrar":
