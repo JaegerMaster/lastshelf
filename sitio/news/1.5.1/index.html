@@ -37,6 +37,21 @@
         </div>
       </header>
       <article class="wrap">
+        <section class="wide">
+          <div>
+            <h2>First, a bad bug: update before you remove a torrent</h2>
+            <p>
+              1.5.0 can delete books you already had. It happens when the app downloads with its own engine, a book was
+              in the folder before you added its torrent, and then you stop sharing or donating that torrent. Older
+              versions probably do it too. We found it while testing this one.
+            </p>
+            <p>
+              Now the app only deletes files it started itself and never finished. If it isn't sure, it leaves the file
+              and tells you where it is.
+            </p>
+          </div>
+        </section>
+
         <section>
           <div>
             <h2>The download button stays put</h2>
