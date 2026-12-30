@@ -19,6 +19,7 @@ async function cargarMis(fresca) {
     $("#mis-formato").value = fs.includes(sel) ? sel : "";
     pintarMis(true);
   }
+  askExtras();
   if (r.revisando) seguirMis(r, Date.now());
 }
 /* La revisión sigue por detrás: se enseña el avance y al acabar se trae la lista nueva */
@@ -45,8 +46,7 @@ function pintarMis(conservar) {
   const ls = misFiltrados();
   const listos = MIS.filter(x => x.progreso >= 1).length, bytes = MIS.reduce((a, x) => a + (x.tamano || 0), 0);
   $("#mis-resumen").textContent = MIS.length ? t("mis.resumen", {n: miles(MIS.length), b: humano(bytes), l: miles(listos), f: miles(MIS.length - listos)}) : "";
-  const extras = MIS.filter(x => x.motivo === "extra").length;  // las mismas palabras que Descargas: «+N archivos vecinos…»
-  $("#mis-extras").innerHTML = extras ? `<span class="chip">+${miles(extras)}</span> ${esc(t("p.m.extras"))}` : "";
+  paintExtras();
   if (!MIS.length) { $("#mis-lista").innerHTML = vacioHtml("read", t("mis.vacio"), `<a class="btn chico pri" href="#search">${esc(t("ir.buscar"))}</a><a class="btn chico" href="#download">${esc(t("ir.descargar"))}</a>`); return; }
   if (!ls.length) { $("#mis-lista").innerHTML = vacioHtml("search", esc(t("mis.nada"))); return; }
   pedirApoyo(listos);
@@ -91,6 +91,31 @@ function pintarTablaMis(ls, datos, btnGuardar) {
       {k: "x", titulo: "", clase: "mis-acc", html: x => `<button class="ib" data-leer="${x.id}" title="${esc(t(LEGIBLE.has(x.formato) ? "mis.leer" : "mis.abrir"))}" aria-label="${esc(t(LEGIBLE.has(x.formato) ? "mis.leer" : "mis.abrir"))}" ${x.progreso >= 1 && x.existe ? "" : "disabled"}>${ico("read")}</button>${btnGuardar(x, true)}<button class="ib" data-carpeta="${x.id}" title="${esc(t("mis.carpeta"))}" aria-label="${esc(t("mis.carpeta"))}" ${x.existe ? "" : "disabled"}>${ico("folder")}</button>${x.motivo === "extra" && md5Mis(x) && !no.has(md5Mis(x)) ? `<button class="ib" data-no-extra="${x.id}" title="${esc(t("p.no"))}" aria-label="${esc(t("p.no"))}">${ico("ban")}</button>` : ""}`},
     ]});
 }
+/* The extras together: how many can be removed is told by the app, that leaves out the ones you chose later */
+let EXTRAS = null, REMOVING = false;
+function paintExtras() {
+  const xs = MIS.filter(x => x.motivo === "extra"), qb = xs.some(x => x.origen === "qbittorrent");  // las mismas palabras que Descargas: «+N archivos vecinos…»
+  $("#mis-extras").innerHTML = xs.length ? `<span class="chip">+${miles(xs.length)}</span> ${esc(t("p.m.extras"))}`
+    + (EXTRAS?.n ? ` <button class="btn chico" type="button" id="ex-remove"${REMOVING ? " disabled" : ""}>${esc(REMOVING ? t("ex.removing") : t("ex.remove"))}</button>` : "")
+    + (qb ? ` ${esc(t("ex.qbit"))}` : "") : "";
+}
+async function askExtras() {
+  EXTRAS = MIS.some(x => x.motivo === "extra" && x.origen !== "qbittorrent") ? await api("/api/extras").catch(() => null) : null;
+  paintExtras();
+}
+async function removeExtras() {
+  await askExtras();
+  if (!EXTRAS?.n || !(await confirmar(tn("ex.confirm", EXTRAS.n, {b: humano(EXTRAS.bytes)})))) return;
+  try { await api("/api/extras/remove", {}); } catch (e) { return aviso(e.message); }
+  REMOVING = true; paintExtras();
+  let k = null;
+  do { await new Promise(r => setTimeout(r, 700)); k = await api("/api/task").catch(() => k); } while (!k || k.nombre === "Remove extras" && k.activa);
+  REMOVING = false;
+  const d = k.nombre === "Remove extras" && k.datos;
+  aviso(d ? tn("ex.done", d.removed, {b: humano(d.bytes)}) + (d.kept ? " " + tn("ex.kept", d.kept) : "") : t("listo"));
+  cargarMis(true);
+}
+$("#mis-extras").onclick = e => { if (e.target.closest("#ex-remove")) removeExtras(); };
 async function noQuieroExtra(id) {
   const x = porId(id); if (!x || !md5Mis(x)) return;
   const l = x.libro || {}, nombre = l.titulo || x.archivo;

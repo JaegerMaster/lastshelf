@@ -786,6 +786,54 @@ def _check_folder(folder, needed=0):
 _RENAMING = {"lock": threading.Lock(), "pedido": False, "t": 0}
 
 
+def extras_to_remove():
+    """The extra books of our own engine that can be removed, without the ones you chose later, by hand or with a rule, and
+    without the ones you share from your folders. Not in qBittorrent: there we cannot be sure that what you share does not
+    need them."""
+    m = _ENGINE["m"]
+    if m is None:
+        return []
+    lists, plan = read_json("listas.json", {}), read_json("plan.json", None) or {}
+    want = {k.lower() for k in lists.get("quiero", {})}
+    for x in plan.get("torrents") or []:
+        want |= {str(k).lower() for k in x.get("claves") or []} | {str(b.get("md5")).lower() for b in x.get("libros") or []}
+        names = x.get("nombres") or []
+        want |= {(core.key_of(n) or n).lower() for n in names}
+    own = _MINE["m"]
+    shared = {os.path.normcase(os.path.realpath(p)) for p in own.paths()} if own else set()
+    _load_records()
+    out = []
+    for x in m.extras():
+        key = (x["clave"] or "").lower()
+        md5 = key if re.fullmatch(r"[0-9a-f]{32}", key) else str((_MY["meta"].get(x["clave"]) or {}).get("md5") or "").lower()
+        if not md5 and want or {key, md5, os.path.basename(x["ruta"]).lower()} & want:
+            continue  # yours, or it cannot be told
+        if os.path.normcase(os.path.realpath(x["ruta"])) not in shared:
+            out.append(x)
+    return out
+
+
+def extras_state():
+    xs = [x for x in extras_to_remove() if os.path.isfile(x["ruta"])]
+    return {"n": len(xs), "bytes": sum(x["tam"] for x in xs)}
+
+
+def task_remove_extras(t):
+    m, xs = _ENGINE["m"], [x for x in extras_to_remove() if os.path.isfile(x["ruta"])]
+    r = t.data = {"done": 0, "total": len(xs), "removed": 0, "bytes": 0, "kept": 0}
+    try:
+        for x in xs:
+            if t.stop.is_set():
+                break
+            freed = m.remove_extra(x["h"], x["id"])
+            r["done"] += 1
+            r["kept" if freed is None else "removed"] += 1
+            r["bytes"] += freed or 0
+    finally:
+        if r["removed"]:
+            m._save()
+
+
 def _rename_soon():
     """The engine says that it finished files: they get a readable name in the background, all at once."""
     _RENAMING["t"] = time.time()
@@ -3167,6 +3215,8 @@ class Local(BaseHTTPRequestHandler):
                 return self.respond({"torrents": data, "updating": updating})
             if u.path == "/api/share-mine":
                 return self.respond(mine_state())
+            if u.path == "/api/extras":
+                return self.respond(extras_state())
             if u.path == "/api/background":
                 can = _can_background()
                 return self.respond({"available": can, "hidden": PROCESS["fondo"], "tray": bool(RUNTIME),
@@ -3281,6 +3331,9 @@ class Local(BaseHTTPRequestHandler):
                         cs.append(c)
                 save_json("carpetas.json", cs)
                 return self.respond({"carpetas": cs})
+            if u.path == "/api/extras/remove":
+                TASK.start("Remove extras", task_remove_extras)
+                return self.respond({"ok": True})
             if u.path == "/api/renombrar":
                 TASK.start("Nombres legibles", lambda t: rename_all(t.write))
                 return self.respond({"ok": True})

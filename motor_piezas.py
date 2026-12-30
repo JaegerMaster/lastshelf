@@ -58,6 +58,14 @@ def md5_of(path):
     return m.hexdigest()
 
 
+def _inside(path, folder):
+    """Is that file really inside the folder, also after following links?"""
+    if os.path.islink(path):
+        return False
+    path, folder = (os.path.normcase(os.path.realpath(x)) for x in (path, folder))
+    return path.startswith(folder.rstrip("\\/") + os.sep)
+
+
 def inflate(chunks):
     """The content of a zip member, bit by bit. One that grows far more than any book does is a trap: the disk would
     be filled with it before its md5 can say so."""
@@ -306,7 +314,10 @@ class Engine:
             t = self.jobs.setdefault(h, {"ruta": torrent["ruta"], "magnet": torrent["magnet"], "libros": {}})
             n = 0
             for book in torrent["libros"]:
-                if t["libros"].get(book["md5"], {"estado": "error"})["estado"] == "error":  # new, or it failed: try again
+                known = t["libros"].get(book["md5"])
+                if known:
+                    known.pop("regalo", None)  # it came along for free and now it is asked for: it is one of yours
+                if not known or known["estado"] in ("error", "borrado"):  # new, it failed or it was removed: get it
                     t["libros"][book["md5"]] = {**book, "estado": "esperando"}
                     n += 1
             if new:
@@ -672,6 +683,85 @@ class Engine:
             self.applied.discard(h)
             self.seen.pop(h, None)
         return bool(n)
+
+    def extras(self):
+        """The extra books that are on the disk: [{"h", "id", "clave", "ruta", "tam"}]. Not the ones of a torrent that you
+        share whole: there they are part of it."""
+        out = []
+        with self.lock:
+            for h, t in self.jobs.items():
+                if t.get("todo") or t.get("donado"):
+                    continue
+                for md5, book in t["libros"].items():
+                    if book.get("regalo") and book["estado"] == "listo" and book.get("ruta_local"):
+                        out.append({"h": h, "id": md5, "clave": md5, "ruta": os.path.normpath(book["ruta_local"]), "tam": book.get("tam") or 0})
+                if t.get("carpeta"):
+                    for i, a in (t.get("archivos") or {}).items():
+                        if a.get("extra") and a["estado"] == "listo" and not a.get("copia"):
+                            out.append({"h": h, "id": i, "clave": a["clave"], "ruta": self.path_of(h, a), "tam": a["tam"]})
+        return out
+
+    def remove_extra(self, h, id):
+        """Deletes an extra book from your folder and remembers it, so that it does not come back by itself. Only if it is
+        the same as when it came, and if what you share does not need it. Returns the bytes freed, or None if it stays."""
+        with self.lock:
+            t = self.jobs.get(h) or {}
+            loose = id in (t.get("archivos") or {})
+            x = t["archivos"][id] if loose else (t.get("libros") or {}).get(id) or {}
+            if t.get("todo") or t.get("donado") or x.get("estado") != "listo" or not x.get("extra" if loose else "regalo") or x.get("copia"):
+                return None
+            path = self.path_of(h, x) if loose else x.get("ruta_local") or ""
+            root = t.get("carpeta") if loose else os.path.join(self.folder, "Extras")
+        if not root or not _inside(path, root):
+            return None
+        try:
+            before = os.stat(path)
+            if not (self._in_parts(h, int(id), path) if loose else md5_of(path) == id):
+                return None
+            with self.lock:
+                now = os.stat(path)
+                if self.jobs.get(h) is not t or x["estado"] != "listo" or not x.get("extra" if loose else "regalo") \
+                        or (now.st_size, now.st_mtime_ns) != (before.st_size, before.st_mtime_ns):
+                    return None  # it changed while it was being checked
+                os.remove(path)
+                x["estado"] = "borrado"
+                self.dirty = True
+                if loose:
+                    # at once: from now on libtorrent reads its own copy. If somebody asks for that piece while it still
+                    # looks for the file, the torrent stops until it is tried again
+                    self.handles[h].file_priority(int(id), 0)
+                    self.applied.discard(h)
+                    self.to_save.add(h)
+        except OSError:  # in use, without permission or no longer there
+            return None
+        return now.st_size if now.st_nlink == 1 else 0
+
+    def _in_parts(self, h, index, path):
+        """Does the .parts file have the same bytes as this file? libtorrent keeps there whole the pieces that a book shares
+        with its neighbors. If it does, the file is a second copy, and without it everything is still shared."""
+        hd, layout = self.handles.get(h), self.layouts.get(h)
+        if not hd or not hd.is_valid() or not layout:
+            return False
+        begin, size, _ = layout[index]
+        ti = hd.torrent_file()
+        plen, n = ti.piece_length(), ti.num_pieces()
+        with open(os.path.join(self._base(h), f".{h}.parts"), "rb") as parts, open(path, "rb") as fh:
+            head = parts.read(8 + 4 * n)  # number of pieces, their size, and in which place each one is
+            if len(head) < 8 + 4 * n or struct.unpack(">2I", head[:8]) != (n, plen) or os.fstat(fh.fileno()).st_size != size:
+                return False
+            places, start = struct.unpack(f">{n}I", head[8:]), (8 + 4 * n + 1023) // 1024 * 1024
+            pos = begin
+            while pos < begin + size:
+                p, inside = divmod(pos, plen)
+                take = min(plen - inside, begin + size - pos, CHUNK)
+                if places[p] == 0xFFFFFFFF:
+                    return False
+                parts.seek(start + places[p] * plen + inside)
+                mine = fh.read(take)
+                if len(mine) != take or parts.read(take) != mine:
+                    return False
+                pos += take
+        return True
 
     def rename(self, h, index, new):
         """Changes the name of a file on the disk without ceasing to share it. "new" is relative to its folder."""
@@ -1156,7 +1246,7 @@ class Engine:
                 # for a moment after the file list arrives, and before _apply chooses, libtorrent counts the
                 # whole torrent as wanted. Nothing is requested yet, so do not show "0 B of 115 GB"
                 choosing = bool(st and st.has_metadata and h not in self.applied and not t.get("todo"))
-                books = list(t["libros"].values())
+                books = [book for book in t["libros"].values() if book["estado"] != "borrado"]
                 loose = self.is_loose(h)
                 wanted, ready = self._count_complete(h, t, hd) if loose and st else (0, 0)
                 extras = sum(bool(book.get("regalo")) for book in books) + \

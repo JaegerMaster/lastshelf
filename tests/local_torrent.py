@@ -16,14 +16,19 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import lastshelf  # noqa: E402
 import motor_piezas as mp  # noqa: E402
 
-LOCAL = {"enable_dht": False, "enable_lsd": False, "enable_upnp": False, "enable_natpmp": False, "allow_multiple_connections_per_ip": True,
-         "enable_outgoing_utp": False, "enable_incoming_utp": False}  # Windows can have the UDP side of a free port reserved
+LOCAL = {"enable_dht": False, "enable_lsd": False, "enable_upnp": False, "enable_natpmp": False, "allow_multiple_connections_per_ip": True}
 
 
 def port():
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
+    """Free for TCP and for UDP: Windows can have only one of them reserved, and then libtorrent does not listen at all."""
+    while True:
+        with socket.socket() as s, socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as u:
+            s.bind(("127.0.0.1", 0))
+            try:
+                u.bind(s.getsockname())
+            except OSError:
+                continue
+            return s.getsockname()[1]
 
 
 def wait(what, seconds=40):
