@@ -315,7 +315,6 @@ ROUTES = [
     ("/api/community/join", "/api/comunidad/registro"),
     ("/api/pieces/remove", "/api/piezas/quitar"),
     ("/api/community/me", "/api/comunidad/yo"),
-    ("/api/cover-proxy", "/api/portada"),
     ("/api/qbit/status", "/api/qbit/estado"),
     ("/api/c/challenge", "/api/c/reto"),
     ("/api/c/summaries", "/api/c/resumenes"),
@@ -3374,7 +3373,7 @@ class Local(BaseHTTPRequestHandler):
                 return self.respond(e)
             if u.path == "/api/adoptar":
                 return self.respond(ask_server(u.path + ("?" + u.query if u.query else ""), timeout=30))
-            if u.path == "/api/library/files":  # of a torrent you share whole
+            if u.path == "/api/mis_libros/files":  # of a torrent you share whole
                 q = {k: v[0] for k, v in urllib.parse.parse_qs(u.query).items()}
                 return self.respond(whole_files((q.get("torrent") or "").lower(), int(q.get("page") or 0), q.get("q") or "",
                                                 bool(q.get("titles"))))
