@@ -1222,7 +1222,7 @@ def task_donate(t, gb):
             qb.post("/api/v2/torrents/add", data)
             via = "qbit"
             t.write(f"  {name} · completo · {core.human(x['bytes'])} · {x['seeders']} seeders")
-        kept[k] = {"de": x.get("de", 1), "via": via, "bytes": x["bytes"]}
+        kept[k] = {"de": x.get("de", 1), "via": via, "bytes": x["bytes"], "ruta": x["ruta"]}
     save_json("bloques_donados.json", kept)
     if not with_qbit:
         t.data = r
@@ -1389,6 +1389,48 @@ def my_pieces():
     data = sorted(out.values(), key=lambda x: -x["bytes"])
     _MY_PIECES.update(t=time.time(), datos=data, listo=True)
     return data
+
+
+_MAP = {"by_name": {}, "next": 0, "lock": threading.Lock()}
+
+
+def _map_by_name():
+    """{torrent name: [(collection, seeders)]} from the public map. It is one file, the same for everyone, so asking for
+    it does not tell the server which torrents are yours. Without the community token, for the same reason."""
+    with _MAP["lock"]:
+        if time.time() >= _MAP["next"]:
+            _MAP["next"] = time.time() + 300  # no answer: what we had, and another try in 5 minutes
+            with contextlib.suppress(RuntimeError, LookupError, TypeError, ValueError, AttributeError):
+                d, by_name = ask_server("/api/c/map", timeout=30), {}
+                for group in d["grupos"]:
+                    for cell in d["celdas"][group[1]:group[1] + group[2]]:
+                        by_name.setdefault(cell[4], []).append((group[0].rsplit("/", 1)[-1], cell[0]))
+                _MAP.update(by_name=by_name, next=time.time() + 6 * 3600)
+        return _MAP["by_name"]
+
+
+def _seeders_on_map(name, path=""):
+    """Today's seeders of that torrent, or None. A few names are in two collections (Libgen.li and Libgen.rs): then the
+    torrent's path decides, and without one it is not known."""
+    by_name, name = _map_by_name(), re.sub(r"\.torrent$", "", path.rsplit("/", 1)[-1] or name)
+    found = by_name.get(name) or by_name.get(re.sub(r"^annas_archive_(data|meta)__aacid__", "", name)) or []
+    if len(found) > 1 or path.startswith("external/"):
+        found = [f for f in found if f"/{f[0]}/" in "/" + path]
+    return found[0][1] if len(found) == 1 else None
+
+
+def my_seeders():
+    """{"seeders": {btih: today's seeders} of the torrents you keep, "ask": [btih]}. They are matched here, by name.
+    qBittorrent gives the name inside the torrent, often another one: those are found by the path that the plan or the
+    donation gave. "ask": the ones left, to be asked one by one. That tells the server that you have them, so only if
+    you turned on sharing the stats, that already say it."""
+    paths = {k.split(":")[0]: v["ruta"] for k, v in _kept_blocks().items() if v.get("ruta")}
+    paths.update({x["btih"].lower(): x["ruta"] for x in (read_json("plan.json", None) or {}).get("torrents") or [] if x.get("btih") and x.get("ruta")})
+    found, data = {}, _MY_PIECES["datos"] if _MY_PIECES["listo"] else _engine_pieces()
+    for x in data:
+        found[x["btih"]] = _seeders_on_map(x["nombre"], x["ruta"] or paths.get(x["btih"]) or "")
+    ask = config().get("estadisticas_anonimas", False)
+    return {"seeders": found, "ask": [h for h, n in found.items() if n is None][:40] if ask else []}
 
 
 def _report_pieces(inst):
@@ -2622,6 +2664,8 @@ class Local(BaseHTTPRequestHandler):
                 if not _community_token():
                     return self.respond({"sin_cuenta": True})
                 return self.respond(dict(community("/api/c/me"), token=_community_token()))
+            if u.path.startswith("/api/c/map"):  # public: without saying who asks
+                return self.respond(ask_server(u.path, timeout=30))
             if u.path.startswith("/api/c/"):
                 return self.respond(community(u.path + ("?" + u.query if u.query else "")))
             if u.path == "/api/buscar" or u.path.startswith("/api/libro/"):
@@ -2735,6 +2779,11 @@ class Local(BaseHTTPRequestHandler):
                 self.send_header("Cache-Control", "no-store")
                 self.end_headers()
                 return self.wfile.write(data)
+            if u.path == "/api/my-seeders":
+                return self.respond(my_seeders())
+            if u.path == "/api/seeders":  # today's, for the torrents of a book: matched here with the public map
+                paths = urllib.parse.parse_qs(u.query).get("path") or []
+                return self.respond({"seeders": {p: _seeders_on_map("", p) for p in paths[:50]}})
             if u.path == "/api/mis_piezas":
                 data, updating = my_pieces_now()
                 return self.respond({"torrents": data, "updating": updating})

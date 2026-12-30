@@ -40,11 +40,15 @@ async function pintarGuardo() {
     return;
   }
   GU_XS = xs; pintarTablaGuardo();
-  // seeders de hoy de cada torrent (del censo diario): cuánto ayuda lo que guardas
-  xs.slice(0, 40).filter(x => !(x.btih in SE_GU)).forEach(async x => {
+  // today's seeders of your torrents: how much what you keep helps. The app matches them to the public map by itself;
+  // the few that it can't are asked one by one, only if you share the stats
+  const mine = await api("/api/my-seeders").catch(() => ({seeders: {}, ask: []}));
+  for (const x of xs) if (!mine.ask.includes(x.btih)) SE_GU[x.btih] = mine.seeders[x.btih] ?? SE_GU[x.btih] ?? null;
+  pintarTablaGuardo();
+  mine.ask.filter(h => !(h in SE_GU)).forEach(async h => {
     let se = null;
-    try { se = (await api("/api/c/map/b/" + x.btih)).seeders ?? null; } catch (_) {}
-    SE_GU[x.btih] = se; clearTimeout(pintarTablaGuardo.t); pintarTablaGuardo.t = setTimeout(pintarTablaGuardo, 60);
+    try { se = (await api("/api/c/map/b/" + h)).seeders ?? null; } catch (_) {}
+    SE_GU[h] = se; clearTimeout(pintarTablaGuardo.t); pintarTablaGuardo.t = setTimeout(pintarTablaGuardo, 60);
   });
 }
 const SE_GU = {};  // btih -> seeders de hoy (null = no se sabe)
