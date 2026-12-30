@@ -1,6 +1,6 @@
 /* ================================================================ ajustes */
 const CAMPOS = ["metodo_descarga","servidor","servidor_clave","qbit_url","qbit_usuario","qbit_clave","carpeta","categoria","carpeta_piezas","calibre_folder"];
-const CASILLAS = ["nombres_legibles", "piezas", "extras", "estadisticas_anonimas", "check_updates"];
+const CASILLAS = ["nombres_legibles", "piezas", "extras", "estadisticas_anonimas", "stats_outside", "check_updates"];
 let EDITS = 0, LOADED = false;  // how many times you touched the form; until your settings arrive it cannot be touched nor saved
 function lockSettings(on) { document.querySelectorAll(CAMPOS_AJ() + ",#c-guardar,#c-probar").forEach(e => e.disabled = on); }
 async function cargarAjustes(again) {

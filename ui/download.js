@@ -469,7 +469,7 @@ function novatoD() {
 const hayFalloD = b => !!(b.fallo || b.errores);
 const abiertoD = g => D.abiertos.get(g.col) ?? g.fallo;  // cerrados salvo que algún bloque haya fallado
 const sinAcabarD = x => x.quiero > 0 && x.tengo < x.quiero ? 1 : 0;  // «lo que aún baja, primero»
-async function quitarBloque(btih) { await api("/api/pieces/remove", {btih}); }
+const quitarBloque = btih => api("/api/pieces/remove", {btih});
 async function llenarD() {
   const gb = +D.gb || 0; if (gb <= 0) return aviso(t("d.don.limite"));
   try { await api("/api/donate", {gb}); aviso(t("d.ok.donar")); } catch (e) { return aviso(e.message); }
@@ -518,14 +518,17 @@ $("#p-descargar").addEventListener("click", async e => {
   if (d.dQuitar) {
     const coming = filasLibros().find(f => f.md5 === d.dQuitar.toLowerCase())?.e.k === "bajando";
     const saved = setList(d.dQuitar, D.lista, false); paintD();
-    try { const {stopped} = await saved; aviso(t(stopped ? "d.ok.stopped" : coming ? "d.ok.still" : "aviso.quitado", {s: t("d.don.rodajas")})); if (stopped) return refrescarD(true); } catch (err) { aviso(err.message); }
+    try { const {stopped, stays, rule} = await saved; aviso(rule ? t("d.ok.rule") : stays ? t(stays.whole ? "d.ok.whole" : stays.whole === false ? "d.ok.half" : "d.ok.file", {c: stays.stays}) : t(stopped ? "d.ok.stopped" : coming ? "d.ok.still" : "aviso.quitado", {s: t("d.don.rodajas")})); if (stopped) return refrescarD(true); } catch (err) { aviso(err.message); }
     return paintD();
   }
   if (d.dSoltar) {  // deja de compartir el torrent de ese libro; el archivo se queda en tu disco
     const qb = d.via === "qbit";
     if (!(await confirmar(t(qb ? "q.quitar_conf" : "motor.quitar.libros", {n: d.nombre})))) return;
     b.disabled = true;
-    try { qb ? await api("/api/qbit/remove", {hash: d.dSoltar}) : await quitarBloque(d.dSoltar); dropTorrent(d.dSoltar); aviso(t(qb ? "q.quitado" : "d.ok.soltar")); }
+    try {
+      const r = qb ? await api("/api/qbit/remove", {hash: d.dSoltar}) : await quitarBloque(d.dSoltar); dropTorrent(d.dSoltar);
+      aviso(t(qb ? "q.quitado" : "d.ok.soltar") + (r?.half ? " " + t("d.ok.rest", {c: r.half}) : ""));
+    }
     catch (err) { b.disabled = false; return aviso(err.message); }
     return refrescarD(true);
   }
@@ -537,14 +540,16 @@ $("#p-descargar").addEventListener("click", async e => {
   if (d.dQuitarB) {
     if (!(await confirmar(t("motor.quitar.donado", {n: d.nombre})))) return;
     b.disabled = true;
-    try { await quitarBloque(d.dQuitarB); dropTorrent(d.dQuitarB); } catch (err) { b.disabled = false; return aviso(err.message); }
+    try { const r = await quitarBloque(d.dQuitarB); dropTorrent(d.dQuitarB); if (r?.half || r?.carpeta) aviso(t("d.ok.rest", {c: r.half || r.carpeta})); } catch (err) { b.disabled = false; return aviso(err.message); }
     return refrescarD(false);
   }
   if (d.dPararG) {
     const g = gruposD(bloquesD()).find(x => x.col === d.dPararG); if (!g || !g.donados.length) return;
     if (!(await confirmar(t("d.don.parar.conf", {n: miles(g.donados.length), c: g.col})))) return;
     b.disabled = true;
-    for (const x of g.donados) { try { x.via === "qbit" ? await api("/api/qbit/remove", {hash: x.btih}) : await quitarBloque(x.btih); dropTorrent(x.btih); } catch (err) { aviso(err.message); } }
+    let rest = "";
+    for (const x of g.donados) { try { const r = x.via === "qbit" ? await api("/api/qbit/remove", {hash: x.btih}) : await quitarBloque(x.btih); rest ||= r?.half || (x.via !== "qbit" && r?.carpeta) || ""; dropTorrent(x.btih); } catch (err) { aviso(err.message); } }
+    if (rest) aviso(t("d.ok.rest", {c: rest}));
     return refrescarD(false);
   }
   if ("dAdopMas" in d) { b.disabled = true; return cargarAdoptar(true); }

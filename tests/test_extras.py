@@ -4,6 +4,7 @@ computer: made-up files, 127.0.0.1 and no DHT."""
 import hashlib
 import os
 import sys
+import threading
 import time
 import unittest
 from unittest.mock import Mock, patch
@@ -13,6 +14,28 @@ sys.path[:0] = [os.path.dirname(os.path.dirname(os.path.abspath(__file__))), os.
 import lastshelf  # noqa: E402
 import motor_piezas as mp  # noqa: E402
 from local_torrent import Base, LocalTorrent, wait  # noqa: E402
+
+
+class RulesTest(Base):
+    def test_a_book_that_a_rule_asked_for_later_is_not_offered(self):
+        """1.5.0 marked it as an extra of a package, and the plan in sight is another part of what the rules ask for."""
+        md5s, books = [c * 32 for c in "abcd"], {}
+        for md5 in md5s:
+            path = os.path.join(self.top, md5 + ".epub")
+            with open(path, "w") as fh:
+                fh.write("x")
+            books[md5] = {"md5": md5, "regalo": True, "estado": "listo", "ruta_local": path, "tam": 1}
+        engine = Mock(jobs={"h": {"libros": books}}, lock=threading.RLock())
+        engine.extras = lambda: mp.Engine.extras(engine)
+        lastshelf._ENGINE["m"] = engine
+        lastshelf._MY["meta"].update({md5s[0]: {"titulo": "One", "autor": "Asimov, Isaac"}, md5s[1]: {"titulo": "Two", "autor": "Another"},
+                                      md5s[2]: {"titulo": "Three", "autor": "Asimov, Isaac", "extension": "pdf"}})
+        lastshelf.save_json("plan.json", {"torrents": [{"claves": ["e" * 32]}]})
+        offered = lambda: {x["clave"] for x in lastshelf.extras_to_remove()}
+        self.assertEqual(offered(), set(md5s))
+        lastshelf.save_json("reglas.json", {"incluir": [{"autor": ["asimov"]}], "excluir": [{"formato": ["pdf"]}], "siempre": []})
+        self.assertEqual(offered(), {md5s[1], md5s[2]})  # nothing is known of the last one: it stays
+
 
 @unittest.skipUnless(mp.available(), "needs libtorrent")
 class LooseFilesTest(LocalTorrent):

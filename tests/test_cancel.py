@@ -95,6 +95,9 @@ class CancelTest(Base):
         self.want(self.a)
         self.assertTrue(wait(lambda: self.call() and self.state(self.a) == "listo"))
         self.assertFalse(lastshelf.stop_book(self.a))  # taking a ready book out of the list deletes nothing
+        lastshelf.save_json("reglas.json", {"siempre": [{"md5": [self.a]}]})
+        self.assertFalse(lastshelf.stop_book(self.a))  # and it does not say that it keeps coming
+        lastshelf.save_json("reglas.json", {})
         self.seeding.set_upload_limit(400_000)
         self.want(self.b)
         self.assertTrue(wait(lambda: self.call() and self.state(self.b) == "bajando" and self.engine.handles[self.h].status().total_wanted_done > 3_400_000))
@@ -111,6 +114,24 @@ class CancelTest(Base):
         self.assertLess(time.time() - begin, 20)
         self.assertEqual(task.data, {"listos": 0, "pendientes": 1})
         self.assertIn(self.h, self.engine.jobs)  # and it goes on looking for people
+
+    def test_a_book_that_a_rule_still_asks_for_goes_on(self):
+        self.engine.add_files("x/pack.torrent", self.h, f"magnet:?xt=urn:btih:{self.h}", [self.a], [], self.books)
+        known = {self.a: {"md5": self.a, "titulo": "T", "autor": "Asimov, Isaac", "idiomas": "en", "extension": "epub"}}
+        by = lambda **r: {"incluir": [], "excluir": [], "siempre": [], **r}
+        with patch.object(lastshelf, "ask_server", return_value=known) as server:
+            for rules in (by(incluir=[{"autor": ["asimov"]}]), by(siempre=[{"md5": [self.a]}]), by(incluir=[{"autor": ["asimov"], "tamano_max_mb": 5}]),
+                          by(incluir=[{"idioma": ["en"]}], excluir=[{"editorial": ["x"]}])):  # the size or the publisher are not known: in doubt, it goes on
+                lastshelf.save_json("reglas.json", rules)
+                self.assertEqual(lastshelf.stop_book(self.a), {"rule": True, "stays": None})
+                self.assertEqual(self.engine.jobs[self.h]["pedido"]["claves"], [self.a])
+            server.side_effect = RuntimeError("no network")
+            lastshelf.save_json("reglas.json", by(incluir=[{"autor": ["somebody else"]}]))
+            self.assertTrue(lastshelf.stop_book(self.a)["rule"])
+            server.side_effect = None
+            lastshelf.save_json("reglas.json", by(incluir=[{"autor": ["somebody else"]}, {"idioma": ["en"]}], excluir=[{"formato": ["epub"]}]))
+            self.assertEqual(lastshelf.stop_book(self.a), {"stays": None, "whole": False})
+        self.assertNotIn(self.h, self.engine.jobs)
 
     def test_before_the_list_of_files_comes(self):
         self.engine.add_files("x/pack.torrent", self.h, f"magnet:?xt=urn:btih:{self.h}", [self.a, self.b], [], self.books)

@@ -152,6 +152,7 @@ class LaterTest(Base):
 
     def test_a_book_you_take_out_stops(self):
         app, self.server.has = self.app, True
+        app.save_json("listas.json", {"quiero": {}})
         self.server.state = {0: {"priority": 0}, 1: {"priority": 1, "progress": 1}}
         self.assertFalse(app.stop_book(MD5))  # it is ready: it stays
         self.server.state[1]["progress"] = 0.4
@@ -159,6 +160,11 @@ class LaterTest(Base):
         self.assertFalse(app.stop_book(MD5))  # not ours
         self.assertEqual(self.asked("torrents/filePrio"), [])
         self.server.category = "lastshelf"
+        app.save_json("reglas.json", {"siempre": [{"md5": [MD5]}]})
+        with patch.object(app, "ask_server", return_value={}):
+            self.assertEqual(app.stop_book(MD5), {"rule": True, "stays": None})  # a rule asks for it too
+        self.assertEqual(self.asked("torrents/filePrio"), [])
+        app.save_json("reglas.json", {})
         self.assertTrue(app.stop_book(MD5))
         self.assertEqual([(d["id"], d["priority"]) for d in self.asked("torrents/filePrio")], [("1", "0")])
         self.assertTrue(self.asked("torrents/pause"))
@@ -166,6 +172,7 @@ class LaterTest(Base):
 
     def test_another_book_of_the_torrent_goes_on(self):
         app, self.server.has = self.app, True
+        app.save_json("listas.json", {"quiero": {}})
         self.server.state = {0: {"priority": 1, "progress": 0.2}, 1: {"priority": 1, "progress": 0.4}}
         self.assertTrue(app.stop_book(MD5))
         self.assertEqual(self.asked("torrents/pause") + self.asked("torrents/stop"), [])

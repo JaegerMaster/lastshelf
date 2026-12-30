@@ -73,8 +73,8 @@ class OutsideTest(unittest.TestCase):
         lastshelf.save_json("plan.json", {"torrents": [{"btih": PLANNED, "ruta": "external/x/f_1.torrent"}]})
         lastshelf.save_json("comunidad.json", {"token": "tls_practice"})
 
-    def stats(self, on):
-        lastshelf.save_json("config.json", {"estadisticas_anonimas": on, "qbit_url": "http://127.0.0.1:1"})
+    def stats(self, on, outside=None):
+        lastshelf.save_json("config.json", {"estadisticas_anonimas": on, "stats_outside": on if outside is None else outside, "qbit_url": "http://127.0.0.1:1"})
 
     def nothing_else_was_said(self, *known):
         said = " ".join(route + body for route, body in self.sent)
@@ -95,10 +95,11 @@ class OutsideTest(unittest.TestCase):
         lastshelf._guardian_beat()
         lastshelf._report_pieces("me")
         self.assertEqual({r for r, _ in self.sent}, {"/api/c/map", "/api/c/me", "/api/c/guardian", "/api/c/pieces"})
+        self.assertEqual([t[0] for t in json.loads(dict(self.sent)["/api/c/pieces"])["torrents"]], [OURS])
         lastshelf._guardian_beat()
         said = [json.loads(b) for r, b in self.sent if r == "/api/c/guardian"]
         self.assertEqual([t[0] for t in said[-1]["torrents"]], [OURS])
-        self.nothing_else_was_said(PLANNED)
+        self.nothing_else_was_said()
 
     def test_with_the_stats_on_the_sure_ones_count(self):
         self.stats(True)
@@ -114,6 +115,33 @@ class OutsideTest(unittest.TestCase):
         asked = len(self.sent)
         lastshelf._confirm_outside(Qbittorrent())
         self.assertEqual(len(self.sent), asked)  # each one is confirmed only once
+
+    def test_with_the_stats_on_they_wait_for_your_yes(self):
+        """Whoever had the stats on before was never asked about these: without an answer, or with "no", they are not told."""
+        self.stats(True, False)
+        self.assertEqual(lastshelf.outside_question(), 3)
+        for asked in (False, True):  # no answer yet; "no"
+            lastshelf.save_json("config.json", dict(lastshelf.config(), stats_outside_asked=asked))
+            self.sent.clear()
+            lastshelf._MY_PIECES["t"] = 0
+            lastshelf._confirm_outside(Qbittorrent())
+            self.assertEqual(lastshelf._how_much_we_share(), {"books": 4, "torrents": 1, "bytes": 3 * 10**9})
+            lastshelf._guardian_beat()
+            lastshelf._report_pieces("me")
+            for route in ("/api/c/guardian", "/api/c/pieces"):
+                self.assertEqual([t[0] for t in json.loads(dict(self.sent)[route])["torrents"]], [OURS])
+            self.assertFalse(set(lastshelf.my_seeders()["ask"]) - {OURS})
+            self.nothing_else_was_said()
+            self.assertFalse(any(r.startswith("/api/c/map/") for r, _ in self.sent))
+            self.sent.clear()
+            lastshelf._OUTSIDE["t"] = lastshelf._MY_PIECES["t"] = lastshelf._MAP["next"] = 0
+            lastshelf._report_pieces("me")
+            self.assertEqual([r for r, _ in self.sent], ["/api/c/pieces"])  # it does not even ask for the public map
+        self.assertEqual(lastshelf.outside_question(), 0)  # only once
+        self.stats(False, False)
+        self.assertEqual(lastshelf.outside_question(), 0)
+        self.stats(True, True)
+        self.assertEqual(lastshelf.outside_question(), 0)
 
     def test_a_map_that_has_changed_is_not_believed(self):
         self.stats(True)

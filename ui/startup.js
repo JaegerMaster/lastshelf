@@ -140,10 +140,22 @@ async function openApp() {
   ir();
   if (!localStorage.getItem("bienvenida_vista") && !$(".get-list") && !SEARCHES && /^(#search)?$/.test(location.hash)) abrirBienvenida();
   pintarVelCab(); clearInterval(iniciar.tVel); iniciar.tVel = setInterval(pintarVelCab, 5000);  // iniciar() se vuelve a llamar al guardar Ajustes
-  checkUpdate().catch(() => {});
+  checkUpdate().catch(() => {}); askOutside();
   if (!enDescargas()) await revisarQbit(); // en Descargas ya lo consulta refrescarD
   else await revisarMetodo();
 }
+/** The torrents that you already shared by yourself: they are only in the stats if you say yes. Asked once; it is also in Settings. */
+async function askOutside() {
+  const {ask} = await api("/api/outside").catch(() => ({})), bar = $("#outside-bar"); if (!ask) return;
+  bar.querySelector("span").textContent = tn("outside.ask", ask); bar.classList.remove("oculto");
+  await api("/api/config", {stats_outside_asked: true}).catch(() => {});
+}
+$("#outside-bar").addEventListener("click", async e => {
+  const b = e.target.closest("button"); if (!b) return;
+  try { await api("/api/config", {stats_outside: !!b.value}); } catch (err) { return aviso(err.message); }
+  $("#outside-bar").classList.add("oculto"); aviso(t(b.value ? "outside.ok" : "outside.left"));
+  if (!unsaved("ajustes")) $("#c-stats_outside").checked = !!b.value;
+});
 /** A file of the app was damaged (a power cut, a full disk): which one, and whether a copy could be used. */
 function paintDamaged() {
   const bar = $("#damaged-bar"), list = INFO.damaged || [];

@@ -32,7 +32,7 @@ async function pintarGuardo() {
     conCuenta ? `<label><input type="checkbox" id="gu-mapa" ${APODO_MAPA ? "checked" : ""}>${esc(t("gu.priv.ck"))}</label>` : `<a href="#settings" class="peq">${esc(t("gu.priv.cuenta"))}</a>`);
   if (!manda) {
     $("#gu-priv").innerHTML = llamada("lock", t("gu.off.t"), t("gu.off.p"), `<button class="btn" id="gu-encender">${esc(t("gu.off.b"))}</button>`);
-    $("#gu-encender").onclick = async () => { try { await api("/api/config", {estadisticas_anonimas: true}); aviso(t("gu.off.o")); pintarGuardo(); } catch (e) { aviso(e.message); } };
+    $("#gu-encender").onclick = async () => { try { await api("/api/config", {estadisticas_anonimas: true}); aviso(t("gu.off.o")); pintarGuardo(); askOutside(); } catch (e) { aviso(e.message); } };
   }
   pintarCabGuardo(xs, suma("bytes"));
   if (!xs.length && d.updating) { lista.innerHTML = `<p class="gris">${esc(t("gu.cargando"))}</p>`; return; }

@@ -298,8 +298,9 @@ document.addEventListener("click", async e => {
     const ya = LISTAS[b.dataset.lista][b.dataset.md5] !== undefined;
     const saved = setList(b.dataset.md5, b.dataset.lista, !ya, JSON.parse(b.dataset.desc)); repintarBotones();
     if (enDescargas()) paintD();
-    try { await saved; } catch (err) { repintarBotones(); return aviso(err.message); }
-    if (ya) aviso(t("aviso.quitado"));
+    let r;
+    try { r = await saved; } catch (err) { repintarBotones(); return aviso(err.message); }
+    if (ya) aviso(r?.rule && r.no_quiero?.[b.dataset.md5] === undefined && b.dataset.lista === "quiero" ? t("d.ok.rule") : r?.stays ? t(r.stays.whole ? "d.ok.whole" : r.stays.whole === false ? "d.ok.half" : "d.ok.file", {c: r.stays.stays}) : t("aviso.quitado"));
     else if (b.dataset.lista === "quiero") avisoIr(t("p.ok.quiero"), t("p.descargas"), "#download");
     else aviso(t("p.ok.no"));
     if (enDescargas()) refrescarD(false);
