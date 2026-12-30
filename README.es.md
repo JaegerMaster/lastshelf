@@ -141,6 +141,13 @@ Releases, compara su SHA-256 y se vuelve a abrir. Tus libros y ajustes se quedan
 Casi siempre cambia solo el programa de adentro, no `LastShelf.exe`, así que el que bajes puede ser de una versión
 anterior: la primera vez que lo abres se pone al día.
 
+### 📖 Calibre
+
+En **Ajustes → Carpeta para Calibre**, elige una carpeta vacía. La app deja ahí, una sola vez, una copia de cada libro
+terminado que pediste. En las preferencias de Calibre elige esa misma carpeta para añadir libros automáticamente: Calibre
+borra lo que toma de ella, pero solo toma la copia, y tú sigues compartiendo el original. Nunca le des a Calibre tu
+carpeta de descargas.
+
 ### 🐳 Docker
 
 ```sh

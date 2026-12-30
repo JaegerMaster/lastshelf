@@ -1,5 +1,5 @@
 /* ================================================================ ajustes */
-const CAMPOS = ["metodo_descarga","servidor","servidor_clave","qbit_url","qbit_usuario","qbit_clave","carpeta","categoria","carpeta_piezas"];
+const CAMPOS = ["metodo_descarga","servidor","servidor_clave","qbit_url","qbit_usuario","qbit_clave","carpeta","categoria","carpeta_piezas","calibre_folder"];
 const CASILLAS = ["nombres_legibles", "piezas", "extras", "estadisticas_anonimas", "check_updates"];
 async function cargarAjustes() {
   cabsFijas($("#p-ajustes"));
@@ -7,7 +7,12 @@ async function cargarAjustes() {
   CAMPOS.forEach(k => $("#c-" + k).value = c[k] || "");
   $("#c-donar_gb").value = c.donar_gb || "";
   CASILLAS.forEach(k => $("#c-" + k).checked = c[k] !== false);
-  await revisarMetodo(); verSeccionQbit(); verFondo(); sucio(false);
+  await revisarMetodo(); verSeccionQbit(); verFondo(); calibreNow(); sucio(false);
+}
+async function calibreNow() {
+  const c = await api("/api/calibre").catch(() => null), p = $("#cal-now"); if (!c) return;
+  p.classList.toggle("oculto", !c.folder);
+  p.innerHTML = !c.folder ? "" : c.error ? estado("mal", t("cal.e." + c.error)) : c.books ? estado("ok", tn("cal.n", c.books)) : estado("gris", t("cal.wait"));
 }
 // la barra de abajo avisa cuando hay cambios sin guardar
 const CAMPOS_AJ = () => [...CAMPOS, ...CASILLAS, "donar_gb"].map(k => "#c-" + k).join(",");
@@ -85,7 +90,7 @@ async function guardarAjustes() {
   const c = {}; CAMPOS.forEach(k => c[k] = /clave/.test(k) ? $("#c-" + k).value : $("#c-" + k).value.trim());
   CASILLAS.forEach(k => c[k] = $("#c-" + k).checked);
   c.donar_gb = gbDonar();
-  await api("/api/config", c); sucio(false); $("#c-msg").textContent = t("aj.guardado");
+  await api("/api/config", c); calibreNow(); sucio(false); $("#c-msg").textContent = t("aj.guardado");
 }
 // el límite de «Dona espacio» (donar_gb): número >= 0; vacío = 0 (sin fijar)
 const gbDonar = () => Math.max(0, +$("#c-donar_gb").value || 0);

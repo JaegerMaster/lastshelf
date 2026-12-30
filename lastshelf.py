@@ -70,6 +70,8 @@ DEFAULTS = {
     "check_updates": True,
     # share the books in the folders you added, from where they are. Off until you turn it on in My books.
     "share_mine": False, "share_mine_folder": "",
+    # calibre can empty a folder into its library: a copy of each book you chose is left in this one. "" = no copies
+    "calibre_folder": "",
     # GB you lend with "Donate space": the last time is remembered. 0 = you never chose it
     "donar_gb": 0,
     # what you do not want when you lend space: "comics", "magazines", "papers"
@@ -916,7 +918,7 @@ def _my_loose_books(t):
     taken = {x["ruta"] for x in library.from_engine(_ENGINE["m"])}
     with contextlib.suppress(Exception):
         taken |= {x["ruta"] for x in _from_qbittorrent([])}
-    books, out, shown = library.from_folders(read_json("carpetas.json", []), taken, []), {}, 0
+    books, out, shown = library.from_folders(read_json("carpetas.json", []), taken, [], skip=config()["calibre_folder"]), {}, 0
     for i, b in enumerate(books):
         if t.stop.is_set():
             raise RuntimeError("stopped")
@@ -2104,7 +2106,7 @@ def _my_books(quick=False):
     warnings, pending = [], 0
     books = _from_qbittorrent(warnings)
     books += library.from_engine(_ENGINE["m"])
-    books += library.from_folders(read_json("carpetas.json", []), {x["ruta"] for x in books}, warnings)
+    books += library.from_folders(read_json("carpetas.json", []), {x["ruta"] for x in books}, warnings, skip=config()["calibre_folder"])
     # Files without the md5 in their name (aacid of the packages, readable names, your folders): it is worked out from
     # the content, which is exactly the md5 of the catalog. It is kept so as not to do it again.
     if not quick:
@@ -2182,6 +2184,93 @@ def _my_books(quick=False):
     _MY["por_archivo"] = file
     books.sort(key=lambda x: ((x["libro"] or {}).get("titulo") or x["archivo"]).lower())
     return books, warnings, pending
+
+
+# ----------------------------------------------------------------------------- calibre
+# "Automatically add books from a folder" in calibre deletes the files it takes. So it never gets yours, but a copy.
+
+_CALIBRE = {"error": "", "read": set()}
+CALIBRE_NO = "La carpeta de Calibre no puede ser una donde ya tienes libros: Calibre borra lo que toma de ella."
+CALIBRE_MARGIN = 2 * 1024 ** 3  # never fill the disk: it stops when this is what is left
+
+
+def calibre_folder(v, c):
+    """The folder for calibre with those settings, checked: calibre deletes what it takes from it, so your books can't be
+    in there."""
+    v = str(v or "").strip().strip('"')
+    if not v:
+        return ""
+    if not os.path.isabs(v):
+        raise ValueError("Escribe la ruta completa de la carpeta de Calibre.")
+    v = os.path.normpath(v)
+    for mine_too in [c["carpeta"], c["carpeta_piezas"], pieces_folder(), DATA, *read_json("carpetas.json", [])]:
+        if mine_too and library.contains(v, mine_too):
+            raise ValueError(CALIBRE_NO)
+    return v
+
+
+def _calibre_ids(x):
+    """All the ways to call the same book: it can get its md5 or its record later, and it must not be copied twice."""
+    return {str(k).lower() for k in (x["clave"], x.get("md5_calc"), (x["libro"] or {}).get("md5")) if k} or {x["id"]}
+
+
+def give_to_calibre():
+    """Leaves in the folder for calibre a copy of each finished book you chose, only once. How many it copied."""
+    folder = config()["calibre_folder"]
+    if not folder:
+        return 0
+    if not os.path.isdir(folder):  # a drive that is not connected: it is not created somewhere else
+        _CALIBRE["error"] = "missing"
+        return 0
+    sent = read_json("calibre_sent.json", {})
+    done = sent.setdefault(folder, {"books": 0, "ids": []})
+    ids = set(done["ids"])
+
+    def pending(books):
+        return [x for x in books if x["motivo"] in ("quiero", "reglas") and x.get("existe", True) and x.get("progreso", 1) >= 1
+                and not ids & _calibre_ids(x)]
+    new = pending(_my_books(quick=True)[0])
+    if any(x["id"] not in _CALIBRE["read"] and not ((x["libro"] or {}).get("titulo") and x["formato"]) for x in new):
+        new = pending(my_books()[0])  # with its title and format, that may need to open the file or ask the catalog
+        _CALIBRE["read"].update(x["id"] for x in new)
+    if any(library.contains(folder, x["ruta"]) for x in new):
+        _CALIBRE["error"] = "inside"  # your books are there: a copy next to them would not protect them
+        return 0
+    n, saved, error = 0, time.time(), ""
+    try:
+        for x in new:
+            if config()["calibre_folder"] != folder:
+                break
+            if x["formato"] not in library.READABLE or ids & _calibre_ids(x):
+                continue
+            if shutil.disk_usage(folder).free - (x["tamano"] or 0) < CALIBRE_MARGIN:
+                error = "space"
+                break
+            try:
+                with _RENAMING["lock"]:  # it may be getting its readable name right now
+                    library.copy_book(x["ruta"], folder, readable_name(x["libro"], x["formato"]) or
+                                      os.path.splitext(x["archivo"])[0] + "." + x["formato"])
+            except OSError as e:
+                if not isinstance(e, FileNotFoundError):  # that one was renamed a moment ago: next time
+                    error = "write"
+                continue
+            ids |= _calibre_ids(x)
+            done["books"], n = done["books"] + 1, n + 1
+            if time.time() - saved > 5:
+                done["ids"], saved = sorted(ids), time.time()
+                save_json("calibre_sent.json", sent)
+    finally:
+        if n:
+            done["ids"] = sorted(ids)
+            save_json("calibre_sent.json", sent)
+    _CALIBRE["error"] = error
+    return n
+
+
+def _follow_calibre():
+    while True:
+        time.sleep(60)
+        _no_error(give_to_calibre)
 
 
 # The list already made: My Books opens at once with this and is brought up to date behind the scenes.
@@ -2472,6 +2561,10 @@ class Local(BaseHTTPRequestHandler):
                 for k in ("qbit_clave", "servidor_clave"):
                     c[k] = "•••" if c.get(k) else ""
                 return self.respond(c)
+            if u.path == "/api/calibre":
+                folder = config()["calibre_folder"]
+                return self.respond({"folder": folder, "error": _CALIBRE["error"] if folder else "",
+                                     "books": (read_json("calibre_sent.json", {}).get(folder) or {}).get("books", 0)})
             if u.path == "/api/update":
                 return self.respond(check_update(bool(urllib.parse.parse_qs(u.query).get("now"))))
             if u.path == "/api/tarea":
@@ -2664,6 +2757,10 @@ class Local(BaseHTTPRequestHandler):
                         c[k] = b[k]
                 c["donar_gb"] = donate_gb(c.get("donar_gb"))
                 c["donate_skip"] = donate_skip(c.get("donate_skip"))
+                c["calibre_folder"] = calibre_folder(c["calibre_folder"], c)
+                if c["calibre_folder"] and c["calibre_folder"] != config()["calibre_folder"]:
+                    _check_folder(c["calibre_folder"])
+                    _CALIBRE["error"] = ""
                 save_json("config.json", c)
                 _QBIT_UP["ok"] = None  # the address or the password may have changed
                 _MY_PIECES["t"] = 0
@@ -2686,6 +2783,8 @@ class Local(BaseHTTPRequestHandler):
                 else:
                     if not os.path.isdir(c):
                         raise RuntimeError(f"No existe la carpeta {c}")
+                    if config()["calibre_folder"] and library.contains(config()["calibre_folder"], c):
+                        raise ValueError(CALIBRE_NO)
                     if c not in cs:
                         cs.append(c)
                 save_json("carpetas.json", cs)
@@ -3081,6 +3180,7 @@ def main():
     migrate_data()
     threading.Thread(target=_beats, daemon=True).start()
     threading.Thread(target=_follow_mine, daemon=True).start()
+    threading.Thread(target=_follow_calibre, daemon=True).start()
     threading.Thread(target=PLANS.follow, args=(TASK,), daemon=True).start()
     threading.Timer(4, lambda: _no_error(book_list)).start()  # My Books ready before you get there
     run(a.port, not (a.no_browser or a.background), a.host, a.detached, a.updated)

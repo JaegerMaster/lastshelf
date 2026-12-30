@@ -51,6 +51,8 @@ const MSG = [
   ["^Te tocan (\\d+) pedazo\\(s\\), (.+) en total, de los torrents con menos seeders:$", "You get $1 piece(s), $2 in total, from the torrents with fewest seeders:", "Você recebe $1 pedaço(s), $2 no total, dos torrents com menos seeders:"],
   ["^  (.+) · completo · (.+) · (\\d+) seeders$", "  $1 · whole · $2 · $3 seeders", "  $1 · inteiro · $2 · $3 seeders"],
   ["^  (.+) · bloque (\\d+) de (\\d+) · (.+) · (\\d+) seeders$", "  $1 · block $2 of $3 · $4 · $5 seeders", "  $1 · bloco $2 de $3 · $4 · $5 seeders"],
+  ["^Escribe la ruta completa de la carpeta de Calibre\\.$", "Write the full path of the calibre folder.", "Escreva o caminho completo da pasta do Calibre."],
+  ["^La carpeta de Calibre no puede ser una donde ya tienes libros: Calibre borra lo que toma de ella\\.$", "The calibre folder can't be one where you already have books: calibre deletes what it takes from it.", "A pasta do Calibre não pode ser uma onde você já tem livros: o Calibre apaga o que pega dela."],
   ["^No puedo escribir en la carpeta (.+)\\. Elige otra en Ajustes\\.$", "I can't write to the folder $1. Choose another one in Settings.", "Não consigo escrever na pasta $1. Escolha outra em Ajustes."],
   ["^No cabe en (.+): hacen falta (.+) y quedan (.+) libres\\.$", "It doesn't fit in $1: $2 needed, $3 free.", "Não cabe em $1: são necessários $2 e restam $3 livres."],
   ["^Listo: (.+)$", "Ready: $1", "Pronto: $1"],

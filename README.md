@@ -140,6 +140,12 @@ one from Releases, compares its SHA-256 and reopens. Your books and settings sta
 Most updates only replace the app inside, not `LastShelf.exe`, so the one you download may be from an earlier release:
 the first time you open it, it gets the newest app.
 
+### 📖 calibre
+
+In **Settings → Folder for calibre**, choose an empty folder. The app leaves there a copy of each finished book you asked
+for, once. In calibre, choose the same folder in *Preferences → Adding books → Automatic adding*: calibre deletes what it
+takes from it, but it only takes the copy, and you keep sharing the original. Never point calibre at your download folder.
+
 ### 🐳 Docker
 
 ```sh

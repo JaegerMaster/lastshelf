@@ -3,6 +3,7 @@
 
 import contextlib
 import os
+import shutil
 
 import lastshelf_nucleo as core
 
@@ -36,9 +37,36 @@ def stat_by_folder():
     return stat
 
 
-def from_folders(folders, known, notices, limit=200_000):
-    """Loose books in the folders you added (the library you already had)."""
-    books = []
+def contains(folder, path):
+    """Is the path that folder, or something inside it?"""
+    a, b = (os.path.normcase(os.path.realpath(x)) for x in (folder, path))
+    try:
+        return os.path.commonpath([a, b]) == a
+    except ValueError:  # another drive
+        return False
+
+
+def copy_book(source, folder, name):
+    """A real copy, never a link: whoever takes it can change or delete it, and the original stays as it is. It gets its
+    name when it is whole, so that nobody picks up half a book."""
+    base, ext = os.path.splitext(name)
+    target, k = os.path.join(folder, name), 2
+    while os.path.exists(target):
+        target, k = os.path.join(folder, f"{base} ({k}){ext}"), k + 1
+    partial = target + ".partial"
+    try:
+        shutil.copyfile(source, partial)
+        os.replace(partial, target)
+    except OSError:
+        with contextlib.suppress(OSError):
+            os.remove(partial)
+        raise
+    return target
+
+
+def from_folders(folders, known, notices, limit=200_000, skip=""):
+    """Loose books in the folders you added (the library you already had), without the ones in "skip"."""
+    books, skip = [], skip and os.path.normcase(os.path.normpath(skip))
     for root in folders:
         if not os.path.isdir(root):
             notices.append(f"Can't find the folder {root}")
@@ -53,7 +81,8 @@ def from_folders(folders, known, notices, limit=200_000):
                 n = e.name
                 try:
                     if e.is_dir(follow_symlinks=False):
-                        pending.append(e.path)
+                        if os.path.normcase(e.path) != skip:
+                            pending.append(e.path)
                         continue
                     if n.rsplit(".", 1)[-1].lower() not in READABLE or n.startswith(".") or e.path in known:
                         continue
