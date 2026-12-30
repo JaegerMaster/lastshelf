@@ -29,6 +29,7 @@ addTexts({
     "human.p": "We check that you are a person, so nobody can copy the whole catalog with a bot.",
     "human.error": "The check could not be completed. If you block scripts, allow challenges.cloudflare.com.",
     "human.retry": "Try again",
+    "human.app": "You can also search with the app, without this check.",
     results_more: "More than {n} results",
     showing: "showing the best {n}",
     clear_filters: "Clear filters",
@@ -95,6 +96,7 @@ addTexts({
     "human.error":
       "No se pudo completar la comprobación. Si bloqueas scripts, permite challenges.cloudflare.com.",
     "human.retry": "Intentar de nuevo",
+    "human.app": "También puedes buscar con la app, sin esta comprobación.",
     results_more: "Más de {n} resultados",
     showing: "se muestran los {n} más parecidos",
     clear_filters: "Quitar filtros",
@@ -161,6 +163,7 @@ addTexts({
     "human.error":
       "Die Prüfung konnte nicht abgeschlossen werden. Wenn du Skripte blockierst, erlaube challenges.cloudflare.com.",
     "human.retry": "Noch einmal versuchen",
+    "human.app": "Du kannst auch mit der App suchen, ohne diese Prüfung.",
     results_more: "Mehr als {n} Ergebnisse",
     showing: "die besten {n} werden gezeigt",
     clear_filters: "Filter entfernen",
@@ -227,6 +230,7 @@ addTexts({
     "human.error":
       "Não foi possível concluir a verificação. Se você bloqueia scripts, permita challenges.cloudflare.com.",
     "human.retry": "Tentar de novo",
+    "human.app": "Você também pode buscar com o app, sem esta verificação.",
     results_more: "Mais de {n} resultados",
     showing: "mostrando os {n} mais parecidos",
     clear_filters: "Limpar filtros",
