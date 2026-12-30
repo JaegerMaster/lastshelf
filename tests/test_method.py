@@ -18,7 +18,7 @@ import lastshelf  # noqa: E402
 
 # the page's own function, with answers that arrive in another order
 PAGE = """
-let MOTOR_PROPIO = false, METODO = null, ultimaBusqueda = 1; const localStorage = {setItem() {}}, $ = () => ({}), waiting = [];
+let MOTOR_PROPIO = false, METODO = null, SEARCHES = 1; const localStorage = {setItem() {}}, $ = () => ({}), waiting = [];
 const traducirPagina = () => {}, pintarInicio = () => {}, pintarQbit = () => {}, api = () => new Promise(ok => waiting.push(ok));
 %s
 (async () => {

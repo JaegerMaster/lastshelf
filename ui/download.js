@@ -384,6 +384,9 @@ function rangoD(b) {
 }
 function accionesBloque(b) {
   const mapa = b.mia && b.mia.rangos ? `<a class="ib" href="${esc(enlaceMapa(b.mia))}" target="_blank" rel="noopener" title="${esc(t("gu.ver"))}" aria-label="${esc(t("gu.ver"))}">${ico("map")}</a>` : "";
+  // a slice stops with its book. If the book is no longer in your list, this is where it can be stopped
+  const wanted = b.md5s.length ? b.md5s.some(m => LISTAS.quiero[m] !== undefined) : b.para.length > 0;
+  if (b.rodaja && !wanted) return mapa + `<button class="ib" type="button" data-d-soltar="${esc(b.btih)}" data-via="${b.via}" data-nombre="${esc(b.nombre)}" title="${esc(t("d.l.soltar"))}" aria-label="${esc(t("d.l.soltar"))}">${ico("x")}</button>`;
   if (b.rodaja) return mapa + `<button class="ib" type="button" disabled title="${esc(t("d.don.rodaja.tt"))}" aria-label="${esc(t("d.don.rodaja.tt"))}">${ico("x")}</button>`;
   const q = b.via === "qbit" ? `data-quitar-qbit="${esc(b.btih)}" data-nombre="${esc(b.nombre)}"` : `data-d-quitar-b="${esc(b.btih)}" data-nombre="${esc(b.nombre)}"`;
   return mapa + `<button class="ib" type="button" ${q} title="${esc(t("d.don.parar"))}" aria-label="${esc(t("d.don.parar"))}">${ico("x")}</button>`;
@@ -511,8 +514,9 @@ $("#p-descargar").addEventListener("click", async e => {
   if ("dAuto" in d) { b.disabled = true; try { await api("/api/plan/auto", {on: !!d.dAuto}); } catch (err) { aviso(err.message); } return refrescarD(false); }
   if ("dLog" in d) { D.log = !D.log; $("#d-log").classList.toggle("oculto", !D.log); return; }
   if (d.dQuitar) {
+    const coming = filasLibros().find(f => f.md5 === d.dQuitar.toLowerCase())?.e.k === "bajando";
     const saved = setList(d.dQuitar, D.lista, false); paintD();
-    try { await saved; aviso(t("aviso.quitado")); } catch (err) { aviso(err.message); }
+    try { const {stopped} = await saved; aviso(t(stopped ? "d.ok.stopped" : coming ? "d.ok.still" : "aviso.quitado", {s: t("d.don.rodajas")})); if (stopped) return refrescarD(true); } catch (err) { aviso(err.message); }
     return paintD();
   }
   if (d.dSoltar) {  // deja de compartir el torrent de ese libro; el archivo se queda en tu disco

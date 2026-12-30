@@ -486,6 +486,54 @@ class Engine:
         self._save()
         return left
 
+    def cancel(self, h, key):
+        """You no longer want a book that is still coming: only what no other book needs stops. What is ready stays, and is
+        still shared. Returns True if something stopped."""
+        with self.lock:
+            t = self.jobs.get(h)
+            if not t or t.get("todo"):  # of a whole torrent, every file is wanted
+                return False
+            p, files, books = t.get("pedido") or {"claves": [], "nombres": []}, t.get("archivos") or {}, t["libros"]
+            half = [i for i, a in files.items() if a.get("clave") == key and a["estado"] == "bajando" and not a.get("extra")]
+            packed = key in books and books[key]["estado"] not in ("listo", "borrado") and not books[key].get("regalo")
+            if not (key in p["claves"] or half or packed):
+                return False
+            self.log(f"{self._short(h)}: ya no quieres {key}, así que dejo de bajarlo.")
+            if not (set(p["claves"]) - {key} or p["nombres"] or set(files) - set(half) or set(books) - ({key} if packed else set()) or t.get("rangos")):
+                self.remove(h)
+                return True
+            if key in p["claves"]:
+                p["claves"].remove(key)
+                if not p["claves"] and not p["nombres"]:
+                    t.pop("pedido", None)
+            if packed:
+                del books[key]
+            if half:
+                self._drop_half(h, [self.path_of(h, files.pop(i)) for i in half])
+            self.seen.pop(h, None)
+            self.applied.discard(h)
+        self._save()
+        return True
+
+    def _drop_half(self, h, paths):
+        """Deletes half-done files of a torrent that goes on. libtorrent has them open, and it also keeps in them the pieces
+        they share with their neighbors: it lets go of the torrent, and takes it back looking again at what there is."""
+        hd = self.handles.pop(h, None)
+        if hd and hd.is_valid():
+            self.ses.remove_torrent(hd)
+        for path in paths:
+            for _ in range(30):
+                try:
+                    os.remove(path)
+                except FileNotFoundError:
+                    break
+                except OSError:
+                    time.sleep(0.1)
+                    continue
+                break
+        self.recheck.add(h)
+        self._add_handle(h)
+
     @staticmethod
     def _keeps_files(t):
         """Do its files stay when it is removed? Yes if you downloaded them for you; not if it was only lent space."""

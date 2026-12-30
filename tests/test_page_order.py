@@ -6,7 +6,7 @@ import subprocess
 import unittest
 
 UI = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "ui")
-START = 'const assert = require("assert"), fields = {}, el = id => fields[id] ||= {id, textContent: "", innerHTML: "", classList: {toggle() {}}}, $ = el, t = k => k, esc = String, cargandoHtml = k => k;\n'
+START = 'const assert = require("assert"), fields = {}, el = id => fields[id] ||= {id, textContent: "", innerHTML: "", classList: {toggle() {}}, querySelector: () => ({insertAdjacentHTML() {}})}, $ = el, t = k => k, esc = String, cargandoHtml = k => k;\n'
 
 
 def piece(name, start, end):
@@ -24,10 +24,11 @@ class PageOrderTest(unittest.TestCase):
 
     def test_searches(self):
         self.node("let ultimaBusqueda = null, shown = [], filters = []; const waiting = {}, paintWantPage = () => {}, pintarFacetas = r => filters.push(r), pintarResultados = () => shown.push(ultimaBusqueda);\n"
-                  "const api = u => new Promise((ok, no) => waiting[u.split('=')[1]] = {ok, no}), tick = () => new Promise(r => setTimeout(r));\n"
-                  + piece("search.js", "let SEARCHES", "async function buscar") + piece("search.js", "async function runSearch", "function pintarResultados") + """
+                  "const catalogIsBack = () => {}, call = (u, body, signal) => new Promise((ok, no) => waiting[u.split('=')[1]] = {ok, no, signal}), tick = () => new Promise(r => setTimeout(r));\n"
+                  + piece("search.js", "let SEARCHES", "async function buscar") + piece("search.js", "function patient", "function pintarResultados") + """
 (async () => {
   runSearch("q=slow"); runSearch("q=new"); waiting.new.ok("NEW"); await tick(); waiting.slow.ok("OLD"); await tick();
+  assert.ok(waiting.slow.signal.aborted && !waiting.new.signal.aborted);
   assert.deepStrictEqual(shown, ["NEW"]); assert.strictEqual(ultimaBusqueda, "NEW");
   runSearch("q=slow"); runSearch("q=new"); waiting.new.ok("NEW"); await tick(); waiting.slow.no(new Error("late")); await tick();
   assert.strictEqual(ultimaBusqueda, "NEW");

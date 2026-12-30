@@ -363,5 +363,5 @@ def add_plan(plan, qb, folder=None, category="lastshelf", max_torrents=None, wai
         if h in refused and h not in had:
             qb.stop(h)
     log(f"Listos: {ready:,}." + (f" Sin lista de archivos todavía: {len(waiting):,} "
-        "(quedan parados; vuelve a lanzar la descarga más tarde y se completan)." if waiting else ""))
+        "(quedan parados; sus libros se eligen solos cuando llegue)." if waiting else ""))
     return ready, len(waiting) + sum(n >= 3 for n in refused.values())

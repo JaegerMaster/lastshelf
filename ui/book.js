@@ -17,9 +17,11 @@ async function seedersToday(torrents) {
 let BOOKS_ASKED = 0;  // the same as in the search: only the last book you opened is painted
 async function verLibro(md5) {
   const turn = ++BOOKS_ASKED;
-  $("#ficha").innerHTML = cargandoHtml("cargando");
+  const box = $("#ficha"), again = () => verLibro(md5);
+  box.innerHTML = cargandoHtml("cargando");
+  const wait = patient(box, "book", again);
   try {
-    const l = await api("/api/book/" + md5), d = l.detalles || {};
+    const l = await call("/api/book/" + md5, undefined, wait.signal), d = l.detalles || {};
     if (turn !== BOOKS_ASKED) return;
     l.nombre_original = d.original_filename_best || "";
     if (INFO.local && /^[0-9a-f]{32}$/.test(l.md5 || "")) l._local = "/api/my-cover/" + l.md5;  // si lo tienes: la portada grande del propio archivo
@@ -58,10 +60,9 @@ async function verLibro(md5) {
     document.querySelectorAll("#ficha .sec").forEach(aplicarPlegado);
     pintarComunidad(l.md5); marcarSembrados(); seedersToday(l.torrents || []);
   } catch (e) {
-    if (turn !== BOOKS_ASKED) return;
-    $("#ficha").innerHTML = `<div class="vacio">${esc(e.message)}<div class="fila"><button class="btn" type="button" data-again>${esc(t("again"))}</button></div></div>`;
-    $("#ficha [data-again]").onclick = () => verLibro(md5);
-  }
+    if (turn !== BOOKS_ASKED || wait.signal.aborted) return;
+    failed(box, e.message, again);
+  } finally { wait.done(); }
 }
 
 
@@ -77,10 +78,11 @@ function receiveBooks(arg) {
     <div class="modal-pie"><button class="btn" type="button" data-cerrar>${esc(t("kit.cancelar"))}</button><button class="btn pri" type="button" data-add>${esc(t("get.add"))}</button></div>`);
   const list = v.querySelector(".get-list"), add = v.querySelector("[data-add]");
   const row = (m, x = {}) => `<li><b>${esc(x.titulo || m)}</b> <span class="gris">${esc([x.autor, x.tamano ? humanoE(x.tamano) : ""].filter(Boolean).join(" · "))}</span></li>`;
-  api("/api/titles", {md5s}).catch(() => ({})).then(info => { list.innerHTML = md5s.map(m => row(m, info[m])).join(""); });
+  const titles = {};
+  api("/api/titles", {md5s}).catch(() => ({})).then(info => { for (const m in info) titles[m] = titleOf(info[m]); list.innerHTML = md5s.map(m => row(m, info[m])).join(""); });
   add.onclick = async () => {
     add.disabled = true;
-    try { await wantAll(md5s); }
+    try { await wantAll(md5s, titles); }
     catch (err) { add.disabled = false; return aviso(err.message); }
     v.cerrar(); aviso(t("p.ok.quiero")); location.hash = "#download";
   };

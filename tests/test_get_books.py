@@ -14,10 +14,18 @@ A, B, C = "a" * 32, "b" * 32, "c" * 32
 
 
 class WantBooksTest(unittest.TestCase):
-    def want(self, md5s, lists):
+    def want(self, md5s, lists, titles=None):
         with patch.multiple(lastshelf, ask_server=Mock(return_value={A: {"titulo": "T", "autor": "X"}}),
-                            read_json=Mock(return_value=lists), save_json=Mock()):
-            return lastshelf.want_books(md5s)
+                            read_json=Mock(return_value=lists), save_json=Mock()), \
+                patch.object(lastshelf.threading, "Thread", lambda target, args, daemon: Mock(start=lambda: target(*args))):
+            return lastshelf.want_books(md5s, titles)
+
+    def test_they_are_saved_without_waiting_for_the_catalog(self):
+        saved = {}
+        with patch.multiple(lastshelf, ask_server=Mock(side_effect=RuntimeError("down")), read_json=Mock(return_value={}),
+                            save_json=lambda name, lists: saved.update(lists)):
+            lastshelf.want_books([A, B], {B: "Named — By"})
+        self.assertEqual(saved["quiero"], {A: "", B: "Named — By"})
 
     def test_extras_marked_no_are_left_out_but_your_book_is_not(self):
         lists = self.want([A, B, C], {"quiero": {C: "mine"}, "no_quiero": {A: "", B: "no"}})

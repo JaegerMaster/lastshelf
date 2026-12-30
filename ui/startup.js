@@ -110,24 +110,39 @@ function pintarEstado() {
   pintarQbit();
 }
 async function iniciar() {
+  const opened = INFO.local ? openApp() : null;  // the app does not wait for the catalog: «+ Want» and the menu are there from the start
+  await readInfo();
+  if (opened) await opened;
+  else if (INFO.local) await openApp();
+  else ir();
+}
+/** What the catalog says about itself. While it does not answer, it is asked again every minute. */
+async function readInfo() {
   try { INFO = await api("/api/info"); } catch (e) { INFO = {...INFO, local:true, servidor_ok:false, servidor_error:e.message}; }  // Downloads and «+ Want» never go away for this
-  pintarApoyo();
-  document.querySelectorAll(".local").forEach(x => x.classList.toggle("oculto", !INFO.local));
-  ajustarBarra();
+  pintarApoyo(); showLocal();
   document.title = INFO.nombre || "The Last Shelf";
   { const m = document.title.match(/^(.*?)\s*\((.+)\)$/);  // «Nombre (muestra)» -> nombre + etiqueta pequeña
     $("#nombre").innerHTML = m ? `${esc(m[1])}<small>${esc(m[2])}</small>` : esc(document.title); }
-  pintarEstado(); paintDamaged();
-  if (INFO.servidor_ok === false) $("#resultados").innerHTML = `<div class="vacio">${esc(t("sin_servidor"))}<br><span class="peq">${esc(INFO.servidor_error || "")}</span><br><a href="#settings">${esc(t("revisar_ajustes"))}</a></div>`;
-  if (INFO.local) LISTAS = await api("/api/lists").catch(() => LISTAS);
-  ir();
-  if (INFO.local) {
-    pintarVelCab(); clearInterval(iniciar.tVel); iniciar.tVel = setInterval(pintarVelCab, 5000);  // iniciar() se vuelve a llamar al guardar Ajustes
-    checkUpdate().catch(() => {});
-    if (!enDescargas()) await revisarQbit(); // en Descargas ya lo consulta refrescarD
-    else await revisarMetodo();
-    if (!localStorage.getItem("bienvenida_vista") && !$(".get-list")) abrirBienvenida();
+  pintarEstado(); paintDamaged(); ajustarBarra();
+  if (!SEARCHES) {
+    if (INFO.servidor_ok === false) $("#resultados").innerHTML = `<div class="vacio">${esc(t("sin_servidor"))}<br><span class="peq">${esc(trMsg(INFO.servidor_error))}</span><br><a href="#settings">${esc(t("revisar_ajustes"))}</a></div>`;
+    else pintarInicio();
   }
+  clearTimeout(readInfo.next);
+  if (INFO.servidor_ok === false) readInfo.next = setTimeout(readInfo, 60000);
+}
+const catalogIsBack = () => { if (INFO.servidor_ok === false) readInfo(); };  // it has just answered something else
+const showLocal = () => document.querySelectorAll(".local").forEach(x => x.classList.toggle("oculto", !INFO.local));
+/** What the page needs from the app itself, whatever the catalog does. */
+async function openApp() {
+  showLocal(); ajustarBarra();
+  LISTAS = await api("/api/lists").catch(() => LISTAS);
+  ir();
+  if (!localStorage.getItem("bienvenida_vista") && !$(".get-list") && !SEARCHES && /^(#search)?$/.test(location.hash)) abrirBienvenida();
+  pintarVelCab(); clearInterval(iniciar.tVel); iniciar.tVel = setInterval(pintarVelCab, 5000);  // iniciar() se vuelve a llamar al guardar Ajustes
+  checkUpdate().catch(() => {});
+  if (!enDescargas()) await revisarQbit(); // en Descargas ya lo consulta refrescarD
+  else await revisarMetodo();
 }
 /** A file of the app was damaged (a power cut, a full disk): which one, and whether a copy could be used. */
 function paintDamaged() {

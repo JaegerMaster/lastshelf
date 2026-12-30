@@ -1001,6 +1001,16 @@ def _unfinished():
 
 
 def task_download(t, max_torrents, only=None):
+    """Sends the plan to download, and stops the books that you took out of your list while it was being sent."""
+    plan = read_json("plan.json", None) or {}
+    try:
+        _send_plan(t, max_torrents, only)
+    finally:
+        for md5 in _not_wanted_meanwhile(plan):
+            _no_error(stop_book, md5)
+
+
+def _send_plan(t, max_torrents, only=None):
     plan = read_json("plan.json", None)
     if not plan:
         raise RuntimeError("Primero calcula el plan.")
@@ -1028,11 +1038,9 @@ def task_download(t, max_torrents, only=None):
             return
     t.write(f"Conectado a qBittorrent {qb.version}.")
     mark_qbit_used()
-    ready, pending = core.add_plan(normal, qb, c["carpeta"] or None, c["categoria"] or "lastshelf",
-                               max_torrents or None, 900, t.write, t.stop,
-                               known=read_json("nombres.json", {}),
-                               unchosen=read_json("unchosen.json", []),
-                               save_unchosen=lambda s: save_json("unchosen.json", sorted(s)))
+    ready, pending = _choose(qb, normal, 15, t.write, t.stop)
+    if pending and not t.stop.is_set():
+        _choose_later(normal)
     t.data = {"listos": ready + (t.data or {}).get("listos", 0), "pendientes": pending + (t.data or {}).get("pendientes", 0)}
     if c.get("nombres_legibles", True):
         try:
@@ -1060,9 +1068,58 @@ def _split_by_method(t, torrents):
     return qb, [x for x in torrents if x not in already]
 
 
+def _not_wanted_meanwhile(plan):
+    """The books of this plan that you took out of your list after it was made."""
+    asked = {str(m).lower() for r in (plan.get("reglas") or {}).get("siempre") or [] for m in r.get("md5") or []}
+    now = {str(m).lower() for r in PLANS.final_rules()["siempre"] for m in r.get("md5") or []}
+    return asked - now
+
+
+# The torrents in qBittorrent whose list of files has not come yet. They are stopped, and their books are chosen when it
+# comes: nobody has to wait for them, and other books can be downloaded in the meantime.
+_LATER, _CHOOSING = {}, threading.Lock()
+
+
+def _choose(qb, plan, wait, write, stop=None):
+    c = config()
+    with _CHOOSING:
+        return core.add_plan(plan, qb, c["carpeta"] or None, c["categoria"] or "lastshelf", None, wait, write, stop,
+                             known=read_json("nombres.json", {}), unchosen=read_json("unchosen.json", []),
+                             save_unchosen=lambda s: save_json("unchosen.json", sorted(s)))
+
+
+def _choose_later(plan):
+    unchosen = set(read_json("unchosen.json", []))
+    _LATER.update({x["btih"].lower(): (x, plan) for x in plan["torrents"] if (x.get("btih") or "").lower() in unchosen})
+    if _LATER and not any(th.name == "choose later" for th in threading.enumerate()):
+        def work():
+            while _LATER:
+                time.sleep(10)
+                _no_error(_choose_now)
+        threading.Thread(target=work, name="choose later", daemon=True).start()
+
+
+def _choose_now():
+    qb, unchosen = qbit(), set(read_json("unchosen.json", []))
+    states = {x["hash"].lower(): x.get("state") or "" for x in json.loads(qb.get("/api/v2/torrents/info"))}
+    ready = []
+    for h, (x, plan) in list(_LATER.items()):
+        gone = _not_wanted_meanwhile(plan)
+        keys = [k for k in x.get("claves") or [] if k not in gone]
+        if h not in states or h not in unchosen or not (keys or x.get("nombres") or x.get("contenedor")):
+            _LATER.pop(h, None)  # you removed it, it was chosen in another download, or you no longer want its books
+        elif "meta" not in states[h].lower() and qb.files(h):
+            ready.append(dict(x, claves=keys))
+            _LATER.pop(h, None)
+    if ready:
+        _choose(qb, {"torrents": ready}, 15, lambda line: TASK.write(line) if line.startswith("  ") else None)
+        if config().get("nombres_legibles", True):
+            rename_qbit_files(lambda line: None)
+
+
 def _download_with_engine(t, torrents):
-    """Loose files with our own engine. It waits a while for the lists of files to tell you what it found; what is missing
-    goes on by itself in the background."""
+    """Loose files with our own engine. It waits a moment for the lists of files to tell you what it found; what is missing
+    goes on by itself in the background, so that a torrent without people does not hold back other books."""
     folder = engine_folder()
     torrents = [x for x in torrents if x.get("btih") and x.get("magnet")]
     _check_folder(folder, sum(x.get("bytes") or 0 for x in torrents))
@@ -1078,7 +1135,7 @@ def _download_with_engine(t, torrents):
         waiting[x["btih"].lower()] = x["ruta"].rsplit("/", 1)[-1]
     t.write(f"El motor de Last Shelf bajará solo lo elegido a {folder}.")
     t.write(f"Esperando la lista de archivos de {len(waiting):,} torrents (puede tardar unos minutos)...")
-    limit, ready = time.time() + 180, 0
+    limit, ready = time.time() + 10, 0
     while waiting and time.time() < limit and not t.stop.is_set():
         for h in list(waiting):
             r = m.resolved(h)
@@ -3020,20 +3077,57 @@ def book_ids(md5s):
     return list(dict.fromkeys(md5s))
 
 
-def want_books(md5s):
+def _title_later(md5s):
+    """The titles that the page did not know. The books are already in the list: a slow catalog does not hold them back."""
+    info = ask_server("/api/identify", {"claves": md5s}, timeout=60)
+    with _LISTS:
+        lists = read_json("listas.json", {})
+        want = lists.setdefault("quiero", {})
+        for m in md5s:
+            if want.get(m) == "" and info.get(m):
+                want[m] = f"{info[m].get('titulo') or ''} — {info[m].get('autor') or ''}"[:120]
+        save_json("listas.json", lists)
+
+
+def want_books(md5s, titles=None):
     """Adds them to «Want». Of the ones that come with your book, those you marked «No» are left out."""
-    md5s = book_ids(md5s)
-    info = ask_server("/api/identify", {"claves": md5s})
+    md5s, titles, unnamed = book_ids(md5s), titles if isinstance(titles, dict) else {}, []
     with _LISTS:  # two changes at once: neither is lost
         lists = read_json("listas.json", {})
         want, no = lists.setdefault("quiero", {}), lists.setdefault("no_quiero", {})
         no.pop(md5s[0], None)
         for m in md5s:
             if m not in no and m not in want:
-                x = info.get(m) or {}
-                want[m] = f"{x.get('titulo') or ''} — {x.get('autor') or ''}"[:120]
+                want[m] = str(titles.get(m) or "")[:120]
+                unnamed += [] if want[m] else [m]
         save_json("listas.json", lists)
+    if unnamed:
+        threading.Thread(target=_no_error, args=(_title_later, unnamed), daemon=True).start()
     return lists
+
+
+def stop_book(md5):
+    """A book that you took out of «Want» and is still coming: it stops, without touching what is ready or what others need."""
+    m = _ENGINE["m"]
+    stopped = any([m.cancel(h, md5) for h in list(m.jobs)]) if m else False
+    if stopped:
+        _MY_PIECES["t"] = 0
+        return True
+    x = PLANS.books(read_json("plan.json", None) or {}).get(md5) or {}
+    h = x.get("btih") or ""
+    qb = qbit_to_read() if x.get("estado") == "listo" else None
+    info = qb.info(h) if qb else None
+    if not info or info.get("category") != (config()["categoria"] or "lastshelf"):  # one of yours: we do not touch it
+        return False
+    known, files = read_json("nombres.json", {}), qb.files(h)
+    ids = [f.get("index", n) for n, f in enumerate(files)]
+    half = [i for i, f in zip(ids, files) if f.get("priority") and f.get("progress", 0) < 1 and md5 in (core.key_of(f["name"]), known.get(f"{h}:{i}"))]
+    if not half:
+        return False
+    qb.priority(h, half, 0)
+    if not any(f.get("priority") for i, f in zip(ids, files) if i not in half):
+        qb.stop(h)
+    return True
 
 
 # What comes inside a book cannot run anything on this page.
@@ -3122,7 +3216,7 @@ class Local(BaseHTTPRequestHandler):
             return self.respond({"error": "petición de otra página"}, 403)
         try:
             if u.path in ("/", "/index.html"):
-                return self.respond(ui_page(), kind="text/html; charset=utf-8")
+                return self.respond(ui_page().replace(b"<body>", b"<body data-app>", 1), kind="text/html; charset=utf-8")
             if u.path == "/api/info":
                 try:
                     info = ask_server("/api/info", timeout=15)
@@ -3158,7 +3252,7 @@ class Local(BaseHTTPRequestHandler):
             if u.path.startswith("/api/c/"):
                 return self.respond(community(u.path + ("?" + u.query if u.query else "")))
             if u.path == "/api/buscar" or u.path.startswith("/api/libro/"):
-                return self.respond(ask_server(u.path + ("?" + u.query if u.query else "")))
+                return self.respond(ask_server(u.path + ("?" + u.query if u.query else ""), timeout=45))
             if u.path == "/api/listas":
                 lists = read_json("listas.json", {})
                 return self.respond({k: lists.get(k) or {} for k in ("quiero", "no_quiero")})
@@ -3332,7 +3426,7 @@ class Local(BaseHTTPRequestHandler):
                 return self.respond(community(u.path, b))
             if u.path == "/api/listas":
                 if "md5s" in b:
-                    return self.respond(want_books(b["md5s"]))
+                    return self.respond(want_books(b["md5s"], b.get("titles")))
                 md5, listing = str(b.get("md5") or "").lower(), b.get("lista")
                 if not re.fullmatch(r"[0-9a-f]{32}", md5):
                     raise ValueError("md5: 32 caracteres hexadecimales")
@@ -3343,7 +3437,8 @@ class Local(BaseHTTPRequestHandler):
                     if b.get("accion") != "quitar" and listing in ("quiero", "no_quiero"):
                         lists[listing][md5] = b.get("desc", "")
                     save_json("listas.json", lists)
-                return self.respond(lists)
+                stopped = md5 not in lists.get("quiero", {}) and _no_error(stop_book, md5)
+                return self.respond(dict(lists, stopped=bool(stopped)))
             if u.path == "/api/titles":
                 return self.respond(ask_server("/api/identify", {"claves": book_ids(b.get("md5s"))}))
             if u.path == "/api/reglas":

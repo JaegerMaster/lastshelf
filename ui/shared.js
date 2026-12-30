@@ -35,7 +35,7 @@ const ico = (nombre, clase) => `<svg class="i${clase ? " " + clase : ""}" aria-h
 const humano = n => { n = +n || 0; for (const u of ["B","KB","MB","GB","TB","PB"]) { if (n < 1024 || u === "PB") return (u === "B" ? n : n.toFixed(1)) + u; n /= 1024; } };
 const miles = n => (+n || 0).toLocaleString(LOCALES[LANG]);
 const norm = s => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-let INFO = {local:false}, LISTAS = {quiero:{}, no_quiero:{}}, REGLAS = {incluir:[], excluir:[], siempre:[]};
+let INFO = {local: document.body.hasAttribute("data-app")}, LISTAS = {quiero:{}, no_quiero:{}}, REGLAS = {incluir:[], excluir:[], siempre:[]};
 let ultimaBusqueda = null, tSondeo = null, PESTANA = "todo";
 
 /* Mensajes que llegan del programa (siempre en español): se traducen aquí al idioma elegido. */
@@ -91,7 +91,8 @@ const MSG = [
   ["^Esperando la lista de archivos de ([\\d.,]+) torrents \\(puede tardar unos minutos\\)\\.\\.\\.$", "Waiting for the file list of $1 torrents (may take a few minutes)...", "Esperando a lista de arquivos de $1 torrents (pode levar alguns minutos)..."],
   ["^  ! (.+): el libro no está dentro de este torrent \\(el catálogo de AA se equivoca a veces\\); no se baja nada de él\\.$", "  ! $1: the book is not inside this torrent (the catalog is sometimes wrong); nothing is downloaded from it.", "  ! $1: o livro não está neste torrent (o catálogo às vezes erra); nada é baixado dele."],
   ["^  ok (.+): ([\\d.,]+) de ([\\d.,]+) archivos \\((.+)\\)$", "  ok $1: $2 of $3 files ($4)", "  ok $1: $2 de $3 arquivos ($4)"],
-  ["^Listos: ([\\d.,]+)\\. Sin lista de archivos todavía: ([\\d.,]+) \\(quedan parados; vuelve a lanzar la descarga más tarde y se completan\\)\\.$", "Ready: $1. Still without a file list: $2 (left paused; send again later and they will complete).", "Prontos: $1. Ainda sem lista de arquivos: $2 (ficam parados; envie de novo mais tarde e se completam)."],
+  ["^Listos: ([\\d.,]+)\\. Sin lista de archivos todavía: ([\\d.,]+) \\(quedan parados; sus libros se eligen solos cuando llegue\\)\\.$", "Ready: $1. Still without a file list: $2 (left paused; their books are chosen by themselves when it comes).", "Prontos: $1. Ainda sem lista de arquivos: $2 (ficam parados; seus livros são escolhidos sozinhos quando ela chegar)."],
+  ["^(.+): ya no quieres ([0-9a-f]{32}), así que dejo de bajarlo\\.$", "$1: you no longer want $2, so it stops.", "$1: você não quer mais $2, então ele para."],
   ["^Listos: ([\\d.,]+)\\.$", "Ready: $1.", "Prontos: $1."],
   ["^Ya donas (.+): no cabe nada más en (.+) GB\\.$", "You already donate $1: nothing else fits in $2 GB.", "Você já doa $1: não cabe mais nada em $2 GB."],
   ["^No encontré torrents que quepan en ese espacio\\.$", "I didn't find torrents that fit in that space.", "Não encontrei torrents que caibam nesse espaço."],
@@ -199,17 +200,17 @@ function setList(md5, list, on, desc = "") {
   LISTAS = next; SENDING++; CHANGES++;
   const sent = listQueue.then(() => api("/api/lists", {md5, lista: list, accion: on ? "poner" : "quitar", desc}));
   listQueue = sent.catch(() => {});
-  return sent.then(saved => { if (turn === setList.last) LISTAS = saved; },
+  return sent.then(saved => { if (turn === setList.last) LISTAS = saved; return saved; },
     async e => { LISTAS = await api("/api/lists").catch(() => LISTAS); throw e; }).finally(() => { SENDING--; CHANGES++; });
 }
 /** Several books at once to «Want», after the changes that are still on their way. */
-async function wantAll(md5s) {
-  const sent = listQueue.then(() => api("/api/lists", {md5s}));
+async function wantAll(md5s, titles) {
+  const sent = listQueue.then(() => api("/api/lists", {md5s, titles}));
   listQueue = sent.catch(() => {});
   LISTAS = await sent;
 }
-async function call(ruta, cuerpo) {
-  const r = await fetch(ruta, cuerpo === undefined ? {} : {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(cuerpo)});
+async function call(ruta, cuerpo, signal) {
+  const r = await fetch(ruta, cuerpo === undefined ? {signal} : {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(cuerpo)});
   const j = await r.json().catch(() => ({error: r.statusText || "?"}));
   if (!r.ok || j.error) throw new Error(trMsg(j.error || r.statusText));
   return limpiarMd5(j);

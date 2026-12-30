@@ -6,7 +6,7 @@ const PESTANAS = {
 function pintarInicio() {
   if (INFO.servidor_ok === false) return;
   const ejemplos = ["Asimov", "Cervantes", "historia", "python"];
-  $("#resultados").innerHTML = `<div class="portada-inicio"><b>${esc(t("buscar.inicio.t", {n: miles(INFO.registros)}))}</b>${esc(t("buscar.inicio"))}
+  $("#resultados").innerHTML = `<div class="portada-inicio"><b>${esc(INFO.registros ? t("buscar.inicio.t", {n: miles(INFO.registros)}) : t("buscar.inicio.t0"))}</b>${esc(t("buscar.inicio"))}
     <ol class="inicio-pasos"><li><i>1</i>${esc(t("inicio.p1"))}</li><li><i>2</i>${esc(t("inicio.p2"))}</li><li><i>3</i>${esc(t("inicio.p3"))}</li></ol>
     <div class="ejemplos"><span>${esc(t("inicio.ejemplos"))}</span>${ejemplos.map(x => `<button type="button" data-ejemplo="${esc(x)}">${esc(x)}</button>`).join("")}</div></div>`;
 }
@@ -38,22 +38,36 @@ async function buscar(pagina, mantenerFacetas) {
   if (![...p.keys()].some(k => !["orden","pagina","tipo"].includes(k))) return;
   return runSearch(p, mantenerFacetas);
 }
+/** A question to the catalog that can be given up: after a few seconds it says so and offers to stop. Asking again gives up the one before. */
+function patient(box, id, again) {
+  const stop = new AbortController(); patient[id]?.abort(); patient[id] = stop;
+  const slow = setTimeout(() => {
+    box.querySelector(".vacio")?.insertAdjacentHTML("beforeend", `<div class="peq">${esc(t("slow.p"))}</div><div class="fila"><button class="btn" type="button" data-give-up>${esc(t("kit.cancelar"))}</button></div>`);
+    const b = box.querySelector("[data-give-up]");
+    if (b) b.onclick = () => { stop.abort(); failed(box, t("slow.stopped"), again); };
+  }, 5000);
+  return {signal: stop.signal, done: () => clearTimeout(slow)};
+}
+function failed(box, text, again) {
+  box.innerHTML = `<div class="vacio">${esc(text)}<div class="fila"><button class="btn" type="button" data-again>${esc(t("again"))}</button></div></div>`;
+  box.querySelector("[data-again]").onclick = again;
+}
 async function runSearch(p, keepFilters) {
-  const turn = ++SEARCHES;
+  const turn = ++SEARCHES, box = $("#resultados"), again = () => runSearch(p, keepFilters);
   ultimaBusqueda = null; $("#cuenta").textContent = ""; $("#paginas").innerHTML = ""; paintWantPage();  // nothing of the search before stays with the new one
-  $("#resultados").innerHTML = cargandoHtml("buscar.buscando");
+  box.innerHTML = cargandoHtml("buscar.buscando");
+  const wait = patient(box, "search", again);
   try {
-    const r = await api("/api/search?" + p);
+    const r = await call("/api/search?" + p, undefined, wait.signal);
     if (turn !== SEARCHES) return;
     ultimaBusqueda = r;
     if (!keepFilters) pintarFacetas(r);
-    pintarResultados();
+    pintarResultados(); catalogIsBack();
   } catch (e) {
-    if (turn !== SEARCHES) return;
+    if (turn !== SEARCHES || wait.signal.aborted) return;
     if (!keepFilters) pintarFacetas({});
-    $("#resultados").innerHTML = `<div class="vacio">${esc(e.message)}<div class="fila"><button class="btn" type="button" data-again>${esc(t("again"))}</button></div></div>`;
-    $("#resultados [data-again]").onclick = () => runSearch(p, keepFilters);
-  }
+    failed(box, e.message, again);
+  } finally { wait.done(); }
 }
 function pintarResultados() {
   const r = ultimaBusqueda; if (!r) return;
@@ -76,8 +90,8 @@ function paintWantPage() {
 }
 $("#want-page").onclick = async e => {
   const b = e.currentTarget, md5s = toWant(); if (!md5s.length) return;
-  b.disabled = true;
-  try { await wantAll(md5s); avisoIr(tn("res.wanted", md5s.length), t("p.descargas"), "#download"); }
+  b.disabled = true; b.innerHTML = `<span class="girando" aria-hidden="true"></span>${b.textContent}`;
+  try { await wantAll(md5s, Object.fromEntries(ultimaBusqueda.resultados.map(l => [l.md5, titleOf(l)]))); avisoIr(tn("res.wanted", md5s.length), t("p.descargas"), "#download"); }
   catch (err) { aviso(err.message); }
   b.disabled = false; repintarBotones();
 };
@@ -142,10 +156,11 @@ function tapa(l, enlace) {
 const etiquetaLista = (lista, on) => lista === "quiero"
   ? (on ? ico("check") + esc(t("btn.quiero.on")) : esc(t("btn.quiero")))
   : (on ? ico("x") + esc(t("btn.no.on")) : esc(t("btn.no")));
+const titleOf = l => `${l.titulo || ""} — ${l.autor || ""}`.slice(0, 120);
 function botones(l) {
   if (!INFO.local || !l.md5) return "";  // sin md5 válido no se puede marcar
   const q = LISTAS.quiero[l.md5] !== undefined, n = LISTAS.no_quiero[l.md5] !== undefined;
-  const desc = esc(JSON.stringify(`${l.titulo || ""} — ${l.autor || ""}`.slice(0, 120)));
+  const desc = esc(JSON.stringify(titleOf(l)));
   return `<div class="acc">
     <button class="btn chico ${q ? "si" : ""}" data-lista="quiero" data-md5="${esc(l.md5)}" data-desc="${desc}">${etiquetaLista("quiero", q)}</button>
     <button class="btn chico ${n ? "no" : ""}" data-lista="no_quiero" data-md5="${esc(l.md5)}" data-desc="${desc}">${etiquetaLista("no_quiero", n)}</button>
