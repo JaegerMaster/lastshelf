@@ -1,6 +1,19 @@
 /* ================================================================ ficha */
 // una sección de la ficha: cabecera del kit y su contenido (HTML ya escapado)
 const secFicha = (id, icono, titulo, html, resumen) => `<section class="sec" data-sec="${id}">${cabSeccion({id, icono, titulo, resumen})}${html}</section>`;
+const seedersOf = x => `${etiquetaAyuda(x.seeders)}<span class="num">${ico("peers")} ${x.seeders ?? "?"} ${esc(t("ficha.seeders")).toLowerCase()}</span>`;
+/* The number that comes with the book can be from when the catalog was made. The public map has today's: the app looks
+   there for the torrents of this book, and the page changes the ones that are different. */
+async function seedersToday(torrents) {
+  if (!INFO.local || !torrents.length) return;
+  const r = await api("/api/seeders?" + torrents.slice(0, 50).map(x => "path=" + encodeURIComponent(x.ruta)).join("&")).catch(() => null);
+  if (r) for (const x of torrents) {
+    const n = r.seeders[x.ruta]; if (n == null || n === x.seeders) continue;
+    x.seeders = n;
+    document.querySelectorAll("#ficha .torr-s").forEach(e => { if (e.dataset.path === x.ruta) e.innerHTML = seedersOf(x); });
+    document.querySelectorAll("#ficha [data-sembrar]").forEach(e => { if (e.dataset.ruta === x.ruta) e.dataset.seeders = n; });
+  }
+}
 async function verLibro(md5) {
   $("#ficha").innerHTML = cargandoHtml("cargando");
   try {
@@ -17,7 +30,7 @@ async function verLibro(md5) {
       .map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v.slice(0, 6).map(esc).join(", ")}</dd>`).join("");
     const torr = (l.torrents || []).map(x => `<div class="torr" data-torr="${esc((x.btih || "").toLowerCase())}">
         <div class="torr-n mono"><span class="corta" title="${esc(x.ruta)}">${esc(x.ruta.split("/").pop())}</span></div>
-        <div class="torr-m">${x.contenedor ? estado("ojo", t("ficha.paquete")) : ""}${x.obsoleto ? estado("mal", t("ficha.obsoleto")) : ""}${etiquetaAyuda(x.seeders)}<span class="num">${ico("peers")} ${x.seeders ?? "?"} ${esc(t("ficha.seeders")).toLowerCase()}</span><span class="num">${ico("disk")} ${x.tamano ? humanoE(x.tamano) : "?"}</span><span title="${esc(x.ruta)}">${ico("layers")} ${esc(x.ruta.split("/").slice(0, 2).join("/"))}</span></div>
+        <div class="torr-m">${x.contenedor ? estado("ojo", t("ficha.paquete")) : ""}${x.obsoleto ? estado("mal", t("ficha.obsoleto")) : ""}<span class="torr-s" data-path="${esc(x.ruta)}">${seedersOf(x)}</span><span class="num">${ico("disk")} ${x.tamano ? humanoE(x.tamano) : "?"}</span><span title="${esc(x.ruta)}">${ico("layers")} ${esc(x.ruta.split("/").slice(0, 2).join("/"))}</span></div>
         <div class="torr-b">${INFO.local && x.magnet && !x.obsoleto ? `<button class="btn btn-donar" data-sembrar="${esc(x.btih || "")}" data-magnet="${esc(x.magnet)}" data-ruta="${esc(x.ruta)}" data-tam="${x.tamano || 0}" data-seeders="${x.seeders ?? ""}">${ico("heart")}${esc(t("sem.boton"))}</button>` : ""}</div></div>`).join("");
     $("#ficha").innerHTML = `<p><a href="javascript:history.back()">${esc(t("ficha.volver"))}</a></p><div class="ficha"><div>
         ${rutaOriginal(l)}
@@ -40,7 +53,7 @@ async function verLibro(md5) {
         <section class="sec comu" data-sec="f-com" id="comu"></section>
       </div><div>${tapa(l)}</div></div>`;
     document.querySelectorAll("#ficha .sec").forEach(aplicarPlegado);
-    pintarComunidad(l.md5); marcarSembrados();
+    pintarComunidad(l.md5); marcarSembrados(); seedersToday(l.torrents || []);
   } catch (e) { $("#ficha").innerHTML = `<div class="vacio">${esc(e.message)}</div>`; }
 }
 

@@ -28,3 +28,4 @@
 .barra-prog i{display:block;height:100%;background:var(--azul);border-radius:999px}
 .get-list{list-style:none;margin:0 0 16px;padding:0;max-height:45vh;overflow:auto}
 .get-list li{padding:6px 0;border-top:1px solid var(--linea)}
+.torr-s{display:contents}
