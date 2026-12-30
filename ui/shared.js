@@ -280,6 +280,17 @@ document.addEventListener("click", e => {
   b.setAttribute("aria-expanded", !cerrar); if (sec) sec.classList.toggle("plegada", cerrar);
 });
 
+// a link to a section of a page: it is opened if it was folded, and brought into view
+document.addEventListener("click", e => {
+  const a = e.target.closest("[data-open-sec]"); if (!a) return;
+  const id = a.dataset.openSec;
+  try { localStorage.setItem("sec_" + id, "0"); } catch (_) {}
+  for (const wait of [150, 900]) setTimeout(() => {  // again when the sections above have been painted
+    const sec = document.querySelector(`[data-sec="${id}"]`); if (!sec || !sec.offsetParent) return;
+    aplicarPlegado(sec); sec.querySelector("[data-sec-plegar]")?.setAttribute("aria-expanded", "true"); sec.scrollIntoView({block: "start"});
+  }, wait);
+});
+
 /* Cabeceras del kit en secciones fijas del HTML: <section class="sec" data-sec="id" data-cab="icono:clave">.
    resumenes y controles: {id: html ya escapado}. Se puede llamar otra vez (cambio de idioma, datos nuevos). */
 function cabsFijas(raiz, resumenes = {}, controles = {}) {

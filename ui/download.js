@@ -392,12 +392,15 @@ function accionesFilaDonar(f) {
 function pintarDonar() {
   const sec = $("#d-donar"), bs = bloquesD(), don = bs.filter(b => !b.rodaja), rod = bs.filter(b => b.rodaja);
   const tengo = suma(don, b => b.tengo), viene = suma(don, b => Math.max(0, b.quiero - b.tengo)), limite = (+D.gb || 0) * GB, nb = don.filter(bajandoT).length;
-  const escribiendo = sec.contains(document.activeElement) && document.activeElement.matches("input[type=number]");
+  const escribiendo = sec.contains(document.activeElement) && document.activeElement.matches("input");
   if (!escribiendo) {
-    const ctl = `<label class="d-limite"><span>${esc(t("d.don.limite"))}</span><input type="number" id="d-gb" min="0" step="any" class="num" value="${esc(D.gb)}"></label><span class="info" tabindex="0" data-texto="${esc(t("don.ayuda"))}" aria-label="${esc(t("don.ayuda"))}">?</span>
-      <button class="btn chico pri" type="button" data-d-llenar>${esc(t("d.don.llenar"))}</button>`;
     novatoD();
-    ponerCab(sec, {id: "d-donar", icono: "heart", titulo: t("don.t"), resumen: esc(t("d.don.res", {h: humanoE(tengo), l: humanoE(limite), n: miles(nb)})), controles: ctl});
+    ponerCab(sec, {id: "d-donar", icono: "heart", titulo: t("don.t"), resumen: esc(t("d.don.res", {h: humanoE(tengo), l: humanoE(limite), n: miles(nb)}))});
+    // what you get and what you can leave out, before the button that brings it
+    $("#d-pick").innerHTML = `<p class="gris peq">${esc(t("d.pick"))}</p>
+      <div class="d-skip"><b>${esc(t("d.skip"))}</b>${["comics", "magazines", "papers"].map(k => `<label><input type="checkbox" data-d-skip="${k}" ${(D.skip || []).includes(k) ? "checked" : ""}> ${esc(t("d.skip." + k))}</label>`).join("")}<span class="gris peq">${esc(t("d.skip.help"))}</span></div>
+      <div class="d-fill"><label class="d-limite"><span>${esc(t("d.don.limite"))}</span><input type="number" id="d-gb" min="0" step="any" class="num" value="${esc(D.gb)}"></label><span class="info" tabindex="0" data-texto="${esc(t("don.ayuda"))}" aria-label="${esc(t("don.ayuda"))}">?</span>
+      <button class="btn chico pri" type="button" data-d-llenar>${esc(t("d.don.llenar"))}</button></div>`;
   }
   if (MOTOR_PROPIO && DD.piezas && DD.piezas.disponible === false) {
     $("#d-uso").innerHTML = aviso2("warn", t("motor.sin_lt"));
@@ -408,8 +411,7 @@ function pintarDonar() {
   const w = n => (100 * n / total).toFixed(2) + "%";
   $("#d-uso").innerHTML = `<div class="d-barra" role="img" aria-label="${esc(t("d.don.res", {h: humanoE(tengo), l: humanoE(limite), n: miles(nb)}))}"><i class="u-tengo" style="width:${w(tengo)}"></i><i class="u-viene" style="width:${w(viene)}"></i>${rodB ? `<i class="u-rodaja" style="width:${w(rodB)}"></i>` : ""}</div>
     <div class="d-leyenda peq"><span><i class="u-tengo"></i>${esc(t("d.don.tengo"))} <b class="num">${esc(humanoE(tengo))}</b></span><span><i class="u-viene"></i>${esc(t("d.don.viene"))} <b class="num">${esc(humanoE(viene))}</b></span><span><i class="u-libre"></i>${esc(t("d.don.libre"))} <b class="num">${esc(humanoE(libre))}</b></span>${rodB ? `<span><i class="u-rodaja"></i>${esc(t("d.don.rodajas.l"))} <b class="num">${esc(humanoE(rodB))}</b></span>` : ""}
-    <label class="d-rodajas"><input type="checkbox" id="d-rodajas" ${D.rodajas ? "checked" : ""}> ${esc(t("d.don.rodajas"))}</label></div>
-    <div class="d-skip peq"><span title="${esc(t("d.skip.help"))}">${esc(t("d.skip"))}</span>${["comics", "magazines", "papers"].map(k => `<label><input type="checkbox" data-d-skip="${k}" ${(D.skip || []).includes(k) ? "checked" : ""}> ${esc(t("d.skip." + k))}</label>`).join("")}</div>`;
+    <label class="d-rodajas"><input type="checkbox" id="d-rodajas" ${D.rodajas ? "checked" : ""}> ${esc(t("d.don.rodajas"))}</label></div>`;
   $("#d-totales").innerHTML = don.length ? esc(t("d.don.tot", {b: tn("d.don.bloques", don.length), c: tn("d.don.cols", new Set(don.map(b => b.col)).size), n: miles(nb), v: "\u0000", d: humanoE(suma(don, b => b.dado))}))
     .replace("\u0000", vel(suma(don, b => b.bajada), suma(don, b => b.subida))) : "";
   pintarTablaDonar(bs);
