@@ -23,6 +23,7 @@ const T = {
     "nav.map": "Mapa",
     "nav.community": "Comunidad",
     "nav.guardians": "Guardianes",
+    "nav.news": "Noticias",
     "nav.source": "Código fuente",
     "nav.contact": "Contacto",
     "footer.notice":
@@ -39,6 +40,7 @@ const T = {
     "nav.map": "Karte",
     "nav.community": "Community",
     "nav.guardians": "Hüter",
+    "nav.news": "Neuigkeiten",
     "nav.source": "Quellcode",
     "nav.contact": "Kontakt",
     "footer.notice":
@@ -55,6 +57,7 @@ const T = {
     "nav.map": "Mapa",
     "nav.community": "Comunidade",
     "nav.guardians": "Guardiões",
+    "nav.news": "Notícias",
     "nav.source": "Código-fonte",
     "nav.contact": "Contato",
     "footer.notice":
@@ -125,7 +128,7 @@ function startLanguage(repaint) {
     `<footer class="footer"><div class="wrap">
     <p><span data-t="footer.notice">The Last Shelf is an independent project, not affiliated with Anna's Archive, Library Genesis, Z-Library, Sci-Hub or any other library. It hosts no books. Everyone downloads and shares over BitTorrent at their own responsibility.</span>
     <span data-t="footer.thanks">Thanks to those libraries and to everyone who shares.</span></p>
-    <nav aria-label="Footer"><a href="${BASE}guardians/" data-t="nav.guardians">Guardians</a><a href="${BASE}#support" data-t="nav.donate">Donate money</a>
+    <nav aria-label="Footer"><a href="${BASE}news/" data-t="nav.news">News</a><a href="${BASE}guardians/" data-t="nav.guardians">Guardians</a><a href="${BASE}#support" data-t="nav.donate">Donate money</a>
     <a href="${REPO}" data-t="nav.source">Source code</a><a href="mailto:thelastshelf@qrypty.com" data-t="nav.contact">Contact</a></nav></div></footer>`,
   );
   const menu = $("#language"),
