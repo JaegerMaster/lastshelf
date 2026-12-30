@@ -161,11 +161,11 @@ class PortTest(unittest.TestCase):
             def log_message(self, *a):
                 pass
 
-        self.assertFalse(lastshelf._is_ours(self.serve(Other)))
+        self.assertEqual(lastshelf._who_answers(self.serve(Other)), "other")
         with patch.object(lastshelf, "ACCESS", {"usuario": "", "clave": ""}):
-            self.assertTrue(lastshelf._is_ours(self.serve(lastshelf.Local)))
+            self.assertEqual(lastshelf._who_answers(self.serve(lastshelf.Local)), "ours")
         with patch.object(lastshelf, "ACCESS", {"usuario": "a", "clave": "b"}):
-            self.assertTrue(lastshelf._is_ours(self.serve(lastshelf.Local)))
+            self.assertEqual(lastshelf._who_answers(self.serve(lastshelf.Local)), "ours")
 
 
 if __name__ == "__main__":

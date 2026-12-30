@@ -12,6 +12,7 @@ lastshelf.py - The program that each person runs. It opens its page in the brows
 """
 import argparse
 import contextlib
+import errno
 import html
 import http.client
 import csv
@@ -3839,17 +3840,53 @@ def _already_open(port):
     return False
 
 
-def _is_ours(port):
-    """Is it Last Shelf what answers there? It can be another program that uses the same port."""
+def _who_answers(port):
+    """Who has that port: "ours" (Last Shelf), "other" (another program), "quiet" (it accepts and says nothing: ours while it
+    is busy or closing), "cut" (it hung up: ours when it ends) or "free"."""
     try:
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/tarea", timeout=5) as r:
-            return "activa" in json.loads(r.read(100_000))
+            return "ours" if "activa" in json.loads(r.read(100_000)) else "other"
     except urllib.error.HTTPError as e:
-        return "The Last Shelf" in (e.headers.get("WWW-Authenticate") or "")
-    except TimeoutError:
-        return True  # busy: ours can take a while
+        return "ours" if "The Last Shelf" in (e.headers.get("WWW-Authenticate") or "") else "other"
     except (OSError, ValueError, TypeError, http.client.HTTPException) as e:
-        return isinstance(getattr(e, "reason", None), TimeoutError)
+        why = getattr(e, "reason", e)
+        return "free" if isinstance(why, ConnectionRefusedError) else "quiet" if isinstance(why, TimeoutError) \
+            else "cut" if isinstance(why, ConnectionError) else "other"
+
+
+class Server(ThreadingHTTPServer):
+    """One copy for each port. On Windows, "reuse the address" would let a second one in while the first still closes, and
+    both would write the same data."""
+    allow_reuse_address = os.name != "nt"
+
+
+PATIENCE = 90  # seconds that a copy that does not answer has to finish closing
+
+
+def _listen(host, port, wait):
+    """The server of the page, in the first port that can be had: (server, port). (None, port) only if a Last Shelf that is
+    open has just answered there. "wait" is for the copy that is closing after an update: it can still answer."""
+    begin, cuts, last = time.time(), 0, port + 20
+    while True:
+        error, who = None, _who_answers(port) if _already_open(port) else "free"
+        if who == "free":
+            try:
+                return Server((host, port), Local), port
+            except OSError as e:
+                error = e
+        passed = time.time() - begin
+        cuts = cuts + 1 if who == "cut" else 0
+        if who == "ours" and passed >= wait:
+            return None, port
+        # the port is reserved by Windows, or the one that has it does not let go
+        refused = isinstance(error, PermissionError) and passed > 5 or error and error.errno == errno.EADDRNOTAVAIL
+        if who == "other" or cuts > 3 or refused or passed > max(wait, PATIENCE):
+            if port >= min(last, 65535) or host != "127.0.0.1":  # one that others reach cannot change by itself
+                raise SystemExit(f"Last Shelf cannot open the port {port}: {error or 'another program uses it'}. Choose another one with --port.")
+            print(f"The port {port} is not free: trying {port + 1}.")
+            port, begin, cuts = port + 1, time.time(), 0
+            continue
+        time.sleep(0.5)
 
 
 def run(port=8765, open_browser=True, host="127.0.0.1", background=False, updated=False):
@@ -3858,28 +3895,13 @@ def run(port=8765, open_browser=True, host="127.0.0.1", background=False, update
     if host not in ("127.0.0.1", "localhost", "::1") and not ACCESS["clave"]:
         sys.exit("Para abrir Last Shelf a otras máquinas pon usuario y contraseña (--usuario/--clave o "
                  "LASTSHELF_USUARIO/LASTSHELF_CLAVE): cualquiera podría manejar tu qBittorrent.")
+    srv, port = _listen(host, port, 90 if updated else 40 if background else 0)
     url = f"http://127.0.0.1:{port}/"
-    limit = time.time() + (90 if updated else 40 if background else 0)
-    while True:
-        try:
-            if _already_open(port):
-                raise OSError("ya abierto")
-            srv = ThreadingHTTPServer((host, port), Local)
-            break
-        except OSError:
-            if time.time() < limit and not (_already_open(port) and not _is_ours(port)):  # the copy with a window is still closing
-                time.sleep(0.5)
-                continue
-            if port < 8785 and host == "127.0.0.1" and _already_open(port) and not _is_ours(port):
-                print(f"Another program uses the port {port}: trying {port + 1}.")
-                port += 1
-                url = f"http://127.0.0.1:{port}/"
-                continue
-            # It is already open (double click again): only open the browser.
-            print(f"Last Shelf was already open at {url}")
-            if open_browser:
-                webbrowser.open(url)
-            return
+    if srv is None:  # it is already open (double click again): only open the browser
+        print(f"Last Shelf was already open at {url}")
+        if open_browser:
+            webbrowser.open(url)
+        return
     srv.daemon_threads = True
     PROCESS.update(srv=srv, puerto=port, fondo=background, local=host in ("127.0.0.1", "localhost", "::1"))
     if os.path.exists(os.path.join(data_path("piezas"), "piezas.json")):
