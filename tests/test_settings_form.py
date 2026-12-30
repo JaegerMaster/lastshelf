@@ -28,6 +28,12 @@ const tick = () => new Promise(r => setTimeout(r)), choose = v => { el("#c-metod
 
 @unittest.skipUnless(shutil.which("node"), "needs Node")
 class SettingsFormTest(unittest.TestCase):
+    def test_nothing_can_be_saved_before_the_page_is_ready(self):
+        with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "ui", "settings.html"), encoding="utf-8") as fh:
+            page = fh.read()
+        for button in ("c-guardar", "c-probar"):
+            self.assertRegex(page, f'id="{button}" disabled ')
+
     def test_the_form_waits_and_keeps_what_you_chose(self):
         with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "ui", "settings.js"), encoding="utf-8") as fh:
             code = fh.read()

@@ -231,7 +231,7 @@ function llamadaD(fs) {
   if (some && !MOTOR_PROPIO && DD.qbit?.error) {
     const e = trMsg(DD.qbit.error);  // it can have answered: that it does not let us in, or an error
     return /contrase|password|senha/i.test(e) ? ll("warn", t("d.off.login.t"), t("d.off.login"), false, ajustes)
-      : /err[oa]r? \d{3}/i.test(e) ? ll("warn", e, t("d.off.qbit"), false, ajustes) : ll("warn", t("d.off.qbit.t"), t("d.off.qbit"), false, ajustes);
+      : /err[oa]r? \d{3}/i.test(e) ? ll("warn", e, t("d.off.qerr"), false, ajustes) : ll("warn", t("d.off.qbit.t"), t("d.off.qbit"), false, ajustes);
   }
   const failed = tr.fin === "error" && !D.errVisto && !/^ERROR: (No has elegido nada|stopped)/.test((tr.log || []).slice(-1)[0] || "");
   if (failed) return ll("warn", t("d.ll.error.t"), last.replace(/^ERRO(R)?: /, "") + (some ? "" : " " + t(bajan.length ? "d.off.all" : "d.off.here") + "."), some && (left || true), some ? buscar : "");

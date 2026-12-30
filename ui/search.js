@@ -229,11 +229,22 @@ $("#pestanas").onclick = e => {
 };
 $("#paginas").onclick = e => { const b = e.target.closest("[data-pag]"); if (b) { buscar(+b.dataset.pag, true); window.scrollTo(0, 0); } };
 
+/* The menu of a row in a table goes over the page: the frame of the table would cut it in the last rows */
+function closeMenus(but) { document.querySelectorAll(".menu .lista").forEach(l => { if (l !== but) l.classList.add("oculto"); }); }
+function placeMenu(button, list) {
+  list.style.cssText = "";
+  if (!button.closest(".t-marco") || list.classList.contains("oculto")) return;
+  const r = button.getBoundingClientRect(), h = list.offsetHeight, below = r.bottom + 4;
+  list.style.cssText = `position:fixed;right:auto;left:${Math.max(8, r.right - list.offsetWidth)}px;top:${below + h > innerHeight ? Math.max(8, r.top - h - 4) : below}px`;
+}
+addEventListener("scroll", () => closeMenus(), {passive: true, capture: true});
+addEventListener("resize", () => closeMenus());
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeMenus(); });
 /* acciones sobre libros (resultados, tabla y ficha) */
 document.addEventListener("click", async e => {
   const menu = e.target.closest("[data-menu]");
-  document.querySelectorAll(".menu .lista").forEach(l => { if (!menu || l !== menu.nextElementSibling) l.classList.add("oculto"); });
-  if (menu) { menu.nextElementSibling.classList.toggle("oculto"); return; }
+  closeMenus(menu?.nextElementSibling);
+  if (menu) { menu.nextElementSibling.classList.toggle("oculto"); placeMenu(menu, menu.nextElementSibling); return; }
   const ba = e.target.closest("[data-buscar-autor]");
   if (ba) { location.hash = "#search"; $("#q").value = ""; $("#a-autor").value = ba.dataset.buscarAutor; $("#avanzada").classList.remove("oculto"); limpiarFacetas(); buscar(1); return; }
   const b = e.target.closest("[data-lista]");

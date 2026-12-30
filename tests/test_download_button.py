@@ -141,7 +141,9 @@ class DownloadButtonTest(unittest.TestCase):
                       "qBittorrent rechazó el usuario/contraseña (o bloqueó tu IP por muchos intentos).", "qBittorrent rejected the username/password."):
             html = self.off("doesn't accept the username or password", qbit={"error": error}, **state)
             self.assertIn('href="#settings"', html)
-        self.off("answered with error 500", qbit={"error": "qBittorrent respondió con error 500."}, **state)
+        for code in (404, 500):
+            html = self.off(f"answered with error {code}", qbit={"error": f"qBittorrent respondió con error {code}."}, **state)
+            self.assertNotIn("Open it", html)
         self.off("doesn't answer", qbit={"error": "No encuentro qBittorrent en http://x. ¿Está abierto y con la interfaz web activada (Herramientas → Opciones → Interfaz web)?"}, **state)
 
     def test_nobody_has_it_or_its_size_is_not_known_yet(self):
