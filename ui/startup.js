@@ -161,7 +161,7 @@ function paintDamaged() {
   const bar = $("#damaged-bar"), list = INFO.damaged || [];
   bar.classList.toggle("oculto", !list.length);
   bar.querySelector("span").textContent = list.map(x => t(x.recovered ? "damaged.back" : "damaged.lost", {f: t("damaged." + x.file), b: x.kept})).join(" ");
-  bar.querySelector("button").onclick = async () => { INFO.damaged = []; paintDamaged(); api("/api/damaged", {}).catch(() => {}); };
+  bar.querySelector("button").onclick = async () => { INFO.damaged = []; paintDamaged(); api("/api/damaged", {kept: list.map(x => x.kept)}).catch(() => {}); };
 }
 /* cabecera en una fila si cabe; si no, el menú pasa a una fila propia debajo (depende del idioma, la pastilla y la velocidad) */
 function ajustarBarra() {

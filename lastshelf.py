@@ -159,9 +159,21 @@ def _repair(n, default):
         os.replace(path, os.path.join(DATA, kept))
         if back is not None:
             shutil.copyfile(path + ".bak", path)
-        save_json("damaged.json", read_json("damaged.json", []) + [
+        save_json("damaged.json", damaged_files() + [
             {"file": os.path.basename(path).split(".")[0], "kept": kept, "recovered": back is not None}])
         return default if back is None else back
+
+
+def damaged_files(look=False):
+    """The damaged files that the page has to tell you about. look=True: first reads all of them, not only the ones that
+    something has needed so far."""
+    for n in PRECIOUS if look else ():
+        with contextlib.suppress(Exception):
+            read_json(n, None)
+    try:
+        return _load(data_path("damaged.json"), list)  # with "list" it insists if another program has it open
+    except (OSError, ValueError):
+        return []
 
 
 def _keep_before(path, kind):
@@ -2178,7 +2190,7 @@ def rename_engine_files(write=print):
         if not any(x["clave"] and core.key_of(os.path.basename(x["ruta"])) == x["clave"] and x["progreso"] >= 1 for x in xs):
             return 0  # all of them have their name
         records = {x["id"]: x["libro"] for x in my_books()[0] if x["origen"] == "motor"}
-        used, done, skipped = {x["ruta"].lower() for x in xs}, 0, 0
+        used, done, skipped, change = {x["ruta"].lower() for x in xs}, 0, 0, []
         for x in xs:
             if x["progreso"] < 1:
                 continue
@@ -2198,14 +2210,12 @@ def rename_engine_files(write=print):
                     skipped += 1
                     continue
             inside = x["nombre"].rsplit("/", 1)[0] + "/" if "/" in x["nombre"] else ""
-            try:
-                if not m.rename(x["btih"], x["indice"], inside + new):
-                    continue
-            except OSError as e:
-                write(f"  no pude renombrar {file}: error {e.errno}")
-                continue
+            change.append((file, (x["btih"], x["indice"], inside + new)))
             used.add(target.lower())
-            done += 1
+        for (file, _), r in zip(change, m.rename_many([x[1] for x in change])):
+            if isinstance(r, OSError):
+                write(f"  no pude renombrar {file}: error {r.errno}")
+            done += r is True
         if done:
             write(f"Nombres legibles: {done} renombrados, {skipped} sin cambio.")
         return done
@@ -3293,7 +3303,7 @@ class Local(BaseHTTPRequestHandler):
                     info["servidor_ok"] = True
                 except Exception as e:  # noqa: BLE001 - also half an answer, or a page of the network: the app works the same
                     info = {"nombre": "The Last Shelf", "servidor_ok": False, "servidor_error": str(e)}
-                info["local"], info["damaged"] = True, read_json("damaged.json", [])
+                info["local"], info["damaged"] = True, damaged_files(True)
                 return self.respond(info)
             if u.path == "/api/outside":  # the torrents that you shared by yourself: do they go in the stats?
                 return self.respond({"ask": _no_error(outside_question) or 0})
@@ -3492,7 +3502,8 @@ class Local(BaseHTTPRequestHandler):
                     os.remove(data_path("comunidad.json") + ".bak")
                 return self.respond({"ok": True})
             if u.path == "/api/damaged":  # you read the notice
-                save_json("damaged.json", [])
+                with _WRITING:  # only the ones that were in the notice
+                    save_json("damaged.json", [x for x in damaged_files() if "kept" in b and x["kept"] not in b["kept"]])
                 return self.respond({"ok": True})
             if u.path.startswith("/api/c/") and u.path != "/api/c/registro":
                 return self.respond(community(u.path, b))

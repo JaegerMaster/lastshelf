@@ -13,6 +13,7 @@ still shared (seeded) while the program is open.
 
 It uses libtorrent (pip install libtorrent). Its state is kept in data/pieces/.
 """
+import contextlib
 import hashlib
 import json
 import os
@@ -260,7 +261,7 @@ class Engine:
         are taken back."""
         n = 0
         for a in (self.jobs[h].get("archivos") or {}).values():
-            there = os.path.exists(self.path_of(h, a))
+            there = os.path.exists(self.path_of(h, a)) or bool(a.get("nuevo")) and os.path.exists(os.path.join(self._base(h), a["nuevo"]))
             if a["estado"] == "listo" and not there:
                 a["estado"] = "borrado"
                 n += 1
@@ -273,7 +274,10 @@ class Engine:
 
     def _add_handle(self, h):
         t = self.jobs[h]
-        folder = t.get("carpeta")
+        folder, atp = t.get("carpeta"), None
+        with contextlib.suppress(Exception):  # there is none, or it is damaged
+            with open(os.path.join(self.resume_dir, h + ".fastresume"), "rb") as fh:
+                atp = lt.read_resume_data(fh.read())
         if folder:
             if self._folder_missing(h):
                 self._fault(h, "falta un archivo o la carpeta")
@@ -284,29 +288,22 @@ class Engine:
                 del self.jobs[h]
                 self.dirty = True
                 return
+            self._find_renamed(h, dict(atp.renamed_files) if atp else {})
             self._mark_deleted(h)
         elif self._folder_missing(h):
             self._fault(h, "falta un archivo o la carpeta")
             return
-        resume = os.path.join(self.resume_dir, h + ".fastresume")
-        atp = None
-        if os.path.exists(resume):
-            try:
-                with open(resume, "rb") as fh:
-                    atp = lt.read_resume_data(fh.read())
-            except Exception:  # noqa: BLE001
-                atp = None
         if atp is None:
             atp = lt.parse_magnet_uri(t["magnet"])
             # "upload only" until we have the metadata and have marked the pieces we want
             atp.flags |= lt.torrent_flags.upload_mode
-            if folder and t.get("archivos"):  # the state was lost but the files are still there, with their new name
-                atp.renamed_files = {int(i): a["nombre"] for i, a in t["archivos"].items()}
         if not atp.peers:
             atp.peers = lt.parse_magnet_uri(t["magnet"]).peers  # the ones that the link itself brings
         atp.save_path = self._base(h)
         atp.flags &= ~lt.torrent_flags.paused
         if folder:
+            if t.get("archivos"):  # its state can be lost, or older than the names
+                atp.renamed_files = {**dict(atp.renamed_files), **{int(i): a["nombre"] for i, a in t["archivos"].items()}}
             atp.flags |= lt.torrent_flags.auto_managed | lt.torrent_flags.upload_mode  # _apply lifts it
             deleted = [int(i) for i, a in (t.get("archivos") or {}).items() if a["estado"] == "borrado"]
             if deleted and len(atp.file_priorities) > max(deleted):
@@ -974,34 +971,75 @@ class Engine:
 
     def rename(self, h, index, new):
         """Changes the name of a file on the disk without ceasing to share it. "new" is relative to its folder."""
-        with self.lock:
-            t = self.jobs.get(h)
-            a = ((t or {}).get("archivos") or {}).get(str(index))
-            hd = self.handles.get(h)
-            if not a or a["estado"] != "listo" or not hd or not hd.is_valid():
-                return False
-            if a.get("copia"):
-                target = os.path.join(os.path.dirname(a["copia"]), os.path.basename(new))
-                if _taken(target, a["copia"]):
-                    return False
-                os.rename(a["copia"], target)
-                a["copia"] = target
-                self.dirty = True
-                return True
-            if _taken(os.path.join(self._base(h), new), self.path_of(h, a)):
-                return False
-        hd.rename_file(int(index), new)  # the result comes as an alert (_renamed)
-        return True
+        r = self.rename_many([(h, index, new)])[0]
+        if isinstance(r, OSError):
+            raise r
+        return r
 
-    def _renamed(self, alert):
+    def rename_many(self, items):
+        """rename() for many: [(btih, index, new name)]. For each one True, False or the error. The new names are written down
+        before touching anything: if the app is killed halfway, it knows its files by either of the two (_find_renamed)."""
+        out, todo = [False] * len(items), []
+        with self.lock:
+            for n, (h, index, new) in enumerate(items):
+                a, hd = ((self.jobs.get(h) or {}).get("archivos") or {}).get(str(index)), self.handles.get(h)
+                if not a or a["estado"] != "listo" or not hd or not hd.is_valid():
+                    continue
+                copy = a.get("copia")
+                target = os.path.join(os.path.dirname(copy), os.path.basename(new)) if copy else os.path.join(self._base(h), new)
+                if not _taken(target, self.path_of(h, a)):
+                    a["nuevo"] = target if copy else new
+                    todo.append((n, hd, index, a, new, copy, target))
+            try:
+                if todo:
+                    self._save()
+            except OSError:  # without writing it down, better not
+                for x in todo:
+                    x[3].pop("nuevo", None)
+                return out
+        for n, hd, index, a, new, copy, target in todo:
+            out[n] = True
+            if not copy:
+                hd.rename_file(int(index), new)  # the result comes as an alert (_renamed)
+                continue
+            with self.lock:
+                try:
+                    os.rename(copy, target)
+                    a["copia"] = target
+                except OSError as e:
+                    out[n] = e
+                a.pop("nuevo", None)
+                self.dirty = True
+        return out
+
+    def _renamed(self, alert, failed=False):
         h = str(alert.handle.info_hashes().v1).lower()
         with self.lock:
             a = ((self.jobs.get(h) or {}).get("archivos") or {}).get(str(int(alert.index)))
             if a:
-                new = alert.new_name  # a function in libtorrent 2; a property in other versions
-                a["nombre"] = (new() if callable(new) else new).replace("\\", "/")
+                a.pop("nuevo", None)
+                if not failed:
+                    new = alert.new_name  # a function in libtorrent 2; a property in other versions
+                    a["nombre"] = (new() if callable(new) else new).replace("\\", "/")
                 self.dirty = True
                 self.to_save.add(h)
+
+    def _find_renamed(self, h, names):
+        """When opening: files that got another name just before the app was killed. The new name was written down, or
+        libtorrent knows it ("names": the ones of its own state)."""
+        for i, a in (self.jobs[h].get("archivos") or {}).items():
+            noted, old = a.pop("nuevo", None), self.path_of(h, a)
+            for new in (noted, None if a.get("copia") else names.get(int(i))):
+                if not new or os.path.lexists(old):
+                    continue
+                try:
+                    if os.path.getsize(os.path.join(self._base(h), new)) != a["tam"]:
+                        continue
+                except OSError:
+                    continue
+                a["copia" if a.get("copia") else "nombre"] = new if a.get("copia") else new.replace("\\", "/")
+                self.dirty = True
+                break
 
     def files(self):
         """All the chosen files, for "My Books". The rest of a torrent that you share whole is in whole()."""
@@ -1391,6 +1429,7 @@ class Engine:
                     elif isinstance(a, lt.file_rename_failed_alert):
                         self.log(f"  no pude renombrar {self._short(str(a.handle.info_hashes().v1).lower())}: "
                                       f"error {a.error.value()}")
+                        self._renamed(a, failed=True)
                     elif isinstance(a, lt.file_error_alert):
                         n = a.error.value()
                         self.disk_reasons[str(a.handle.info_hashes().v1).lower()] = REASONS.get(n, f"error de disco {n}")

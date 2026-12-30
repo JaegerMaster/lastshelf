@@ -4,8 +4,11 @@ import hashlib
 import json
 import os
 import sys
+import threading
 import time
 import unittest
+import urllib.request
+from http.server import ThreadingHTTPServer
 from unittest.mock import Mock, patch
 
 sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.dirname(os.path.dirname(os.path.abspath(__file__)))]
@@ -134,6 +137,81 @@ class OnlyOursTest(Base):
                     self.engine.remove(self.h)
                 for new in self.both(there, act):
                     self.assertFalse(new)  # and what the app had begun is gone
+
+    def test_the_button_that_removes_the_torrent(self):
+        """By the same call that the page makes."""
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), lastshelf.Local)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        for there, wanted, moment in (((1,), (1,), 0), ((1,), (1,), 1), ((1, 3), (0, 1), 1)):
+            self.fresh(*there)
+            before = self.look()
+            self.want(*wanted)
+            self.listed()
+            time.sleep(moment)
+            req = urllib.request.Request(f"http://127.0.0.1:{srv.server_port}/api/pieces/remove", json.dumps({"btih": self.h}).encode(), {"Content-Type": "application/json"})
+            with patch.object(lastshelf, "engine", return_value=self.engine), urllib.request.urlopen(req) as r:
+                answer = json.loads(r.read())
+            self.assertEqual(os.path.normcase(answer["carpeta"]), os.path.normcase(os.path.join(self.books, "pack")))
+            self.assertIn(os.path.join(self.books, "pack"), lastshelf.read_json("carpetas.json", []))  # still in My books
+            self.assertEqual(self.settled(), before)
+
+    def test_killed_just_after_the_readable_name(self):
+        """The file has its new name, and piezas.json is still the one of before: it is neither lost nor downloaded again."""
+        self.seeding.set_upload_limit(0)
+        ready = lambda: self.wanted() and next(iter((self.engine.jobs[self.h].get("archivos") or {}).values()), {}).get("estado") == "listo"
+        for case in ("1.5.0", "1.5.0, opened again", "old state", "no state", "not renamed yet"):
+            with self.subTest(case=case):
+                self.fresh()
+                self.want(1)
+                self.assertTrue(wait(ready))
+                state, resume = (os.path.join(self.where, *x) for x in (("piezas.json",), ("resume", self.h + ".fastresume")))
+                self.assertTrue(wait(lambda: os.path.exists(resume)))
+                time.sleep(1)
+                self.engine._save()
+                with open(resume, "rb") as fh:
+                    old_resume = fh.read()
+                saved, save = [], self.engine._save
+
+                def noted():
+                    save()
+                    with open(state, encoding="utf-8") as fh:
+                        saved.append(json.load(fh))
+                with patch.object(self.engine, "_save", noted):
+                    if case != "not renamed yet":
+                        self.assertTrue(self.engine.rename(self.h, 1, "pack/Author - Title.epub"))
+                        self.assertTrue(wait(lambda: os.path.exists(os.path.join(self.books, "pack", "Author - Title.epub")) and self.engine.jobs[self.h]["archivos"]["1"]["nombre"].endswith("Title.epub")))
+                    else:
+                        with patch.object(self.engine, "handles", {self.h: Mock()}):
+                            self.engine.rename(self.h, 1, "pack/Author - Title.epub")
+                self.assertEqual(saved[0][self.h]["archivos"]["1"]["nuevo"], "pack/Author - Title.epub")
+                self.assertTrue(saved[0][self.h]["archivos"]["1"]["nombre"].endswith(self.names[1]))
+                time.sleep(2.5)  # libtorrent writes its state
+                self.engine.close()
+                a = saved[0][self.h]["archivos"]["1"]
+                if "1.5.0" in case:
+                    a.pop("nuevo")
+                    a["estado"] = "borrado" if "again" in case else "listo"
+                elif case == "no state":
+                    os.remove(resume)
+                elif case == "old state":
+                    with open(resume, "wb") as fh:
+                        fh.write(old_resume)
+                with open(state, "w", encoding="utf-8") as fh:
+                    json.dump(saved[0], fh)
+                if case != "no state":  # then somebody has to give the list of files again
+                    self.seeding.pause()  # nobody to download it from
+                self.open(os.path.basename(self.where))
+                self.want(1)  # and Download is pressed
+                if case == "no state":
+                    self.listed()
+                self.assertTrue(wait(lambda: self.engine.jobs[self.h]["archivos"]["1"]["estado"] == "listo" and not self.engine.jobs[self.h].get("pedido"), 25),
+                                self.engine.jobs[self.h])
+                name = self.names[1] if case == "not renamed yet" else "Author - Title.epub"
+                self.assertEqual(self.look(), {"notes.txt": self.look()["notes.txt"], name: self.keys[1]})
+                self.assertEqual(self.engine.path_of(self.h, self.engine.jobs[self.h]["archivos"]["1"]), os.path.normpath(os.path.join(self.books, "pack", name)))
+                self.seeding.resume()
 
     def test_a_key_that_is_not_an_md5(self):
         """Nothing can be compared with the catalog then: only the note says whose it is."""

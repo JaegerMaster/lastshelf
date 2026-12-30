@@ -82,6 +82,25 @@ class OwnFilesTest(unittest.TestCase):
         with patch.object(lastshelf, "ask_server", side_effect=RuntimeError("no catalog")):
             self.assertEqual(self.ask("/api/info")["damaged"], [])
 
+    def test_several_damaged_at_once(self):
+        """The notice names all of them, also the ones that nothing has read yet, and what comes later is not lost."""
+        for name in ("lists", "rules", "folders", "community"):
+            self.write(name + ".json", "{")
+        every = {"lists", "rules", "folders", "community"}
+        with patch.object(lastshelf, "ask_server", side_effect=RuntimeError("no catalog")):
+            readers = [threading.Thread(target=self.ask, args=(x,)) for x in ("/api/lists", "/api/rules", "/api/info", "/api/lists", "/api/info")]
+            for t in readers:
+                t.start()
+            for t in readers:
+                t.join()
+            told = self.ask("/api/info")["damaged"]
+            self.assertEqual((len(told), {x["file"] for x in told}), (4, every))
+            self.write("rules.json", "{")
+            self.ask("/api/rules")
+            self.ask("/api/damaged", {"kept": [x["kept"] for x in told]})  # the notice that was read is the one before
+            self.assertEqual([x["file"] for x in self.ask("/api/info")["damaged"]], ["rules"])
+        self.ask("/api/damaged", {})
+
     def test_the_other_files(self):
         for name, damage in (("config.json", "null"), ("config.json", "[]"), ("rules.json", "{"), ("folders.json", "{}"), ("community.json", "")):
             self.write(name, damage)
