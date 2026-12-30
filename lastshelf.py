@@ -1530,7 +1530,35 @@ def get_cover(url):
     return data, kind
 
 
-_COVERS = {}
+class Covers:
+    """The last covers taken out of your books. Only some MB of them: keeping them all took 1 GB for every 500
+    comics with a cover of 2 MB."""
+    def __init__(self, limit=64 * 1024 ** 2):
+        self.limit, self.bytes, self.kept, self.lock = limit, 0, {}, threading.Lock()
+
+    @staticmethod
+    def _size(r):
+        return 500 + (len(r[0]) if r else 0)  # "it has no cover" takes something too: its path
+
+    def get(self, key):
+        """(is it here?, the cover)"""
+        with self.lock:
+            if key not in self.kept:
+                return False, None
+            r = self.kept[key] = self.kept.pop(key)  # the last one used goes to the end
+            return True, r
+
+    def put(self, key, r):
+        with self.lock:
+            if key in self.kept:
+                self.bytes -= self._size(self.kept.pop(key))
+            self.kept[key] = r
+            self.bytes += self._size(r)
+            while self.bytes > self.limit:
+                self.bytes -= self._size(self.kept.pop(next(iter(self.kept))))
+
+
+_COVERS = Covers()
 
 
 def _image_type(d):
@@ -1546,8 +1574,9 @@ def cover_in_file(path):
     except OSError:
         return None
     key = (path, st.st_size, st.st_mtime)
-    if key in _COVERS:
-        return _COVERS[key]
+    known, r = _COVERS.get(key)
+    if known:
+        return r
     data = None
     try:
         with open(path, "rb") as fh:
@@ -1558,9 +1587,9 @@ def cover_in_file(path):
                 imgs = [n for n in names if n.lower().rsplit(".", 1)[-1] in ("jpg", "jpeg", "png", "gif", "webp")]
                 chosen = None
                 if "META-INF/container.xml" in names:  # EPUB: the one that the OPF marks as the cover
-                    cont = z.read("META-INF/container.xml").decode("utf-8", "replace")
+                    cont = reader.zip_start(z, "META-INF/container.xml", 100_000).decode("utf-8", "replace")
                     opf = re.search(r'full-path="([^"]+)"', cont).group(1)
-                    x = z.read(opf)[:300_000].decode("utf-8", "replace")
+                    x = reader.zip_start(z, opf, 300_000).decode("utf-8", "replace")
                     base = opf.rsplit("/", 1)[0] + "/" if "/" in opf else ""
                     items = {m.group(0): m for m in re.finditer(r"<(?:\w+:)?item\b[^>]*>", x)}
                     def attr(tag, k):
@@ -1617,7 +1646,7 @@ def cover_in_file(path):
     except Exception:  # noqa: BLE001 - a strange or half-done book: no cover
         data = None
     r = (data, _image_type(data)) if data and _image_type(data) else None
-    _COVERS[key] = r
+    _COVERS.put(key, r)
     return r
 
 
@@ -1982,9 +2011,9 @@ def file_meta(path, st=None, cache_only=False):
             head = fh.read(4096)
         if head[:4] == b"PK\x03\x04":  # EPUB
             with zipfile.ZipFile(path) as z:
-                cont = z.read("META-INF/container.xml").decode("utf-8", "replace")
+                cont = reader.zip_start(z, "META-INF/container.xml", 100_000).decode("utf-8", "replace")
                 opf = re.search(r'full-path="([^"]+)"', cont).group(1)
-                x = z.read(opf)[:200_000].decode("utf-8", "replace")
+                x = reader.zip_start(z, opf, 200_000).decode("utf-8", "replace")
                 m = re.search(r"<dc:title[^>]*>(.*?)</dc:title>", x, re.S | re.I)
                 title = m.group(1) if m else ""
                 author = "; ".join(re.findall(r"<dc:creator[^>]*>(.*?)</dc:creator>", x, re.S | re.I)[:3])
@@ -2276,6 +2305,7 @@ def _follow_calibre():
 # The list already made: My Books opens at once with this and is brought up to date behind the scenes.
 _LIST = {"json": None, "firma": None, "v": 0, "t": 0, "hilo": None, "hechos": 0, "total": 0, "step": "read"}
 _LIST_LOCK = threading.Lock()
+_QUICK = {"lock": threading.Lock(), "start": 0, "pending": 1}
 _LISTS = threading.Lock()  # lists.json is read, changed and saved in one go
 
 
@@ -2305,10 +2335,16 @@ def book_list(fresh=False):
     fresh=True) it makes a quick one without opening files."""
     pending = 1
     if fresh or _LIST["json"] is None:
-        books, warnings, pending = _my_books(quick=True)
-        _publish_list(books, warnings)
-        if not pending:
-            _LIST["t"] = time.time()
+        asked = time.monotonic()
+        with _QUICK["lock"]:  # one at a time: with hundreds of thousands of files each list takes hundreds of MB
+            if _QUICK["start"] <= asked:  # if not, one that started after this request is ready: it is just as fresh
+                start = time.monotonic()
+                books, warnings, pending = _my_books(quick=True)
+                _publish_list(books, warnings)
+                _QUICK.update(start=start, pending=pending)
+                if not pending:
+                    _LIST["t"] = time.time()
+            pending = _QUICK["pending"]
     with _LIST_LOCK:
         h = _LIST["hilo"]
         if not (h and h.is_alive()) and pending and (fresh or time.time() - _LIST["t"] > 5):
@@ -2530,7 +2566,7 @@ class Local(BaseHTTPRequestHandler):
                 md5_p = u.path.split("/")[3]
                 r = server_cover(md5_p)
                 if not r and md5_p.lower() in (_MY.get("con_tapa") or {}):
-                    threading.Thread(target=lambda: _no_error(upload_cover, md5_p), daemon=True).start()
+                    _offer_cover(md5_p)
                 if not r:
                     return self.respond({"error": "sin portada"}, 404)
                 return self.respond(r[0], kind=r[1])
@@ -2627,24 +2663,26 @@ class Local(BaseHTTPRequestHandler):
                 ext = reader.real_type(path)
                 if ext not in ("pdf", "txt", "imagen", "html", "fb2"):
                     return self.respond({"error": "formato no soportado"}, 415)
-                with open(path, "rb") as fh:
-                    data = fh.read()
-                if ext == "fb2":
-                    data, kind = reader.fb2_to_html(data), "text/html; charset=utf-8"
-                elif ext == "imagen":
-                    kind = {b"\x89P": "image/png", b"GI": "image/gif", b"RI": "image/webp"}.get(data[:2], "image/jpeg")
-                elif ext == "html":
-                    kind = "text/html; charset=utf-8"
-                else:
-                    kind = reader.MIME[ext]
-                self.send_response(200)
-                self.send_header("Content-Type", kind)
-                self.send_header("Content-Length", str(len(data)))
-                self.send_header("Content-Disposition", "inline")
-                if ext != "pdf":
-                    self.send_header("Content-Security-Policy", BOOK_CSP)
-                self.end_headers()
-                return self.wfile.write(data)
+                with open(path, "rb") as fh:  # a scan can take GBs: it is sent as it is read, never held whole
+                    if ext == "fb2":
+                        book, kind = io.BytesIO(reader.fb2_to_html(fh.read())), "text/html; charset=utf-8"
+                    elif ext == "imagen":
+                        book, kind = fh, {b"\x89P": "image/png", b"GI": "image/gif", b"RI": "image/webp"}.get(fh.read(2), "image/jpeg")
+                    elif ext == "html":
+                        book, kind = fh, "text/html; charset=utf-8"
+                    else:
+                        book, kind = fh, reader.MIME[ext]
+                    size = book.seek(0, os.SEEK_END)
+                    book.seek(0)
+                    self.send_response(200)
+                    self.send_header("Content-Type", kind)
+                    self.send_header("Content-Length", str(size))
+                    self.send_header("Content-Disposition", "inline")
+                    if ext != "pdf":
+                        self.send_header("Content-Security-Policy", BOOK_CSP)
+                    self.end_headers()
+                    shutil.copyfileobj(book, self.wfile, 1024 * 1024)
+                return
             if u.path.startswith("/libro/"):
                 _, _, i, inner = u.path.split("/", 3)
                 q = urllib.parse.parse_qs(u.query)
@@ -3267,6 +3305,23 @@ def upload_cover(md5):
     if res == "guardada" and os.path.exists(cache) and not os.path.getsize(cache):
         os.remove(cache)  # next time it is asked for again to the server, which has it by then
     return res
+
+
+_OFFERING = threading.BoundedSemaphore(4)
+
+
+def _offer_cover(md5):
+    """upload_cover() in the background, a few at once: each one holds its image until the catalog answers, and a page can
+    ask for a hundred. The ones left out go in the next round of _send_covers()."""
+    if not _OFFERING.acquire(blocking=False):
+        return
+
+    def work():
+        try:
+            _no_error(upload_cover, md5)
+        finally:
+            _OFFERING.release()
+    threading.Thread(target=work, daemon=True).start()
 
 
 def _send_covers():

@@ -32,6 +32,7 @@ except ImportError:  # the rest of the program works without it
 
 PRIO = 7  # high priority for the pieces we do want
 NORMAL = 4  # loose files and whole torrents
+CHUNK = 1 << 20  # what is held in memory of a book while it is read, taken out or checked
 EXTRAS_WAIT = 120  # seconds between two questions about the extra books of the same torrent
 # what is saved of each torrent besides its package books and its blocks (these names are the ones in piezas.json):
 #   carpeta   where its files go (if missing, it is a job by pieces and lives in data/pieces/paquetes)
@@ -47,6 +48,32 @@ REASONS = {112: "no queda espacio en el disco", 28: "no queda espacio en el disc
 
 def available():
     return lt is not None
+
+
+def md5_of(path):
+    m = hashlib.md5()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(CHUNK), b""):
+            m.update(chunk)
+    return m.hexdigest()
+
+
+def inflate(chunks):
+    """The content of a zip member, bit by bit. One that grows far more than any book does is a trap: the disk would
+    be filled with it before its md5 can say so."""
+    z, read, out = zlib.decompressobj(-15), 0, 0
+    for data in chunks:
+        read += len(data)
+        while data and not z.eof:
+            piece = z.decompress(data, CHUNK)
+            data = z.unconsumed_tail
+            out += len(piece)
+            if out > 64 * CHUNK and out > 200 * read:
+                raise ValueError("the file inside the zip grows too much")
+            yield piece
+        if z.eof:
+            return
+    yield z.flush()
 
 
 class Engine:
@@ -569,11 +596,7 @@ class Engine:
             if os.path.getsize(source) != a["tam"]:
                 raise OSError("a medias")
             if re.fullmatch(r"[0-9a-f]{32}", a.get("clave") or ""):
-                m = hashlib.md5()
-                with open(source, "rb") as fh:
-                    for chunk in iter(lambda: fh.read(1 << 20), b""):
-                        m.update(chunk)
-                if m.hexdigest() != a["clave"]:
+                if md5_of(source) != a["clave"]:
                     if elapsed < 5:
                         return False
                     a["distinto"] = True
@@ -827,47 +850,57 @@ class Engine:
         return True
 
     def _extract(self, h, book):
+        """Takes a book out of its package. It goes through memory bit by bit: some comics and scans take GBs."""
         hd = self.handles[h]
         hd.flush_cache()
-        data = self._read(h, hd.torrent_file().files(), book["_s"], book["_e"])
-        if book.get("tipo") == "zip":
-            if data[:4] != b"PK\x03\x04":
-                raise ValueError("la cabecera zip no está donde se esperaba")
-            method, = struct.unpack("<H", data[8:10])
-            n, x = struct.unpack("<HH", data[26:30])
-            body = data[30 + n + x:]
-            if method == 8:
-                body = zlib.decompressobj(-15).decompress(body)
-            elif method != 0:
-                raise ValueError(f"compresión zip {method} no soportada")
-        else:
-            header = data[:512] if book["inicio"] >= 512 else b""
-            body = data[len(header):]
-            try:
-                size = int(header[124:136].strip(b"\0 ") or b"0", 8) if header else 0
-            except ValueError:
-                size = 0
-            if size and size <= len(body):
-                body = body[:size]
-        if hashlib.md5(body).hexdigest() != book["md5"]:
-            raise ValueError("el md5 no coincide")
         folder = os.path.join(self.folder, "Extras") if book.get("regalo") else self.folder
         os.makedirs(folder, exist_ok=True)
         target = os.path.join(folder, self.name_for(book))
         base, ext = os.path.splitext(target)
         k = 2
-        while os.path.exists(target) and hashlib.md5(open(target, "rb").read()).hexdigest() != book["md5"]:
+        while os.path.exists(target) and md5_of(target) != book["md5"]:
             target = f"{base} ({k}){ext}"
             k += 1
-        tmp = target + ".parcial"
-        with open(tmp, "wb") as fh:
-            fh.write(body)
-        os.replace(tmp, target)
+        tmp, m = target + ".parcial", hashlib.md5()
+        try:
+            with open(tmp, "wb") as fh:
+                for chunk in self._content(h, hd.torrent_file().files(), book):
+                    m.update(chunk)
+                    fh.write(chunk)
+            if m.hexdigest() != book["md5"]:
+                raise ValueError("el md5 no coincide")
+            os.replace(tmp, target)
+        except BaseException:
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+            raise
         return target
 
+    def _content(self, h, fs, book):
+        """The bytes of the book itself, without what the package puts around them."""
+        s, e = book["_s"], book["_e"]
+        if book.get("tipo") == "zip":
+            head = b"".join(self._read(h, fs, s, min(s + 30, e)))
+            if head[:4] != b"PK\x03\x04":
+                raise ValueError("la cabecera zip no está donde se esperaba")
+            method, = struct.unpack("<H", head[8:10])
+            n, x = struct.unpack("<HH", head[26:30])
+            if method not in (0, 8):
+                raise ValueError(f"compresión zip {method} no soportada")
+            body = self._read(h, fs, s + 30 + n + x, e)
+            return inflate(body) if method == 8 else body
+        header = b"".join(self._read(h, fs, s, min(s + 512, e))) if book["inicio"] >= 512 else b""
+        s += len(header)
+        try:
+            size = int(header[124:136].strip(b"\0 ") or b"0", 8) if header else 0
+        except ValueError:
+            size = 0
+        return self._read(h, fs, s, s + size if size and size <= e - s else e)
+
     def _read(self, h, fs, s, e):
-        """Reads the bytes [s, e) of the torrent (global position), even if they cross from one file to another."""
-        parts = []
+        """The bytes [s, e) of the torrent (global position), bit by bit, even if they cross from one file to another."""
         for i in range(fs.num_files()):
             a = fs.file_offset(i)
             b = a + fs.file_size(i)
@@ -876,8 +909,13 @@ class Engine:
             mine = (self.jobs[h].get("archivos") or {}).get(str(i))  # it can have another name
             with open(os.path.join(self._base(h), mine["nombre"] if mine else fs.file_path(i)), "rb") as fh:
                 fh.seek(max(s, a) - a)
-                parts.append(fh.read(min(e, b) - max(s, a)))
-        return b"".join(parts)
+                left = min(e, b) - max(s, a)
+                while left > 0:
+                    chunk = fh.read(min(left, CHUNK))
+                    if not chunk:  # the disk has not written the end yet: the md5 will say so
+                        break
+                    left -= len(chunk)
+                    yield chunk
 
     def _check(self):
         changed = False

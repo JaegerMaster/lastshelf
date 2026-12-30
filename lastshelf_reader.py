@@ -15,6 +15,22 @@ MIME = {"html": "text/html", "htm": "text/html", "xhtml": "application/xhtml+xml
         "webp": "image/webp", "svg": "image/svg+xml", "ttf": "font/ttf", "otf": "font/otf", "woff": "font/woff",
         "woff2": "font/woff2", "pdf": "application/pdf", "txt": "text/plain; charset=utf-8", "ncx": "application/xml"}
 IMAGES = ("jpg", "jpeg", "png", "gif", "webp")
+MAX_PART = 100 * 1024 ** 2  # nothing that is shown from inside a book is this big
+
+
+def zip_start(z, name, limit):
+    """The first bytes of a file inside a zip. A book of 1 MB can carry a file that takes 1 GB when it is opened, so
+    it is never read whole just to look at its beginning."""
+    with z.open(name) as fh:
+        return fh.read(limit)
+
+
+def zip_part(z, name):
+    """A whole file inside a zip, if it has a reasonable size."""
+    data = zip_start(z, name, MAX_PART + 1)
+    if len(data) > MAX_PART:
+        raise ValueError(f"{name}: too big to be part of a book")
+    return data
 
 
 def real_type(path):
@@ -82,9 +98,9 @@ def reader_info(path):
         return {"tipo": ext}
     if ext == "epub":
         with zipfile.ZipFile(path) as z:
-            container = ET.fromstring(z.read("META-INF/container.xml"))
+            container = ET.fromstring(zip_part(z, "META-INF/container.xml"))
             opf = next(e.get("full-path") for e in container.iter() if e.tag.endswith("rootfile"))
-            root = ET.fromstring(z.read(opf))
+            root = ET.fromstring(zip_part(z, opf))
             base = posixpath.dirname(opf)
             manifest = {e.get("id"): e.get("href") for e in root.iter() if e.tag.endswith("}item") or e.tag == "item"}
             chapters = []
@@ -104,7 +120,7 @@ def book_part(path, inner, font_size=100, dark=False):
     """A file from inside an EPUB/CBZ. HTML gets some style added (font size, dark mode)."""
     with zipfile.ZipFile(path) as z:
         try:
-            data = z.read(inner)
+            data = zip_part(z, inner)
         except KeyError:
             return None, None
     ext = inner.rsplit(".", 1)[-1].lower()
