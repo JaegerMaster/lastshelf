@@ -47,17 +47,21 @@ $("#fon-salir").onclick = async () => {
 // updates: a notice at the top, and LastShelf.exe can replace itself
 let UPDATE = null;
 async function checkUpdate(now) {
-  const u = await api("/api/update" + (now ? "?now=1" : ""));
+  const late = now ? new Promise((_, no) => setTimeout(() => no(new Error(t("up.noanswer"))), 15000)) : null;
+  const asked = api("/api/update" + (now ? "?now=1" : "")), u = await (late ? Promise.race([asked, late]) : asked);
   UPDATE = u; paintUpdate(); return u;
 }
+// "There is a new version", and how to get it if this copy does not replace itself
+const newVersion = u => t("up.new", {v: u.latest, c: u.current}) + (u.can_install ? "" : " " + t("up.how." + (u.how || "source")));
+const versionLink = u => t(u.can_install || u.how === "git" || u.how === "docker" ? "up.page" : "up.get");  // those do not download a file
 function paintUpdate() {
   const u = UPDATE; if (!u) return;
   $("#up-now").textContent = t("up.have", {v: u.current});
   const show = u.newer && (sessionStorage.getItem("update_later") !== u.latest);
   $("#update-bar").classList.toggle("oculto", !show); if (!show) return;
-  $("#update-text").textContent = t("up.new", {v: u.latest, c: u.current});
+  $("#update-text").textContent = newVersion(u);
   $("#update-go").textContent = t("up.go"); $("#update-go").classList.toggle("oculto", !u.can_install);
-  $("#update-page").href = u.page; $("#update-page").textContent = t(u.can_install ? "up.page" : "up.get");
+  $("#update-page").href = u.page; $("#update-page").textContent = versionLink(u);
 }
 $("#update-later").onclick = () => { sessionStorage.setItem("update_later", UPDATE.latest); paintUpdate(); };
 $("#update-go").onclick = async () => {
@@ -76,9 +80,14 @@ $("#update-go").onclick = async () => {
   go.disabled = false; $("#update-later").classList.remove("oculto");
 };
 $("#up-check").onclick = async () => {
-  $("#up-msg").textContent = "…"; sessionStorage.removeItem("update_later");
-  try { const u = await checkUpdate(true); $("#up-msg").textContent = u.newer ? t("up.new", {v: u.latest, c: u.current}) : t("up.latest"); }
-  catch (e) { $("#up-msg").textContent = t("up.fail", {e: e.message}); }
+  const b = $("#up-check"), msg = $("#up-msg");
+  b.disabled = true; b.textContent = t("up.checking"); msg.textContent = ""; sessionStorage.removeItem("update_later");
+  try {
+    const u = await checkUpdate(true); msg.textContent = u.newer ? newVersion(u) : t("up.latest");
+    if (u.newer) msg.insertAdjacentHTML("beforeend", u.can_install ? ` <button class="btn chico pri" type="button" id="up-go">${esc(t("up.go"))}</button>` : ` <a href="${esc(u.page)}" target="_blank" rel="noopener">${esc(versionLink(u))}</a>`);
+    if ($("#up-go")) $("#up-go").onclick = () => { scrollTo({top: 0}); $("#update-go").click(); };
+  } catch (e) { msg.textContent = t("up.nocheck", {e: e.message}); }
+  b.disabled = false; b.textContent = t("up.check");
 };
 // con el motor propio elegido, los datos de qBittorrent sobran
 function verSeccionQbit() {

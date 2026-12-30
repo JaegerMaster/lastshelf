@@ -2682,7 +2682,8 @@ class Local(BaseHTTPRequestHandler):
             if u.path == "/api/calibre":
                 return self.respond(calibre_status())
             if u.path == "/api/update":
-                return self.respond(check_update(bool(urllib.parse.parse_qs(u.query).get("now"))))
+                now = bool(urllib.parse.parse_qs(u.query).get("now"))
+                return self.respond(check_update(now, 12 if now else 30))  # somebody is waiting in front of the button
             if u.path == "/api/tarea":
                 return self.respond(TASK.state())
             if u.path == "/api/plan":
@@ -3046,6 +3047,15 @@ def _can_install():
     return bool(getattr(sys, "frozen", False)) and sys.platform == "win32" and PROCESS["local"]
 
 
+def _how_to_update():
+    """How this copy gets a new version when it cannot replace itself."""
+    if os.path.exists("/.dockerenv") or os.path.exists("/run/.containerenv"):
+        return "docker"
+    if getattr(sys, "frozen", False):
+        return "exe"  # opened for other devices: from there it is not replaced
+    return "git" if os.path.exists(os.path.join(HERE, ".git")) else "source"
+
+
 def check_update(force=False, timeout=30):
     """Is there a newer release? Asked to our own repository, at most every 12 hours."""
     if not force and not config().get("check_updates", True):
@@ -3060,7 +3070,7 @@ def check_update(force=False, timeout=30):
     latest = _version_key(rel.get("tag_name"))
     newer = bool(latest and latest > _version_key(VERSION))
     return {"current": VERSION, "latest": ".".join(map(str, latest)) if latest else None, "newer": newer,
-            "can_install": newer and _can_install(), "page": REPO + "/releases/latest"}
+            "can_install": newer and _can_install(), "how": _how_to_update(), "page": REPO + "/releases/latest"}
 
 
 def _app_update():
