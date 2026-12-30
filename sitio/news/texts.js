@@ -3,20 +3,26 @@
 addTexts({
   es: {
     "news.title": "Noticias",
-    "news.p": "Qué cambió y en qué estamos trabajando. Las entradas están en inglés.",
-    "news.rss": "Seguir por RSS",
+    "news.read": "Leer (en inglés)",
+    "news.earlier": "Versiones anteriores",
+    "news.rss": "Seguir las noticias por RSS",
+    "news.forum": "Comentar en el foro",
     "news.all": "← Todas las noticias",
   },
   de: {
     "news.title": "Neuigkeiten",
-    "news.p": "Was sich geändert hat und woran wir arbeiten. Die Beiträge sind auf Englisch.",
-    "news.rss": "Per RSS folgen",
+    "news.read": "Lesen (auf Englisch)",
+    "news.earlier": "Frühere Versionen",
+    "news.rss": "Neuigkeiten per RSS folgen",
+    "news.forum": "Im Forum darüber reden",
     "news.all": "← Alle Neuigkeiten",
   },
   pt: {
     "news.title": "Notícias",
-    "news.p": "O que mudou e no que estamos trabalhando. Os textos estão em inglês.",
-    "news.rss": "Seguir por RSS",
+    "news.read": "Ler (em inglês)",
+    "news.earlier": "Versões anteriores",
+    "news.rss": "Seguir as notícias por RSS",
+    "news.forum": "Comentar no fórum",
     "news.all": "← Todas as notícias",
   },
 });
