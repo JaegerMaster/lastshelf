@@ -10,7 +10,9 @@ async function leer(id) {
   $("#lec-guardar").href = "/save/" + encodeURIComponent(id);
   $("#lec-titulo").textContent = x.libro?.titulo || x.archivo;
   $("#lector").classList.remove("oculto"); document.body.style.overflow = "hidden";
-  history.pushState({reader: true}, "");  // "Back" closes the book
+  LEC.from = window.navigation?.currentEntry?.key;
+  history.pushState({reader: LEC.step = Date.now()}, "");  // "Back" closes the book
+  LEC.steps = history.length;
   pintarLector();
 }
 function pintarLector() {
@@ -41,8 +43,18 @@ function hideReader() {
   $("#lector").classList.add("oculto"); document.body.style.overflow = "";
 }
 const readerOpen = () => !$("#lector").classList.contains("oculto");
-function cerrarLector() { if (history.state?.reader) history.back(); else hideReader(); }
-addEventListener("popstate", () => { if (readerOpen() && !history.state?.reader) hideReader(); });
+// The links inside a book are steps of the history too, and going back one by one would need as many presses: the book closes
+// at once, and then the history goes to where it was opened, whatever steps there are. A browser that cannot do that
+// forgets that this step was of the reader: "Back" goes on from there
+function cerrarLector() {
+  const forget = () => history.replaceState(null, "");
+  hideReader();
+  if (history.state?.reader !== LEC.step) return;
+  if (LEC.from) navigation.traverseTo(LEC.from).committed.catch(forget);
+  else if (history.length === LEC.steps) history.back();
+  else forget();
+}
+addEventListener("popstate", () => { if (readerOpen() && history.state?.reader !== LEC.step) hideReader(); });
 $("#lec-cerrar").onclick = cerrarLector;
 $("#lec-ant").onclick = () => { LEC.pos--; pintarLector(); };
 $("#lec-sig").onclick = () => { LEC.pos++; pintarLector(); };
