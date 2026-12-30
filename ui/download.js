@@ -469,6 +469,13 @@ function novatoD() {
 const hayFalloD = b => !!(b.fallo || b.errores);
 const abiertoD = g => D.abiertos.get(g.col) ?? g.fallo;  // cerrados salvo que algún bloque haya fallado
 const sinAcabarD = x => x.quiero > 0 && x.tengo < x.quiero ? 1 : 0;  // «lo que aún baja, primero»
+// the question before you stop donating: if files are going to stay, it says how much and where instead of promising that
+// they go. If that is not known, or they are in qBittorrent (it leaves them), it promises nothing
+async function askStop(text, btihs) {
+  const s = btihs.length ? await api("/api/pieces/stays", {btihs}).catch(() => null) : null, ask = text.split("\n\n")[0];
+  if (!s) return ask;
+  return s.n ? ask + "\n\n" + t(s.deletes ? "d.don.stays.some" : "d.don.stays", {b: humano(s.bytes), c: s.folder}) : text;
+}
 const quitarBloque = btih => api("/api/pieces/remove", {btih});
 async function llenarD() {
   const gb = +D.gb || 0; if (gb <= 0) return aviso(t("d.don.limite"));
@@ -538,14 +545,20 @@ $("#p-descargar").addEventListener("click", async e => {
     return pintarTablaDonar();
   }
   if (d.dQuitarB) {
-    if (!(await confirmar(t("motor.quitar.donado", {n: d.nombre})))) return;
+    b.disabled = true;
+    const ask = await askStop(t("motor.quitar.donado", {n: d.nombre}), [d.dQuitarB]);
+    b.disabled = false;
+    if (!(await confirmar(ask))) return;
     b.disabled = true;
     try { const r = await quitarBloque(d.dQuitarB); dropTorrent(d.dQuitarB); if (r?.half || r?.carpeta) aviso(t("d.ok.rest", {c: r.half || r.carpeta})); } catch (err) { b.disabled = false; return aviso(err.message); }
     return refrescarD(false);
   }
   if (d.dPararG) {
     const g = gruposD(bloquesD()).find(x => x.col === d.dPararG); if (!g || !g.donados.length) return;
-    if (!(await confirmar(t("d.don.parar.conf", {n: miles(g.donados.length), c: g.col})))) return;
+    b.disabled = true;
+    const ask = await askStop(t("d.don.parar.conf", {n: miles(g.donados.length), c: g.col}), g.donados.filter(x => x.via !== "qbit").map(x => x.btih));
+    b.disabled = false;
+    if (!(await confirmar(ask))) return;
     b.disabled = true;
     let rest = "";
     for (const x of g.donados) { try { const r = x.via === "qbit" ? await api("/api/qbit/remove", {hash: x.btih}) : await quitarBloque(x.btih); rest ||= r?.half || (x.via !== "qbit" && r?.carpeta) || ""; dropTorrent(x.btih); } catch (err) { aviso(err.message); } }

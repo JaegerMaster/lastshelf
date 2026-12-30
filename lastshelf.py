@@ -262,6 +262,25 @@ def save_json(n, obj, small=False):
         os.replace(tmp, data_path(n))
 
 
+def change_json(n, default, change):
+    """Reads a file, changes it and saves it in one go: what another request saves meanwhile is not undone. "change" gets
+    what there is and returns what has to be; anything slow (a question to qBittorrent, a disk) goes before."""
+    with _WRITING:
+        obj = change(read_json(n, default))
+        save_json(n, obj)
+        return obj
+
+
+def set_config(**keys):
+    return change_json("config.json", {}, lambda c: dict(c, **keys))
+
+
+def add_folder(folder):
+    """One more of «your folders», if it was not there."""
+    folder = os.path.normpath(folder)
+    return change_json("carpetas.json", [], lambda cs: cs if folder in [os.path.normpath(x) for x in cs] else cs + [folder])
+
+
 # In Docker/servers the settings can come from environment variables (LASTSHELF_SERVER, QBIT_URL, ...).
 # (the names in Spanish still work, for compatibility)
 ENVIRONMENT = {"metodo_descarga": ("LASTSHELF_DOWNLOAD_METHOD",), "servidor": ("LASTSHELF_SERVER", "LASTSHELF_SERVIDOR"), "servidor_clave": ("LASTSHELF_SERVER_KEY", "LASTSHELF_SERVIDOR_CLAVE"),
@@ -874,11 +893,11 @@ def _check_settings(c, before):
         for x in c[k].split() if c[k] != before[k] else ():
             if not re.fullmatch(r"https?://[^/\s]+(/\S*)?", x):
                 raise ValueError(f"No es una dirección: {x}")
-    by_engine = c["metodo_descarga"] == "engine" or c["metodo_descarga"] == "auto" and method() == "engine"
+    by_engine = lambda: c["metodo_descarga"] == "engine" or c["metodo_descarga"] == "auto" and method() == "engine"
     for k in ("carpeta", "carpeta_piezas"):
         c[k] = str(c[k] or "").strip().strip('"')
         # with qBittorrent, the folder of the books is the one it sees: it can be in another computer
-        if c[k] and c[k] != before[k] and (by_engine or k == "carpeta_piezas"):
+        if c[k] and c[k] != before[k] and (k == "carpeta_piezas" or by_engine()):
             if not os.path.isabs(c[k]):
                 raise ValueError("Escribe la ruta completa de la carpeta.")
             _check_folder(c[k])
@@ -1209,7 +1228,7 @@ def mine(create=False):
             folder = c.get("share_mine_folder")
             if not folder:  # next to your downloads: the edges can take some GB
                 folder = os.path.join(c["carpeta"], "shared-edges") if c.get("carpeta") else data_path("mine")
-                save_json("config.json", dict(read_json("config.json", {}), share_mine_folder=folder))
+                set_config(share_mine_folder=folder)
             _MINE["m"] = share_mine.ShareMine(folder, int(c.get("puerto_piezas") or 6891) + 1, log=_log_engine)
         return _MINE["m"]
 
@@ -1392,7 +1411,7 @@ def task_start_mine(t):
     whole = scan.get("torrents") or []
     if not whole:
         raise RuntimeError("There is nothing to share in your folders.")
-    save_json("config.json", dict(read_json("config.json", {}), share_mine=True))
+    set_config(share_mine=True)
     m = mine(create=True)
     _check_folder(m.dir, sum(x["edges"] for x in whole))
     for n, x in enumerate(whole):
@@ -1408,7 +1427,7 @@ def task_start_mine(t):
 def stop_mine():
     """Stops sharing them. Your books stay where they are."""
     m = mine()
-    save_json("config.json", dict(read_json("config.json", {}), share_mine=False))
+    set_config(share_mine=False)
     with _MINE["lock"]:
         _MINE["m"] = None
     if m:
@@ -3220,6 +3239,8 @@ class Local(BaseHTTPRequestHandler):
         # another website cannot put the app inside its own page to make you click on it without knowing
         self.send_header("X-Frame-Options", "SAMEORIGIN")
         self.send_header("Content-Security-Policy", "frame-ancestors 'self'")
+        if PROCESS["lock"]:
+            self.send_header("Last-Shelf-Lock", "1")
         super().end_headers()
 
     def foreign(self):
@@ -3543,15 +3564,14 @@ class Local(BaseHTTPRequestHandler):
             if u.path == "/api/update":
                 return self.respond(install_update())
             if u.path == "/api/config" and list(b) == ["donar_gb"]:  # the limit of "Donate space", from its own box
-                save_json("config.json", dict(read_json("config.json", {}), donar_gb=donate_gb(b["donar_gb"])))
+                set_config(donar_gb=donate_gb(b["donar_gb"]))
                 return self.respond({"ok": True})
             if u.path == "/api/config":
                 c = config()
                 if b.get("metodo_descarga", "auto") not in METHODS:
                     raise ValueError("download_method: auto, engine, qbittorrent")
-                for k in DEFAULTS:
-                    if k in b and not (k in ("qbit_clave", "servidor_clave") and b[k] == "•••"):
-                        c[k] = b[k]
+                got = [k for k in DEFAULTS if k in b and not (k in ("qbit_clave", "servidor_clave") and b[k] == "•••")]
+                c.update({k: b[k] for k in got})
                 c["donar_gb"] = donate_gb(c.get("donar_gb"))
                 c["donate_skip"] = donate_skip(c.get("donate_skip"))
                 _check_settings(c, config())
@@ -3560,7 +3580,7 @@ class Local(BaseHTTPRequestHandler):
                     check_calibre_folder(c["calibre_folder"])
                     _check_folder(c["calibre_folder"])
                     _CALIBRE["error"] = ""
-                save_json("config.json", c)
+                set_config(**{k: c[k] for k in got})  # the checks can take a minute: nothing else of what was read
                 _QBIT_UP["ok"] = None  # the address or the password may have changed
                 _MY_PIECES["t"] = 0
                 _TRANSFER.update(qb=None, fallo=0)  # /api/transfer logs in again with the new ones
@@ -3575,10 +3595,9 @@ class Local(BaseHTTPRequestHandler):
                     TASK.start("Share my folders", {"scan": task_scan_mine, "start": task_start_mine}[b["action"]])
                 return self.respond({"ok": True})
             if u.path == "/api/carpetas":
-                cs = read_json("carpetas.json", [])
                 c = os.path.normpath(str(b.get("carpeta") or "").strip().strip('"'))
                 if b.get("accion") == "quitar":
-                    cs = [x for x in cs if x != c]
+                    cs = change_json("carpetas.json", [], lambda cs: [x for x in cs if x != c])
                 else:
                     if not os.path.isabs(c):  # empty, or a name: it would be a folder of the program
                         raise ValueError("Escribe la ruta completa de la carpeta.")
@@ -3586,9 +3605,7 @@ class Local(BaseHTTPRequestHandler):
                         raise RuntimeError(f"No existe la carpeta {c}")
                     if config()["calibre_folder"] and library.contains(config()["calibre_folder"], c):
                         raise ValueError(CALIBRE_NO)
-                    if c not in cs:
-                        cs.append(c)
-                save_json("carpetas.json", cs)
+                    cs = add_folder(c)
                 return self.respond({"carpetas": cs})
             if u.path == "/api/extras/remove":
                 TASK.start("Remove extras", task_remove_extras)
@@ -3599,13 +3616,21 @@ class Local(BaseHTTPRequestHandler):
             if u.path == "/api/abrir":
                 open_file(str(b.get("ruta") or ""), bool(b.get("carpeta")))
                 return self.respond({"ok": True})
+            if u.path == "/api/piezas/stays":  # before asking whether to stop donating them: what is not going to be deleted
+                hs, m = [str(h).lower() for h in b.get("btihs") or []], _ENGINE["m"]
+                xs = [x for x in (m.what_stays(h) for h in hs) if x] if m else []
+                folders = sorted({x["folder"] for x in xs})
+                with contextlib.suppress(ValueError):  # in two drives: the first one
+                    folders = [os.path.commonpath(folders)] if folders else []
+                return self.respond({"n": len(xs), "bytes": sum(x["bytes"] for x in xs), "folder": folders[0] if folders else None,
+                                     "deletes": len(xs) < len(hs) or any(x["deletes"] for x in xs)})
             if u.path == "/api/piezas/quitar":
-                folder, half = engine().remove(str(b.get("btih") or "").lower())
+                h, m = str(b.get("btih") or "").lower(), engine()
+                lent = m.is_lent(h)
+                folder, half = m.remove(h)
                 _MY_PIECES["t"] = 0
-                if folder and os.path.isdir(folder):  # the books stay: keep them in My Books
-                    cs = read_json("carpetas.json", [])
-                    if os.path.normpath(folder) not in [os.path.normpath(x) for x in cs]:
-                        save_json("carpetas.json", cs + [os.path.normpath(folder)])
+                if folder and os.path.isdir(folder) and not lent:  # the books stay: keep them in My Books
+                    add_folder(folder)
                 return self.respond({"ok": True, "carpeta": folder, "half": half})
             if u.path == "/api/qbit/probar":
                 return self.respond({"version": qbit().version})
@@ -3627,7 +3652,7 @@ class Local(BaseHTTPRequestHandler):
                 gb = donate_gb(b.get("gb"))  # a number >= 0 or 400, before starting anything
                 TASK.start("Donar espacio", lambda t: task_donate(t, float(gb)))
                 with contextlib.suppress(OSError):  # remembered for the next time; if it cannot be, the donation goes on
-                    save_json("config.json", dict(read_json("config.json", {}), donar_gb=gb))
+                    set_config(donar_gb=gb)
                 return self.respond({"ok": True})
             if u.path == "/api/qbit/quitar":  # without deleting files: deleteFiles=false, always
                 h = (b.get("hash") or "").lower()
@@ -3645,9 +3670,7 @@ class Local(BaseHTTPRequestHandler):
                 folder = os.path.normpath(info.get("content_path") or "")
                 saved = False
                 if folder and os.path.isdir(folder) and not (info.get("category") or "").endswith((DONATED, "-donado")):
-                    cs = read_json("carpetas.json", [])
-                    if folder not in [os.path.normpath(x) for x in cs]:
-                        save_json("carpetas.json", cs + [folder])
+                    add_folder(folder)
                     saved = True
                 return self.respond({"ok": True, "carpeta": folder if saved else None})
             if u.path == "/api/sembrar":
@@ -3665,7 +3688,7 @@ class Local(BaseHTTPRequestHandler):
 
 # ---------------------------------------------------------------- background and starting with Windows
 STARTUP_KEY = os.environ.get("LASTSHELF_RUN_KEY") or r"Software\Microsoft\Windows\CurrentVersion\Run"
-PROCESS = {"srv": None, "puerto": 8765, "fondo": False, "local": False}
+PROCESS = {"srv": None, "puerto": 8765, "fondo": False, "local": False, "lock": None}
 
 
 def _background_command():
@@ -3704,6 +3727,7 @@ def open_in_background():
 
 
 def quit_app():
+    _write_address("")
     threading.Timer(0.5, PROCESS["srv"].shutdown).start()  # gives time to answer the page
 
 
@@ -3904,14 +3928,16 @@ def _already_open(port):
     return False
 
 
-def _who_answers(port):
-    """Who has that port: "ours" (Last Shelf), "other" (another program), "quiet" (it accepts and says nothing: ours while it
-    is busy or closing), "cut" (it hung up: ours when it ends) or "free"."""
+def _who_answers(port, host="127.0.0.1"):
+    """Who has that port: "ours" (Last Shelf), "locked" (Last Shelf, and it has the lock of its data folder), "other" (another
+    program), "quiet" (it accepts and says nothing: ours while it is busy or closing), "cut" (it hung up: ours when it ends)
+    or "free"."""
     try:
-        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/tarea", timeout=5) as r:
-            return "ours" if "activa" in json.loads(r.read(100_000)) else "other"
+        ours = lambda r: "locked" if r.headers.get("Last-Shelf-Lock") else "ours"
+        with urllib.request.urlopen(f"http://{host}:{port}/api/tarea", timeout=5) as r:
+            return ours(r) if "activa" in json.loads(r.read(100_000)) else "other"
     except urllib.error.HTTPError as e:
-        return "ours" if "The Last Shelf" in (e.headers.get("WWW-Authenticate") or "") else "other"
+        return ours(e) if "The Last Shelf" in (e.headers.get("WWW-Authenticate") or "") else "other"
     except (OSError, ValueError, TypeError, http.client.HTTPException) as e:
         why = getattr(e, "reason", e)
         return "free" if isinstance(why, ConnectionRefusedError) else "quiet" if isinstance(why, TimeoutError) \
@@ -3924,6 +3950,63 @@ class Server(ThreadingHTTPServer):
     allow_reuse_address = os.name != "nt"
 
 
+def _lock_data():
+    """Only one copy for each data folder: two would write the same files, and one would lose its downloads. The system
+    lets go of the lock by itself if the program ends in any way. "mine", "taken" or "none" (that folder knows no locks:
+    some network drives)."""
+    try:
+        fh = open(data_path(LOCK), "a+", encoding="utf-8")
+    except OSError:
+        return "none"
+    try:
+        if os.name == "nt":
+            import msvcrt
+            fh.seek(1 << 30)  # far from the text: on Windows nobody can read what is locked
+            msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError as e:
+        fh.close()
+        return "taken" if isinstance(e, PermissionError if os.name == "nt" else BlockingIOError) else "none"
+    PROCESS["lock"] = fh
+    _write_address("")
+    return "mine"
+
+
+def _write_address(address):
+    """In the file of the lock: where the page of this copy is, or nothing if it is starting or closing."""
+    fh = PROCESS["lock"]
+    if fh:
+        with contextlib.suppress(OSError, ValueError):
+            fh.seek(0)
+            fh.truncate()
+            fh.write(address)
+            fh.flush()
+
+
+def _take_data(wait):
+    """Waits until this copy has the data folder for itself. Returns None, or the address of the copy that has it and
+    answers. "wait" is, as in _listen, for the one that is closing after an update."""
+    begin, told = time.time(), False
+    while _lock_data() == "taken":
+        address, passed = "", time.time() - begin
+        with contextlib.suppress(OSError, ValueError), open(data_path(LOCK), encoding="utf-8") as fh:
+            address = fh.read(300).strip()
+        found = re.fullmatch(r"http://(\S+):(\d+)/", address)
+        if found and passed >= wait and _who_answers(int(found[2]), found[1]) in ("ours", "locked"):
+            return address
+        if passed > 3 and not told:
+            told = True
+            print("Another copy of Last Shelf has this data folder: waiting for it to close.")
+        if passed > CLOSING:
+            raise SystemExit(f"Another copy of Last Shelf has the folder {DATA} and does not answer. Close it and open Last Shelf again.")
+        time.sleep(0.5)
+    return None
+
+
+LOCK = "running.lock"
+CLOSING = 600  # seconds that a copy that has the data folder and does not answer can take to close
 PATIENCE = 90  # seconds that a copy that does not answer has to finish closing
 
 
@@ -3933,6 +4016,8 @@ def _listen(host, port, wait):
     begin, cuts, last = time.time(), 0, port + 20
     while True:
         error, who = None, _who_answers(port) if _already_open(port) else "free"
+        if who == "locked":  # we have the lock of our folder, so that one works with another folder
+            who = "other" if PROCESS["lock"] else "ours"
         if who == "free":
             try:
                 return Server((host, port), Local), port
@@ -3953,14 +4038,18 @@ def _listen(host, port, wait):
         time.sleep(0.5)
 
 
-def run(port=8765, open_browser=True, host="127.0.0.1", background=False, updated=False):
+def run(port=8765, open_browser=True, host="127.0.0.1", background=False, updated=False, begin=None):
+    """begin: what works with the data on its own. It starts when no other copy has them."""
     core.utf8_output()
     os.makedirs(DATA, exist_ok=True)
     if host not in ("127.0.0.1", "localhost", "::1") and not ACCESS["clave"]:
         sys.exit("Para abrir Last Shelf a otras máquinas pon usuario y contraseña (--usuario/--clave o "
                  "LASTSHELF_USUARIO/LASTSHELF_CLAVE): cualquiera podría manejar tu qBittorrent.")
-    srv, port = _listen(host, port, 90 if updated else 40 if background else 0)
-    url = f"http://127.0.0.1:{port}/"
+    wait = 90 if updated else 40 if background else 0
+    url, srv = _take_data(wait), None
+    if not url:
+        srv, port = _listen(host, port, wait)
+        url = f"http://127.0.0.1:{port}/"
     if srv is None:  # it is already open (double click again): only open the browser
         print(f"Last Shelf was already open at {url}")
         if open_browser:
@@ -3968,6 +4057,10 @@ def run(port=8765, open_browser=True, host="127.0.0.1", background=False, update
         return
     srv.daemon_threads = True
     PROCESS.update(srv=srv, puerto=port, fondo=background, local=host in ("127.0.0.1", "localhost", "::1"))
+    if begin:
+        begin()
+    # with 0.0.0.0 it is also in 127.0.0.1; with the address of one network card, only there
+    _write_address(url if host in ("127.0.0.1", "localhost", "0.0.0.0", "", "::") else f"http://{f'[{host}]' if ':' in host else host}:{port}/")
     if os.path.exists(os.path.join(data_path("piezas"), "piezas.json")):
         # there were books by pieces: go on downloading and sharing them
         try:
@@ -3988,6 +4081,7 @@ def run(port=8765, open_browser=True, host="127.0.0.1", background=False, update
         threading.Timer(0.8, lambda: webbrowser.open(url)).start()
     with contextlib.suppress(KeyboardInterrupt):
         srv.serve_forever()
+    _write_address("")  # whoever opens it now waits until this one ends
     TASK.stop.set()  # whatever is under way stops waiting
     if _ENGINE["m"]:
         _ENGINE["m"].close()
@@ -4037,12 +4131,14 @@ def main():
         PROCESS["puerto"] = a.port
         return open_in_background()
     migrate_data()
-    threading.Thread(target=_beats, daemon=True).start()
-    threading.Thread(target=_follow_mine, daemon=True).start()
-    threading.Thread(target=_follow_calibre, daemon=True).start()
-    threading.Thread(target=PLANS.follow, args=(TASK,), daemon=True).start()
-    threading.Timer(1, lambda: _no_error(book_list)).start()  # My Books ready before you get there
-    run(a.port, not (a.no_browser or a.background), a.host, a.detached, a.updated)
+
+    def begin():
+        threading.Thread(target=_beats, daemon=True).start()
+        threading.Thread(target=_follow_mine, daemon=True).start()
+        threading.Thread(target=_follow_calibre, daemon=True).start()
+        threading.Thread(target=PLANS.follow, args=(TASK,), daemon=True).start()
+        threading.Timer(1, lambda: _no_error(book_list)).start()  # My Books ready before you get there
+    run(a.port, not (a.no_browser or a.background), a.host, a.detached, a.updated, begin)
 
 
 def _from_engine():

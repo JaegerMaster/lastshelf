@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The app deletes only what it can prove that is its own unfinished work. The folder is looked at before and after."""
+import contextlib
 import hashlib
 import json
 import os
@@ -138,21 +139,63 @@ class OnlyOursTest(Base):
                 for new in self.both(there, act):
                     self.assertFalse(new)  # and what the app had begun is gone
 
-    def test_the_button_that_removes_the_torrent(self):
-        """By the same call that the page makes."""
+    def page(self):
+        """Asks the app as the page does."""
         srv = ThreadingHTTPServer(("127.0.0.1", 0), lastshelf.Local)
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         self.addCleanup(srv.server_close)
         self.addCleanup(srv.shutdown)
+
+        def ask(path, body):
+            req = urllib.request.Request(f"http://127.0.0.1:{srv.server_port}{path}", json.dumps(body).encode(), {"Content-Type": "application/json"})
+            with patch.object(lastshelf, "engine", return_value=self.engine), urllib.request.urlopen(req) as r:
+                return json.loads(r.read())
+        return ask
+
+    def test_a_torrent_lent_with_1_5_0(self):
+        """Nobody wrote down which files it made: they stay. It is said before, with the size, and they are not books of yours."""
+        ask, pack, stays = self.page(), lambda: os.path.join(self.books, "pack"), lambda: ask("/api/pieces/stays", {"btihs": [self.h]})
+        self.seeding.set_upload_limit(0)
+        for old, there, at_once in ((True, (), False), (True, (), True), (False, (), True), (False, (3,), False)):
+            with self.subTest(old=old, there=there, at_once=at_once):
+                self.fresh(*there)
+                lastshelf.save_json("carpetas.json", [])
+                self.whole(True)
+                self.assertTrue(wait(lambda: self.wanted() and self.engine.jobs[self.h].get("completo")))
+                time.sleep(1)
+                before = self.look()
+                self.engine.close()
+                state = os.path.join(self.where, "piezas.json")
+                with open(state, encoding="utf-8") as fh:
+                    jobs = json.load(fh)
+                if old:
+                    jobs[self.h].pop("propios")
+                    jobs[self.h].pop("propio_parts")
+                    with open(state, "w", encoding="utf-8") as fh:
+                        json.dump(jobs, fh)
+                with patch.object(mp.Engine, "_loop", lambda e: None) if at_once else contextlib.nullcontext():
+                    self.open(os.path.basename(self.where))  # at once: the engine has not looked at its torrents yet
+                if not at_once:
+                    self.assertTrue(wait(lambda: self.h in self.engine.applied))
+                staying = range(5) if old else there
+                told = stays()
+                self.assertEqual((told["n"], told["bytes"], told["deletes"]), (bool(staying), sum(len(self.data[i]) for i in staying), not old))
+                self.assertEqual(told["folder"] and os.path.normcase(told["folder"]), os.path.normcase(pack()) if staying else None)
+                answer = ask("/api/pieces/remove", {"btih": self.h})
+                self.assertEqual(answer["carpeta"] and os.path.normcase(answer["carpeta"]), os.path.normcase(pack()) if staying else None)
+                self.assertEqual(self.settled(), {k: v for k, v in before.items() if k == "notes.txt" or int(k[0]) in staying})
+                self.assertEqual(lastshelf.read_json("carpetas.json", []), [])
+
+    def test_the_button_that_removes_the_torrent(self):
+        """By the same call that the page makes."""
+        ask = self.page()
         for there, wanted, moment in (((1,), (1,), 0), ((1,), (1,), 1), ((1, 3), (0, 1), 1)):
             self.fresh(*there)
             before = self.look()
             self.want(*wanted)
             self.listed()
             time.sleep(moment)
-            req = urllib.request.Request(f"http://127.0.0.1:{srv.server_port}/api/pieces/remove", json.dumps({"btih": self.h}).encode(), {"Content-Type": "application/json"})
-            with patch.object(lastshelf, "engine", return_value=self.engine), urllib.request.urlopen(req) as r:
-                answer = json.loads(r.read())
+            answer = ask("/api/pieces/remove", {"btih": self.h})
             self.assertEqual(os.path.normcase(answer["carpeta"]), os.path.normcase(os.path.join(self.books, "pack")))
             self.assertIn(os.path.join(self.books, "pack"), lastshelf.read_json("carpetas.json", []))  # still in My books
             self.assertEqual(self.settled(), before)
