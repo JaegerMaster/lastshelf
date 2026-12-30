@@ -67,9 +67,14 @@ def copy_book(source, folder, name):
 
 
 def from_folders(folders, known, notices, limit=200_000, skip=""):
-    """Loose books in the folders you added (the library you already had), without the ones in "skip"."""
-    books, skip = [], skip and os.path.normcase(os.path.normpath(skip))
+    """Loose books in the folders you added (the library you already had), without what is in "skip" (one path or
+    several)."""
+    books = []
+    skip = {os.path.normcase(os.path.normpath(x)) for x in ([skip] if isinstance(skip, str) else skip) if x}
+    names = {os.path.basename(x) for x in skip}  # only what has the name of one of those is looked at more closely
     for root in folders:
+        if os.path.normcase(os.path.normpath(root)) in skip:
+            continue
         if not os.path.isdir(root):
             notices.append(f"Can't find the folder {root}")
             continue
@@ -83,10 +88,11 @@ def from_folders(folders, known, notices, limit=200_000, skip=""):
                 n = e.name
                 try:
                     if e.is_dir(follow_symlinks=False):
-                        if os.path.normcase(e.path) != skip:
+                        if n.lower() not in names or os.path.normcase(e.path) not in skip:
                             pending.append(e.path)
                         continue
-                    if n.rsplit(".", 1)[-1].lower() not in READABLE or n.startswith(".") or e.path in known:
+                    if n.rsplit(".", 1)[-1].lower() not in READABLE or n.startswith(".") or e.path in known \
+                            or n.lower() in names and os.path.normcase(e.path) in skip:
                         continue
                     st = e.stat()  # on Windows it comes with the listing: no extra read
                 except OSError:
@@ -101,8 +107,9 @@ def from_folders(folders, known, notices, limit=200_000, skip=""):
     return books
 
 
-def from_engine(m):
-    """Books downloaded by the built-in engine: from inside packages, loose, and from whole torrents."""
+def from_engine(m, whole=None):
+    """Books downloaded by the built-in engine: from inside packages and loose. The torrents you share whole go to the
+    list "whole", one entry each."""
     if m is None:
         return []
     out = []
@@ -111,9 +118,11 @@ def from_engine(m):
         out.append({"clave": lb["md5"], "archivo": os.path.basename(r), "ruta": os.path.normpath(r),
                     "origen": "piezas", "extra": bool(lb.get("regalo")), "tamano": lb.get("tam") or 0,
                     "progreso": 1, "existe": os.path.exists(r)})
+    if whole is not None:
+        whole += m.whole()
     for a in m.files():
         out.append({"clave": a["clave"], "archivo": os.path.basename(a["ruta"]), "ruta": a["ruta"],
-                    "origen": "donado" if a["donado"] else "motor", "hash": a["btih"], "indice": a["indice"],
+                    "origen": "motor", "hash": a["btih"], "indice": a["indice"],
                     "nombre_torrent": a["nombre"], "tamano": a["tam"], "progreso": a["progreso"],
                     "existe": os.path.exists(a["ruta"]), "torrent": a["torrent"],
                     "estado": "uploading" if a["progreso"] >= 1 else "downloading", "subido": a["subido"], "extra": a["extra"]})

@@ -76,6 +76,23 @@ def inflate(chunks):
     yield z.flush()
 
 
+class _Layout:
+    """(start, size, name) of each file of a torrent (name None = padding), read from libtorrent when it is asked for."""
+    def __init__(self, ti):
+        self.ti, self.fs = ti, ti.orig_files() if hasattr(ti, "orig_files") else ti.files()
+        self.padding = self.fs.flag_pad_file
+
+    def __len__(self):
+        return self.fs.num_files()
+
+    def __getitem__(self, i):
+        fs = self.fs
+        if not 0 <= i < fs.num_files():
+            raise IndexError(i)
+        return (fs.file_offset(i), fs.file_size(i),
+                None if fs.file_flags(i) & self.padding else fs.file_path(i).replace("\\", "/"))
+
+
 class Engine:
     def __init__(self, data_dir, books_folder, port=6891, name_for=None, log=print, neighbors=None,
                  key_of=None, want_extra=None, on_finished=None, pieces_root=None):
@@ -97,6 +114,7 @@ class Engine:
         # pieces_root() -> folder for the pieces of new packages; "" = next to the app's data (as always)
         self.pieces_root = pieces_root or (lambda: "")
         self.layouts = {}  # btih -> [(start, size, name)] of each file (name None = padding)
+        self.counts = {}  # btih -> (number of pieces, when, [files, complete ones, complete ones with an id]) of whole torrents
         self.seen = {}  # btih -> number of pieces the last time its files were looked at
         self.faults = {}  # btih -> {"motivo" (reason), "t"}: the disk cannot be written or read
         self.disk_reasons = {}  # btih -> the last reason libtorrent gave
@@ -431,7 +449,7 @@ class Engine:
             t = self.jobs.pop(h, None) or {}
             layout = self.layouts.pop(h, None) or []
             self.applied.discard(h)
-            for d in (self.seen, self.faults, self.waits, self.extras_checked, self.extras_next):
+            for d in (self.seen, self.counts, self.faults, self.waits, self.extras_checked, self.extras_next):
                 d.pop(h, None)
         left = None
         if hd and self._keeps_files(t):
@@ -486,14 +504,12 @@ class Engine:
 
     def _layout(self, h, ti):
         if h not in self.layouts:
-            fs = ti.orig_files() if hasattr(ti, "orig_files") else ti.files()
-            padding = fs.flag_pad_file
-            self.layouts[h] = [(fs.file_offset(i), fs.file_size(i),
-                              None if fs.file_flags(i) & padding else fs.file_path(i).replace("\\", "/"))
-                             for i in range(fs.num_files())]
-            names = [x[2] for x in self.layouts[h] if x[2]]
-            if names:
-                self.jobs[h]["raiz"] = names[0].split("/")[0]
+            layout = _Layout(ti)
+            # a whole torrent can have 100,000 files: libtorrent already has the list, and it is not copied
+            self.layouts[h] = layout if self.jobs[h].get("todo") else list(layout)
+            name = next((x[2] for x in layout if x[2]), None)
+            if name:
+                self.jobs[h]["raiz"] = name.split("/")[0]
         return self.layouts[h]
 
     def _resolve(self, h, layout):
@@ -685,7 +701,7 @@ class Engine:
                 self.to_save.add(h)
 
     def files(self):
-        """All the chosen files (and the ones of whole torrents), for "My Books"."""
+        """All the chosen files, for "My Books". The rest of a torrent that you share whole is in whole()."""
         out = []
         for h, t in list(self.jobs.items()):
             layout, hd = self.layouts.get(h), self.handles.get(h)
@@ -693,22 +709,66 @@ class Engine:
                 continue
             with self.lock:
                 chosen = {int(i): dict(a) for i, a in (t.get("archivos") or {}).items()}
+            if not chosen:
+                continue
             done = hd.file_progress(lt.torrent_handle.piece_granularity)
             uploaded, base = hd.status().all_time_upload, self._base(h)
-            for i in (range(len(layout)) if t.get("todo") else sorted(chosen)):
+            for i, a in sorted(chosen.items()):
                 _, size, name = layout[i]
-                a = chosen.get(i)
-                if name is None or (a and a["estado"] == "borrado"):
+                if name is None or a["estado"] == "borrado":
                     continue
                 prog = min(1, done[i] / size) if size and i < len(done) else 0
-                if a:
-                    prog = 1 if a["estado"] == "listo" else min(prog, 0.999)  # 0.999: still to be checked
-                out.append({"btih": h, "indice": i, "clave": a["clave"] if a else self.key_of(name),
-                            "nombre": a["nombre"] if a else name, "tam": size, "progreso": prog,
-                            "ruta": self.path_of(h, a) if a else os.path.normpath(os.path.join(base, name)),
-                            "extra": bool(a and a.get("extra")), "donado": bool(t.get("donado")) and not a,
+                prog = 1 if a["estado"] == "listo" else min(prog, 0.999)  # 0.999: still to be checked
+                out.append({"btih": h, "indice": i, "clave": a["clave"], "nombre": a["nombre"], "tam": size,
+                            "progreso": prog, "ruta": self.path_of(h, a), "extra": bool(a.get("extra")),
                             "torrent": self._short(h), "subido": uploaded})
         return out
+
+    def whole(self):
+        """The torrents you share whole, one entry each. "_root" is where it is on the disk."""
+        out = []
+        for h, t in list(self.jobs.items()):
+            hd = self.handles.get(h)
+            if not t.get("todo") or not hd or not hd.is_valid():
+                continue
+            st, base = hd.status(), os.path.normpath(self._base(h))
+            n, ready, books = self._count_whole(h, hd, st) if h in self.layouts else (0, 0, 0)
+            out.append({"hash": h, "name": self._short(h), "via": "engine", "donated": bool(t.get("donado")),
+                        "size": st.total_wanted, "progress": st.total_wanted_done / st.total_wanted if st.total_wanted else 0,
+                        "state": "error" if h in self.faults else "" if st.has_metadata else "metaDL",
+                        "down": st.download_rate, "up": st.upload_rate, "given": st.all_time_upload, "files": n, "ready": ready,
+                        "_books": books, "_base": base,
+                        "_root": os.path.join(base, t["raiz"]) if t.get("raiz") else ""})
+        return out
+
+    def whole_files(self, h):
+        """[(index, name, size, progress)] of a torrent that you share whole. Only for when somebody opens it."""
+        hd, layout = self.handles.get(h), self.layouts.get(h)
+        if not hd or not hd.is_valid() or not layout:
+            return []
+        done = hd.file_progress(lt.torrent_handle.piece_granularity)
+        return [(i, name, size, min(1, done[i] / size) if size and i < len(done) else 1)
+                for i, (_, size, name) in enumerate(layout) if name is not None]
+
+    def _count_whole(self, h, hd, st=None):
+        """(files, complete ones, complete ones with the id of a book that you had not chosen one by one). Going through
+        all the files takes time: only if there are new pieces, and every 30 seconds at most."""
+        st = st or hd.status()
+        hit = self.counts.get(h)
+        if hit and (hit[0] == st.num_pieces or 0 <= time.time() - hit[1] < 30 and not st.is_seeding):
+            return hit[2]
+        done = hd.file_progress(lt.torrent_handle.piece_granularity)
+        mine = (self.jobs.get(h) or {}).get("archivos") or {}
+        n = ready = books = 0
+        for i, (_, size, name) in enumerate(self.layouts[h]):
+            if name is None:
+                continue
+            n += 1
+            if i < len(done) and done[i] >= size:
+                ready += 1
+                books += str(i) not in mine and bool(self.key_of(name))
+        self.counts[h] = (st.num_pieces, time.time(), (n, ready, books))
+        return n, ready, books
 
     def totals(self, only_loose=False):
         """What you share by torrent: [(btih, complete books, bytes)]."""
@@ -724,9 +784,7 @@ class Engine:
     def _count_complete(self, h, t, hd):
         """(files we want, how many are complete) of a torrent by files."""
         if t.get("todo") and h in self.layouts:
-            done = hd.file_progress(lt.torrent_handle.piece_granularity)
-            real = [(x[1], v) for x, v in zip(self.layouts[h], done) if x[2] is not None]
-            return len(real), sum(v >= size for size, v in real)
+            return self._count_whole(h, hd)[:2]
         mine = [a for a in list((t.get("archivos") or {}).values()) if a["estado"] != "borrado"]
         return len(mine), sum(a["estado"] == "listo" for a in mine)
 

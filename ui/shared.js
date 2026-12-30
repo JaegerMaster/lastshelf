@@ -212,6 +212,12 @@ async function call(ruta, cuerpo) {
   if (!r.ok || j.error) throw new Error(trMsg(j.error || r.statusText));
   return limpiarMd5(j);
 }
+/* The list of My books. It can have 50,000: every page shares one copy, and it only travels when it has changed. */
+let LIB = null;
+async function getLibrary(fresh) {
+  const r = await api("/api/library?" + (fresh ? "fresh=1&" : "") + (LIB ? "v=" + LIB.v : ""));
+  return LIB = r.same && LIB ? {...LIB, ...r} : r;
+}
 /* Los md5 llegan del catálogo y van a enlaces y atributos (#book/<md5>, data-md5): si uno no es
    un md5 de verdad (32 hex) se quita, para que nunca pueda colarse HTML por ahí. */
 const ES_MD5 = /^[0-9a-f]{32}$/;

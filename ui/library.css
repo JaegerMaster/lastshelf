@@ -7,6 +7,10 @@
 .seg{display:inline-flex;border-radius:8px;overflow:hidden;border:1px solid var(--linea)}
 .seg button{border:0;background:var(--gris-btn);padding:5px 11px;cursor:pointer;font-size:15px}
 .seg button.activo{background:var(--azul);color:#fff}
+#mis-whole{margin-bottom:22px}
+#whole-files{margin-top:14px;padding:12px 14px;border:1px solid var(--linea);border-radius:10px}
+.wh-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px} .wh-top b{flex:1 1 200px;min-width:0} .wh-top input{flex:0 1 240px;min-width:120px}
+.wh-pages{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:10px}
 .estante{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:22px 16px}
 .libro{display:flex;flex-direction:column;gap:6px;min-width:0}
 .libro .tapa{width:100%;height:auto;aspect-ratio:2/3;flex:none;cursor:pointer;transition:transform .15s,box-shadow .15s}

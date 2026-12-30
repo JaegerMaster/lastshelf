@@ -19,7 +19,8 @@ async function pintarGuardo() {
   const xs = d.torrents || [];
   // a big library is still being read in the background: show what we have and look again
   clearTimeout(pintarGuardo.otra);
-  if (d.updating) pintarGuardo.otra = setTimeout(() => { if (location.hash.slice(1).split("/")[0] === "keeping") pintarGuardo(); }, 15000);
+  if (d.updating) pintarGuardo.otra = setTimeout(() => { if (location.hash.slice(1).split("/")[0] === "keeping") pintarGuardo(); }, xs.length > (pintarGuardo.had || 0) || !xs.length ? 3000 : 15000);
+  pintarGuardo.had = xs.length;
   $("#gu-act").classList.toggle("oculto", !d.updating);
   const suma = k => xs.reduce((a, x) => a + (x[k] || 0), 0);
   $("#gu-cifras").innerHTML = [[humano(suma("bytes")), t("gu.c.bytes")], [miles(xs.length), t("gu.c.torrents")],

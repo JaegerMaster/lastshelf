@@ -51,22 +51,24 @@ $("#p-reglas").addEventListener("change", e => { if (e.target.matches("[data-cam
    El título sale de Mis libros si ya lo tienes; si no, solo se sabe el md5. */
 let COINCIDEN = null;  // {plan, libreria: {md5: entrada de /api/library}}
 async function cargarCoinciden() {
-  const [plan, lib] = await Promise.all([api("/api/plan").catch(() => ({})), api("/api/library").catch(() => ({libros: []}))]);
+  const [plan, lib] = await Promise.all([api("/api/plan").catch(() => ({})), getLibrary().catch(() => ({libros: []}))]);
   const libreria = {};
   for (const x of lib.libros || []) { const m = (x.libro?.md5 || x.md5_calc || "").toLowerCase(); if (m) libreria[m] = x; }
-  COINCIDEN = {plan, libreria}; pintarCoinciden();
+  // the torrents you share whole bring all their books
+  const whole = new Set((lib.whole || []).filter(x => x.progress >= 1).map(x => x.hash));
+  COINCIDEN = {plan, libreria, whole}; pintarCoinciden();
 }
 function filasCoinciden() {
-  const {plan, libreria} = COINCIDEN, quiero = new Set(Object.keys(LISTAS.quiero).map(m => m.toLowerCase()));
+  const {plan, libreria, whole} = COINCIDEN, quiero = new Set(Object.keys(LISTAS.quiero).map(m => m.toLowerCase()));
   const no = new Set(Object.keys(LISTAS.no_quiero).map(m => m.toLowerCase()));
   if (plan.desactualizado) return [];  // made with other rules or lists: those books may no longer match
   return Object.entries(plan.libros || {}).filter(([m]) => !quiero.has(m) && !no.has(m)).map(([md5, p]) => {
     const x = libreria[md5], l = x?.libro || {};
-    return {md5, p, x, titulo: l.titulo || (x ? x.archivo.replace(/\.[^.]+$/, "") : ""), autor: l.autor || "", bytes: p.bytes || x?.tamano || 0};
+    return {md5, p, x, have: !!x || p.estado === "listo" && whole.has(p.btih), titulo: l.titulo || (x ? x.archivo.replace(/\.[^.]+$/, "") : ""), autor: l.autor || "", bytes: p.bytes || x?.tamano || 0};
   });
 }
-const rangoCoincide = f => f.x ? 3 : {listo: 2, paquete: 1}[f.p.estado] ?? 0;  // sin torrent primero, lo que tienes al final
-const estadoCoincide = f => f.x ? estado("ok", t("p.r.e.tengo")) : f.p.estado === "sin_torrent" ? estado("mal", t("p.r.e.sin"))
+const rangoCoincide = f => f.have ? 3 : {listo: 2, paquete: 1}[f.p.estado] ?? 0;  // sin torrent primero, lo que tienes al final
+const estadoCoincide = f => f.have ? estado("ok", t("p.r.e.tengo")) : f.p.estado === "sin_torrent" ? estado("mal", t("p.r.e.sin"))
   : estado("gris", t(f.p.estado === "paquete" ? "p.r.e.paquete" : "p.r.e.listo"));
 function pintarCoinciden() {
   const sec = $("#r-libros"); if (!sec || !COINCIDEN) return;

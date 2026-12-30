@@ -3,8 +3,8 @@
   <div class="mis-cab">
     <h1 data-t="nav.mis">Mis libros</h1>
     <input type="search" id="mis-filtro" data-tp="mis.filtro">
-    <select id="mis-origen"><option value="" data-t="mis.o.todo">Todo</option><option value="qbittorrent">qBittorrent</option><option value="motor" data-t="mis.o.motor">Motor propio</option><option value="piezas" data-t="mis.o.piezas">Por piezas</option><option value="donado" data-t="mis.o.donado">Donados</option><option value="carpeta" data-t="mis.o.carpetas">Mis carpetas</option></select>
-    <select id="mis-motivo"><option value="" data-t="mis.m.todo">¿Por qué lo tengo?</option><option value="quiero" data-t="mis.m.quiero">Los que quise</option><option value="reglas" data-t="mis.m.reglas">Por mis reglas</option><option value="extra" data-t="mis.m.extra">Extras</option><option value="donado" data-t="mis.m.donado">Donados</option><option value="carpeta" data-t="mis.m.carpeta">Mis carpetas</option></select>
+    <select id="mis-origen"><option value="" data-t="mis.o.todo">Todo</option><option value="qbittorrent">qBittorrent</option><option value="motor" data-t="mis.o.motor">Motor propio</option><option value="piezas" data-t="mis.o.piezas">Por piezas</option><option value="carpeta" data-t="mis.o.carpetas">Mis carpetas</option></select>
+    <select id="mis-motivo"><option value="" data-t="mis.m.todo">¿Por qué lo tengo?</option><option value="quiero" data-t="mis.m.quiero">Los que quise</option><option value="reglas" data-t="mis.m.reglas">Por mis reglas</option><option value="extra" data-t="mis.m.extra">Extras</option><option value="carpeta" data-t="mis.m.carpeta">Mis carpetas</option></select>
     <select id="mis-formato"></select>
     <select id="mis-estado"><option value="" data-t="mis.e.todo">Cualquier estado</option><option value="listo" data-t="mis.e.listo">Listos</option><option value="bajando" data-t="mis.e.bajando">Bajando</option></select>
     <div class="seg"><button type="button" data-vista-mis="estante" data-tt="mis.v.estante"><svg class="i" aria-hidden="true"><use href="#i-grid"/></svg></button><button type="button" data-vista-mis="lista" data-tt="mis.v.lista"><svg class="i" aria-hidden="true"><use href="#i-list"/></svg></button></div>
@@ -30,6 +30,7 @@
     </div>
   </div>
   <div id="mis-avisos"></div>
+  <section class="sec oculto" data-sec="mis-whole" id="mis-whole"><p class="gris peq" data-t="wh.p"></p><div id="t-whole"></div><div id="whole-files" class="oculto"></div></section>
   <div id="mis-lista"></div>
 </section>
 

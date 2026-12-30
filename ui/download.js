@@ -35,7 +35,7 @@ async function abrirDescargar() {
    what the app knows, and completes itself when each answer arrives. */
 const SLOW = {
   qbit: {url: "/api/qbit/status", every: 4000, failed: e => ({error: e.message})},
-  lib: {url: "/api/library", every: 30000, failed: () => ({libros: []})},
+  lib: {ask: () => getLibrary(), every: 30000, failed: () => ({libros: []})},
   mias: {url: "/api/my-pieces", every: 30000, failed: () => ({torrents: []})}};
 let FAST = null;
 const usesQbit = () => !MOTOR_PROPIO || !!(METODO && METODO.qbit_usado && METODO.qbit && METODO.qbit.ok);
@@ -44,8 +44,10 @@ async function askSlow(k, now) {
   if (s.busy) { s.again ||= now; return; }
   if (!now && Date.now() - (s.t || 0) < s.every) return;
   s.busy = true; s.again = false;
-  const before = CHANGES, v = await api(s.url).catch(s.failed), old = before !== CHANGES;
+  const before = CHANGES, v = await (s.ask ? s.ask() : api(s.url)).catch(s.failed), old = before !== CHANGES;
   s.busy = false; s.t = Date.now();
+  // a slow qBittorrent: the app did not know anything yet, and it is asked again soon
+  if (v.updating && k === "qbit" && !v.version) { setTimeout(() => enDescargas() && askSlow(k, true), 1500); return; }
   if (!old || s.v === undefined) s.v = v;
   if (k === "qbit" && usesQbit()) marcarQbit(!v.error, v.version);
   if (enDescargas()) { paintD(); if (old || s.again) askSlow(k, true); }
@@ -90,28 +92,34 @@ async function readD() {
 }
 function paintD() {
   if (!FAST) return;
-  const qbit = usesQbit() ? SLOW.qbit.v : null, lib = SLOW.lib.v || {libros: []}, porMd5 = {};
-  const unnamed = new Set();  // torrents with files that cannot be told yet which book they are
-  for (const x of lib.libros || []) {
-    const key = String(x.clave || "").toLowerCase(), m = (x.libro?.md5 || x.md5_calc || (ES_MD5.test(key) ? key : "")).toLowerCase();
-    if (m && !porMd5[m]) porMd5[m] = x; else if (!m && x.hash) unnamed.add(x.hash.toLowerCase());
-  }
+  const qbit = usesQbit() ? SLOW.qbit.v : null, lib = SLOW.lib.v || {libros: []}, {porMd5, unnamed, extras} = byBook(lib.libros || []);
   // the catalog said they were in those torrents, and the file list says no: asking for them again brings nothing
   const missing = new Set(FAST.piezas?.sin_libro || []);
-  DD = {...FAST, unnamed, missing, listas: LISTAS, qbit, lib: porMd5, mias: SLOW.mias.v, waiting: !SLOW.lib.v || qbit === undefined, ...torrentsD(FAST.piezas, qbit, lib)};
+  DD = {...FAST, unnamed, missing, listas: LISTAS, qbit, lib: porMd5, mias: SLOW.mias.v, waiting: !SLOW.lib.v || qbit === undefined, extras, tor: torrentsD(FAST.piezas, qbit)};
   if (enDescargas()) { pintarLibros(); pintarDonar(); }
 }
-// todos los torrents (motor y qBittorrent) por btih, y cuántos archivos vecinos trajo cada uno
-function torrentsD(piezas, qbit, lib) {
-  const tor = {}, extras = {};
+// your books by md5, and how many extras each torrent brought. The page is painted every few seconds: only if the list changed
+function byBook(books) {
+  if (byBook.of === books) return byBook.last;
+  const porMd5 = {}, extras = {}, unnamed = new Set();  // unnamed: torrents with files that cannot be told yet which book they are
+  for (const x of books) {
+    const key = String(x.clave || "").toLowerCase(), m = (x.libro?.md5 || x.md5_calc || (ES_MD5.test(key) ? key : "")).toLowerCase(), h = (x.hash || "").toLowerCase();
+    if (m && !porMd5[m]) porMd5[m] = x; else if (!m && h) unnamed.add(h);
+    if (x.extra && h) extras[h] = (extras[h] || 0) + 1;
+  }
+  byBook.of = books;
+  return byBook.last = {porMd5, extras, unnamed};
+}
+// todos los torrents (motor y qBittorrent) por btih
+function torrentsD(piezas, qbit) {
+  const tor = {};
   for (const x of (piezas && piezas.torrents) || []) tor[x.btih.toLowerCase()] = {via: "motor", btih: x.btih, ruta: x.ruta, tengo: x.tengo_bytes, quiero: x.quiero_bytes,
     libros: x.libros, listos: x.listos, pares: x.pares, seeds: x.seeds, bajada: x.bajada, subida: x.subida, dado: x.subido_total, fallo: x.fallo || "", errores: x.errores, empieza: !!x.empieza, whole: x.tipo === "completo",
     donado: !!(x.bloques_donados || x.donado), md5s: x.libros_md5 || [], conserva: x.conserva, paquete: x.paquete_bytes, bloques: x.bloques || []};
   for (const x of (qbit && qbit.torrents) || []) tor[x.hash.toLowerCase()] = {via: "qbit", btih: x.hash, ruta: x.name, nombre: x.name, tengo: x.size * x.progress, quiero: x.size,
     libros: 0, listos: 0, pares: (x.num_seeds || 0) + (x.num_leechs || 0), seeds: x.num_seeds, bajada: x.dlspeed, subida: x.upspeed, dado: x.uploaded,
-    fallo: /error|missingFiles/.test(x.state) ? x.state : "", donado: !!x.donado, md5s: [], estado: x.state};
-  for (const x of lib.libros || []) if (x.extra && x.hash) extras[x.hash.toLowerCase()] = (extras[x.hash.toLowerCase()] || 0) + 1;
-  return {tor, extras};
+    fallo: /error|missingFiles/.test(x.state) ? x.state : "", donado: !!x.donado, whole: !!x.whole, md5s: [], estado: x.state};
+  return tor;
 }
 const falloD = x => x.via === "qbit" && TXT.es["e." + x.fallo] ? t("e." + x.fallo) : trMsg(x.fallo);
 const bajandoT = x => !x.fallo && (x.empieza || (x.libros ? x.listos < x.libros : x.quiero > 0 && x.tengo < x.quiero));
@@ -121,7 +129,8 @@ const waitingT = x => bajandoT(x) && !x.pares && !x.bajada;  // nobody who has i
 /* Is that book in what this torrent brings? You can have the torrent for another book, or for a block that you lend. */
 function bringsBook(tr, md5) {
   if (!tr) return false;
-  if (tr.via === "motor") return tr.whole || tr.md5s.includes(md5);
+  if (tr.whole) return true;
+  if (tr.via === "motor") return tr.md5s.includes(md5);
   return DD.waiting || !!DD.lib[md5]?.hash || DD.unnamed.has(tr.btih.toLowerCase()) || /meta|checking|moving|allocating/i.test(tr.estado || "");
 }
 

@@ -101,6 +101,13 @@ class DownloadButtonTest(unittest.TestCase):
         self.on("Download 1 book", want={B: "b"}, plan=plan({B: ready()}), qbittorrent=True, library=[{"clave": A, "hash": T1}],
                 qbit={"torrents": [{"hash": T1, "name": "x", "size": 9, "progress": 1, "state": "uploading"}]})
 
+    def test_a_book_of_a_whole_torrent_of_qbittorrent(self):
+        """Its files are not in the list of books, but it brings all of them."""
+        whole = {"hash": T1, "name": "x", "size": 9, "total_size": 9, "progress": 1, "state": "uploading", "donado": True, "whole": True}
+        self.off("are on disk", want={B: "b"}, plan=plan({B: ready()}), qbittorrent=True, qbit={"torrents": [whole]})
+        # with only a block of it, not
+        self.on("Download 1 book", want={B: "b"}, plan=plan({B: ready()}), qbittorrent=True, qbit={"torrents": [dict(whole, whole=False)]})
+
     def test_a_book_with_another_name_in_its_torrent(self):
         """Z-Library files are called by a number: the plan has them, but not which md5 they are."""
         p = plan({}, torrents=[{"btih": T1, "archivos": 1, "bytes": 9, "bytes_piezas": 9}], archivos=1)

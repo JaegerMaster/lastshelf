@@ -39,7 +39,7 @@ async function pintarComunidad(md5) {
 /* Quitar un torrent de qBittorrent sin borrar sus archivos */
 document.addEventListener("click", async ev => {
   const b = ev.target.closest("[data-quitar-qbit]"); if (!b) return;
-  if (!(await confirmar(t("q.quitar_conf", {n: b.dataset.nombre})))) return;
+  if (!(await confirmar(t("q.quitar_don", {n: b.dataset.nombre})))) return;
   b.disabled = true;
   try { await api("/api/qbit/remove", {hash: b.dataset.quitarQbit}); aviso(t("q.quitado")); b.closest("tr").remove(); }
   catch (e) { b.disabled = false; aviso(e.message); }
