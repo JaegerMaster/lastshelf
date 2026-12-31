@@ -53,6 +53,76 @@ def _hsize(n):
         n /= 1024
 
 
+# The app's engine/plan log lines are hardcoded Spanish (the UI is translated client-side,
+# the backend messages are not). Translate the ones that show up in task logs to English.
+def _plan_estado(m):
+    word = {"calculando": "planning", "listo": "ready"}.get(m.group(1), m.group(1))
+    return f"{word}: {m.group(2)} records checked, {m.group(3)} chosen"
+
+
+_EN_RULES = [
+    (r"Enviando tus reglas al servidor\.\.\.", "Sending your rules to the catalog..."),
+    (r"(\S+): ([\d,]+) registros revisados, ([\d,]+) elegidos", _plan_estado),
+    (r"Plan listo: (.+?) archivos, (.+?), (.+?) torrents\.", r"Plan ready: \1 files, \2, \3 torrents."),
+    (r"El motor de Last Shelf bajará solo lo elegido a (.+?)\.", r"The engine will download only the chosen files to \1."),
+    (r"Esperando la lista de archivos de (.+?) torrents \(puede tardar unos minutos\)\.\.\.",
+     r"Waiting for the file list of \1 torrents (may take a few minutes)..."),
+    (r"ok (.+?): ([\d,]+) de ([\d,]+) archivos \((.+?)\)", r"ok \1: \2 of \3 files (\4)"),
+    (r"Sin lista de archivos todavía: (.+?) \(el motor los sigue buscando solo\)\.",
+     r"no file list yet: \1 (the engine keeps looking)."),
+    (r"Listos: (.+?)\.", r"Ready: \1."),
+    (r"Se baja en segundo plano y después se sigue compartiendo mientras Last Shelf esté abierto\.",
+     "Downloading in the background; keeps seeding while The Last Shelf runs."),
+    (r"qBittorrent bajará solo lo elegido y después lo seguirá compartiendo mientras esté abierto\.",
+     "qBittorrent will download only the chosen files and keep seeding while open."),
+    (r"Motor de piezas: (.+?) libro\(s\) de (.+?) paquete\(s\)\. Bajará solo sus piezas,",
+     r"Piece engine: \1 book(s) from \2 package(s). Downloading only their pieces,"),
+    (r"Motor de piezas encendido\.", "Piece engine started."),
+    (r"(\d+) libro\(s\) más venían completos en esas piezas: los guardo también como extras\.",
+     r"\1 more book(s) came complete within those pieces: kept as extras."),
+    (r"(\d+) libro\(s\) más venían completos en esas piezas: van a la carpeta «Extras»\.",
+     r"\1 more book(s) came complete within those pieces: moved to the Extras folder."),
+    (r"Listo \(por piezas\): (.+)", r"Ready (by pieces): \1"),
+    (r"Listo: (.+)", r"Ready: \1"),
+    (r"Nombres legibles: (.+?) renombrados, (.+?) sin cambio\.", r"Readable names: \1 renamed, \2 unchanged."),
+    (r"No pude poner nombres legibles: (.+)", r"Could not set readable names: \1"),
+    (r"\(el catálogo de AA se equivoca a veces\); no se baja nada de él\.",
+     "(the AA catalog is sometimes wrong); nothing is downloaded from it."),
+    (r"(.+?): borraste su carpeta, así que dejo de compartirlo\.", r"\1: its folder was deleted, so sharing stopped."),
+    (r"(.+?): ya no quieres (.+?), así que dejo de bajarlo\.", r"\1: no longer wanted \2, so downloading stopped."),
+    (r"Para bajar libros de dentro de paquetes falta libtorrent:", "libtorrent is needed to fetch books from inside packages:"),
+]
+
+
+def _en(line):
+    if not isinstance(line, str):
+        return line
+    for pat, repl in _EN_RULES:
+        line = re.sub(pat, repl, line)
+    return line
+
+
+def _sent_ids():
+    """md5s already copied into the Calibre ingest folder (from the container-local state)."""
+    try:
+        with open("/data/calibre_sent.json", encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, ValueError):
+        return set()
+    out = set()
+    for v in data.values():
+        if isinstance(v, dict):
+            out |= {str(x).lower() for x in v.get("ids", [])}
+    return out
+
+
+def _rows():
+    d = api("/api/mis_libros")
+    if not isinstance(d, dict):
+        return []
+    return d.get("libros") or d.get("resultados") or []
+
+
 _HEX32 = re.compile(r"^[0-9a-f]{32}$")
 # reading-friendly first; lower = better. pdf is often a scan, so below the reflowable formats.
 _FMT_RANK = {"epub": 0, "azw3": 1, "azw": 1, "mobi": 2, "fb2": 3, "pdf": 4, "djvu": 5,
@@ -177,7 +247,7 @@ def _poll_task(label="task", quiet=False):
         log = t.get("log") or []
         for line in log[seen:]:
             if not quiet:
-                print("  " + (line if isinstance(line, str) else json.dumps(line)))
+                print("  " + (_en(line) if isinstance(line, str) else json.dumps(line)))
         seen = len(log)
         if not t.get("activa"):
             if t.get("fin"):
@@ -270,45 +340,87 @@ def cmd_download(_):
     cmd_library([])
 
 
-def cmd_library(_):
-    d = api("/api/mis_libros")
-    books = d.get("libros") if isinstance(d, dict) else None
-    if books is None and isinstance(d, dict):
-        books = d.get("resultados") or []
-    books = books or []
-    if not books:
+def _is_mine(b):
+    return (b.get("motivo") or "") in ("quiero", "reglas")
+
+
+def _dstate(b):
+    if b.get("existe"):
+        return "ready"                         # file complete and md5-verified
+    prog = b.get("progreso")
+    return f"{prog:.0f}%" if isinstance(prog, (int, float)) else "waiting"
+
+
+def cmd_mine(_):
+    """Only the books YOU chose (via get / rules), with download + Calibre state.
+    The incidental 'extra' files from shared torrent pieces are summarised, not listed."""
+    rows = _rows()
+    mine = [b for b in rows if _is_mine(b)]
+    extras = len(rows) - len(mine)
+    sent = _sent_ids()
+    cal = api("/api/calibre")
+    if not mine:
+        print("You haven't chosen any books yet (nothing downloaded via `get`).")
+        if extras:
+            print(f"({extras} extra file(s) present from shared torrent pieces \u2014 never added to Calibre.)")
+        return
+    dl = inlib = 0
+    print(f"  {'download':>8}  {'calibre':>8}  {'fmt':5}  title")
+    print("  " + "-" * 78)
+    for b in sorted(mine, key=lambda x: ((x.get("libro") or {}).get("titulo") or x.get("archivo") or "").lower()):
+        lib = b.get("libro") or {}
+        ex = bool(b.get("existe"))
+        dl += ex
+        ids = {str(k).lower() for k in (b.get("clave"), lib.get("md5")) if k}
+        is_sent = bool(ids & sent)
+        inlib += is_sent
+        cstate = "sent" if is_sent else ("pending" if ex else "-")
+        print(f"  {_dstate(b):>8}  {cstate:>8}  {_trunc(b.get('formato'), 5):5}  "
+              f"{_trunc(lib.get('titulo') or b.get('archivo'), 58)}")
+    print()
+    print(f"Your books: {len(mine)} chosen \u2014 {dl} downloaded, {inlib} sent to Calibre.")
+    prob = cal.get("problem") if isinstance(cal, dict) else None
+    if prob:
+        print(f"  \u26a0 Calibre export problem: {prob!r} (folder {cal.get('folder')})")
+    if extras:
+        print(f"Plus {extras} extra file(s) from shared torrent pieces \u2014 kept for seeding, NOT sent to Calibre.")
+    print("  (CWA imports each 'sent' book automatically; a title you already own shows as a CWA duplicate.)")
+
+
+def cmd_library(args):
+    """Full file list. Default shows everything; --mine or --extras to filter."""
+    only = "mine" if "--mine" in args else ("extras" if "--extras" in args else "all")
+    rows = _rows()
+    if not rows:
         print("Library is empty (nothing downloaded yet).")
         return
-    done = sum(1 for b in books if b.get("existe"))
-    print(f"{len(books)} file(s) in library, {done} ready:")
-    print(f"  {'state':>6}  {'fmt':5}  {'size':>7}  title")
-    for b in books[:60]:
+    if only == "mine":
+        shown = [b for b in rows if _is_mine(b)]
+    elif only == "extras":
+        shown = [b for b in rows if (b.get("motivo") or "") == "extra"]
+    else:
+        shown = rows
+    mine_n = sum(1 for b in rows if _is_mine(b))
+    done = sum(1 for b in rows if b.get("existe"))
+    print(f"{len(rows)} file(s): {mine_n} chosen, {len(rows) - mine_n} extra; {done} downloaded.  [showing: {only}]")
+    print(f"  {'state':>7}  {'fmt':5}  {'size':>7}  title")
+    for b in shown[:80]:
         lib = b.get("libro") or {}
-        prog = b.get("progreso")
-        if b.get("existe"):
-            ps = "ready"                       # file complete and md5-verified
-        elif isinstance(prog, (int, float)):
-            ps = f"{prog:.0f}%"                # torrent-level progress while still fetching
-        else:
-            ps = "-"
-        tag = "  (extra)" if b.get("motivo") == "extra" else ""
-        print(f"  {ps:>6}  {_trunc(b.get('formato'),5):5}  {_hsize(b.get('tamano')):>7}  "
-              f"{_trunc(lib.get('titulo') or b.get('archivo'),58)}{tag}")
-    if len(books) > 60:
-        print(f"  \u2026 and {len(books) - 60} more")
+        tag = "  (extra)" if (b.get("motivo") or "") == "extra" else ""
+        print(f"  {_dstate(b):>7}  {_trunc(b.get('formato'), 5):5}  {_hsize(b.get('tamano')):>7}  "
+              f"{_trunc(lib.get('titulo') or b.get('archivo'), 56)}{tag}")
+    if len(shown) > 80:
+        print(f"  \u2026 and {len(shown) - 80} more (filter with --mine / --extras)")
 
 
 def cmd_status(_):
     t = api("/api/tarea")
-    cal = api("/api/calibre")
     active = "running: " + (t.get("nombre") or "?") if t.get("activa") else "idle"
     print(f"task:    {active}")
     if t.get("log"):
-        print("  last:  " + str(t["log"][-1]))
-    folder = cal.get("folder") or "(not set)"
-    prob = cal.get("problem")
-    print(f"calibre: folder={folder} copied={cal.get('books', 0)}" + (f" PROBLEM={prob}" if prob else ""))
-    cmd_library([])
+        print("  last:  " + _en(str(t["log"][-1])))
+    print()
+    cmd_mine([])
 
 
 def cmd_config(_):
@@ -423,7 +535,7 @@ def cmd_raw(args):
 COMMANDS = {
     "search": cmd_search, "want": cmd_want, "unwant": cmd_unwant, "wanted": cmd_wanted,
     "get": cmd_get, "pick": cmd_pick, "download": cmd_download, "library": cmd_library,
-    "status": cmd_status, "config": cmd_config, "prune": cmd_prune, "raw": cmd_raw,
+    "mine": cmd_mine, "status": cmd_status, "config": cmd_config, "prune": cmd_prune, "raw": cmd_raw,
 }
 
 
@@ -437,8 +549,9 @@ def main():
         print('  pick "<search text>"            show what get would auto-pick (no download)')
         print("  want <md5> [desc] / unwant <md5> / wanted")
         print("  download                        download everything in the Want list")
-        print("  library                         downloaded / in-progress books")
-        print("  status                          current task + calibre ingest + library")
+        print("  mine                            ONLY the books you chose + their download/Calibre state")
+        print("  library [--mine|--extras]       all files (chosen + incidental extras)")
+        print("  status                          current task + your books (mine)")
         print("  prune [--days N] [--dry-run]     stop seeding + delete files older than N days (def 7)")
         print("  config                          effective settings")
         print("  logs                            container logs (handled by the wrapper)")

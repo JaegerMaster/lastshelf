@@ -91,8 +91,9 @@ lastshelf get "Dune" --pdf             # prefer a format (--epub/--pdf/--fmt EXT
 lastshelf get <md5>                    # download one exact md5
 lastshelf pick "Dune"                  # show what get would pick (no download)
 lastshelf search "Dune" [--limit N]    # raw catalog results ([pkg] = container-only)
-lastshelf library                      # downloaded / in-progress books
-lastshelf status                       # current task + ingest count + library
+lastshelf mine                         # ONLY the books you chose + download/Calibre state
+lastshelf library [--mine|--extras]    # all files (your books + incidental "extras")
+lastshelf status                       # current task + your books (mine)
 lastshelf wanted | want <md5> | unwant <md5> | download
 lastshelf prune [--days N] [--dry-run] [<btih>]   # stop seeding + delete old downloads
 lastshelf config | logs [-f|N] | restart | shell
@@ -146,7 +147,10 @@ ingest path inside the container). Keys are English (`download_method`, `calibre
   Enable it on gluetun and set `pieces_port` to the forwarded port to seed fully.
 - **"Extras"**: a torrent piece (~MBs) can span several small files, so fetching one book
   sometimes completes neighbours for free. They appear in `library` tagged `(extra)` and are
-  **not** copied to Calibre — only the books you chose are.
+  **not** copied to Calibre — only the books you chose are. Use `lastshelf mine` to see just
+  your chosen books and whether each is downloaded / sent to Calibre.
+- **Language**: the app's backend task log is hardcoded Spanish; the CLI translates those
+  lines to English on the fly (`deploy/cli.py`, `_EN_RULES`).
 - **Container-only (`[pkg]`) items**: some records (often scihub/zlib) live only inside huge
   packages whose internal position isn't in the catalog; these can't be isolated and are
   skipped by auto-pick. Prefer non-`[pkg]` copies.
