@@ -112,6 +112,40 @@ lastshelf get "some book"
    → 7 days later the download is auto-pruned (stops seeding, frees disk; library copy stays)
 ```
 
+Then check what landed. `lastshelf mine` shows **only the books you chose**, with each one's
+download state and whether it has been sent to Calibre — the incidental "extras" (neighbour
+files that rode along in the same torrent pieces) are summarised, not listed:
+
+```
+$ lastshelf mine
+  download   calibre  fmt    title
+  ------------------------------------------------------------------------------
+     ready      sent  epub   DUNE FRANK HERBERT
+     ready      sent  epub   First Necromancer Book One
+     ready      sent  epub   Rise of Zombert [eBook - NC Kids Digital Library
+        42%  pending  epub   Some Book Still Downloading
+
+Your books: 4 chosen — 3 downloaded, 3 sent to Calibre.
+Plus 389 extra file(s) from shared torrent pieces — kept for seeding, NOT sent to Calibre.
+```
+
+- **download**: `ready` (complete + md5-verified) · `NN%` (still fetching) · `waiting`
+- **calibre**: `sent` (copied to the ingest folder; CWA imports it) · `pending` (downloaded, awaiting the next 60 s copy cycle) · `-` (not downloaded yet)
+
+`lastshelf status` is the same view prefixed with the current task. To see the full file list
+(including every extra), use `library` with an optional filter:
+
+```
+$ lastshelf library --mine        # just the books you chose
+$ lastshelf library --extras      # just the freebies that rode along
+$ lastshelf library               # everything
+450 file(s): 7 chosen, 443 extra; 450 downloaded.  [showing: all]
+   state  fmt       size  title
+   ready  epub   467.9KB  DUNE FRANK HERBERT
+   ready  mobi   551.2KB  02 Dead and Berried  (extra)
+   …
+```
+
 ## Auto-prune (seed 7 days, then delete)
 
 Age is measured from the newest file in each torrent's `/downloads` folder. After the cutoff
