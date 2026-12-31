@@ -29,6 +29,7 @@ its md5, and seeds it. No accounts, no trackers. See [`README.upstream.md`](READ
 | **Auto-pick** | `lastshelf get "title"` searches and **chooses the best fetchable copy** automatically — skips container-only (`[pkg]`) entries, requires seeders, prefers `epub → azw3 → mobi → fb2 → pdf`. |
 | **Calibre / CWA** | Finished books are copied once into a CWA ingest folder; CWA imports them into your library. |
 | **Auto-prune** | A systemd timer stops seeding and deletes each download **7 days** after it was fetched (the library copy stays). |
+| **Request hook** | A token-protected HTTP endpoint (`lastshelf-hook.service`, :8766) so Readarr/Overseerr/curl/scripts can trigger `lastshelf get`. |
 
 ## Architecture
 
@@ -161,6 +162,40 @@ sudo journalctl -u lastshelf-prune.service
 Change the window by editing `--days 7` in `systemd/lastshelf-prune.service`, then
 `sudo systemctl daemon-reload`.
 
+## Request hook (other tools → `lastshelf get`)
+
+A token-protected HTTP service lets other tools ask The Last Shelf to fetch a book — it extracts
+a title/author or md5 and runs `lastshelf get` in the background.
+
+```sh
+# install (after the main deploy)
+cp deploy/hook.py /opt/lastshelf/ && cp deploy/hook.env.example /opt/lastshelf/hook.env
+python3 -c 'import secrets;print("HOOK_TOKEN="+secrets.token_urlsafe(24))'   # paste into hook.env; chmod 600
+sudo install -m 0644 deploy/systemd/lastshelf-hook.service /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now lastshelf-hook.service
+```
+
+```
+GET  /health                 -> 200 (no auth)
+POST /get  (or GET /get)      -> 202, triggers a get   (token required)
+```
+
+Auth (any one): `X-Api-Key: <token>` · `Authorization: Bearer <token>` · `?token=<token>`.
+Inputs (first match wins): `md5=<32hex>` · `query=<text>` · `title=<text>[&author=<text>]` ·
+*arr webhook JSON (`book`/`books`/`remoteBook` + `author.authorName`, or `movie`/`series` title) ·
+Overseerr/Jellyseerr `subject`. Optional `format=epub|pdf|azw3|mobi|fb2`. A `Test` event is a no-op 200.
+
+```sh
+curl -H "X-Api-Key: $TOKEN" -d '{"query":"The Hobbit Tolkien"}' http://HOST:8766/get
+curl -G -H "X-Api-Key: $TOKEN" --data-urlencode "title=Dune" --data-urlencode "author=Herbert" \
+     --data-urlencode "fmt=epub" http://HOST:8766/get
+```
+
+- **Readarr/Sonarr/Radarr** → Settings → Connect → **Webhook** (`http://HOST:8766/get?token=<token>`,
+  POST), or the **Custom Script** [`deploy/readarr-custom-script.sh`](deploy/readarr-custom-script.sh).
+- The hook binds `0.0.0.0` so containers reach it at the host; the **token** is the protection —
+  firewall the port if the host is internet-facing.
+
 ## Configuration reference
 
 **`.env`** — `LASTSHELF_USER`, `LASTSHELF_PASSWORD` (required); optional `LASTSHELF_SERVER`,
@@ -185,6 +220,10 @@ ingest path inside the container). Keys are English (`download_method`, `calibre
   your chosen books and whether each is downloaded / sent to Calibre.
 - **Language**: the app's backend task log is hardcoded Spanish; the CLI translates those
   lines to English on the fly (`deploy/cli.py`, `_EN_RULES`).
+- **Storage**: put `/downloads` on a large disk, not your system SSD — seeding data accumulates
+  until the 7-day prune. The container path is always `/downloads`, so moving the host location
+  later is just a one-line bind-mount change (the engine state, which only knows `/downloads/…`,
+  is unaffected). Keep `data/` (small state) wherever is convenient.
 - **Container-only (`[pkg]`) items**: some records (often scihub/zlib) live only inside huge
   packages whose internal position isn't in the catalog; these can't be isolated and are
   skipped by auto-pick. Prefer non-`[pkg]` copies.

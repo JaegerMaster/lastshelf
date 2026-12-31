@@ -1,0 +1,17 @@
+[Unit]
+Description=The Last Shelf request hook (HTTP endpoint -> lastshelf get)
+Documentation=file:///opt/lastshelf/README.md
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=simple
+User=jaeger
+Group=docker
+EnvironmentFile=/opt/lastshelf/hook.env
+ExecStart=/usr/bin/python3 /opt/lastshelf/hook.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

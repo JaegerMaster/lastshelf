@@ -29,8 +29,10 @@ services:
       LASTSHELF_DOWNLOAD_METHOD: "engine"    # built-in piece engine, not qBittorrent
       PYTHONUNBUFFERED: "1"
     volumes:
-      - ./data:/data                                   # lists, rules, settings, piece-engine state
-      # torrent data (keep on local disk, not a cloud/union mount; it stays so it keeps seeding):
-      - /mnt/local/lastshelf/downloads:/downloads      # <- adjust to your host
+      - ./data:/data                                   # lists, rules, settings, piece-engine state (small; SSD is fine)
+      # torrent data: put on a LARGE local disk, not your SSD (and not a cloud/union mount).
+      # It stays so it keeps seeding; the auto-prune caps growth. The container path is always
+      # /downloads, so you can move the host side later just by editing this line.
+      - /mnt/bigdisk/lastshelf/downloads:/downloads    # <- adjust to a big disk on your host
       # the Calibre/CWA ingest folder (a copy of each finished book is left here, then imported):
       - /mnt/local/staging/books_calibre:/calibre-ingest   # <- adjust to your host
