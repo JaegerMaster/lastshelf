@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# The Last Shelf CLI — drives the VPN-isolated lastshelf container via `docker exec`.
+# The app's API is on 127.0.0.1:8765 inside gluetun's netns (no host port); this pipes
+# the Python client into the container, where it reads the basic-auth creds from env.
+set -euo pipefail
+
+CONTAINER=lastshelf
+CLIENT=/opt/lastshelf/cli.py
+
+if ! docker ps --format '{{.Names}}' | grep -qx "$CONTAINER"; then
+  echo "lastshelf container is not running. Start it with:  (cd /opt/lastshelf && docker compose up -d)" >&2
+  echo "If gluetun is down, lastshelf has no network by design (fail-closed)." >&2
+  exit 1
+fi
+
+case "${1:-}" in
+  logs)
+    shift || true
+    if [ "${1:-}" = "-f" ]; then exec docker logs -f --tail 80 "$CONTAINER"; fi
+    exec docker logs --tail "${1:-80}" "$CONTAINER"
+    ;;
+  shell)
+    exec docker exec -it "$CONTAINER" /bin/sh
+    ;;
+  restart)
+    exec docker restart "$CONTAINER"
+    ;;
+esac
+
+exec docker exec -i "$CONTAINER" python -I - "$@" < "$CLIENT"

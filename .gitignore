@@ -7,3 +7,10 @@ datos/
 descargas/
 qbittorrent/
 /ui.html
+
+# --- fork: deployment runtime (never commit secrets or data) ---
+deploy/.env
+deploy/data/
+deploy/downloads/
+**/__pycache__/
+*.pyc

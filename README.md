@@ -1,219 +1,173 @@
-<p align="center"><img src="assets/banner.svg" alt="The Last Shelf: keep what you read, share what you keep" width="100%"></p>
+# The Last Shelf — self-hosted, VPN-isolated, CLI-driven, into Calibre/CWA
 
-<p align="center">
-  <a href="https://git.thelastshelf.org/thelastshelf/lastshelf/releases/latest"><img alt="Latest version" src="https://img.shields.io/gitea/v/release/thelastshelf/lastshelf?gitea_url=https%3A%2F%2Fgit.thelastshelf.org&label=version&color=f59e0b"></a>
-  <a href="https://git.thelastshelf.org/thelastshelf/lastshelf/src/branch/main/LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-3b82f6"></a>
-  <img alt="Windows · Linux · macOS · Docker" src="https://img.shields.io/badge/runs%20on-Windows%20·%20Linux%20·%20macOS%20·%20Docker-555">
-  <img alt="English · Español · Português" src="https://img.shields.io/badge/UI-EN%20·%20ES%20·%20PT-10b981">
-</p>
-
-<p align="center">
-  <a href="https://git.thelastshelf.org/thelastshelf/lastshelf/releases/latest"><b>⬇ Download</b></a> ·
-  <a href="https://thelastshelf.org"><b>🌐 Website</b></a> ·
-  <a href="https://thelastshelf.org/community/"><b>💬 Community</b></a> ·
-  <a href="#-support-the-project"><b>💜 Support</b></a>
-  <br><sub><b>English</b> · <a href="https://git.thelastshelf.org/thelastshelf/lastshelf/src/branch/main/README.es.md">Español</a></sub>
-</p>
+> **This is a fork for self-hosting.** The application itself — *The Last Shelf* — is an
+> independent project by **thelastshelf.org**, licensed **AGPL-3.0-or-later**. All credit for
+> the app goes to its authors. This fork **adds a deployment layer** (in [`deploy/`](deploy/))
+> that runs it headless on a server, behind an existing **gluetun** VPN, driven entirely from
+> the **command line**, dropping finished books into a **Calibre-Web-Automated (CWA)** ingest
+> folder — plus a **7-day auto-prune**. Nothing in the application code is changed.
+>
+> Upstream: <https://git.thelastshelf.org/thelastshelf/lastshelf> · forked at `v1.5.1`
+> (commit `b809781`). The original project README is preserved as
+> [`README.upstream.md`](README.upstream.md).
 
 ---
 
-**Search books like in a library, pick exactly the ones you want, and The Last Shelf downloads only
-those files from the public book torrents.** Read them in the built-in reader and keep seeding
-them so they never disappear. Every person who keeps and shares a book is one more copy that
-survives: *the last shelf standing.*
+## What The Last Shelf is
 
-<p align="center"><img src="assets/screenshots/library.jpg" alt="My books" width="880"></p>
+A BitTorrent client for books. A **catalog server** (metadata only) says which public torrent
+holds a given book; a built-in **libtorrent "piece engine"** then downloads **only the pieces**
+that make up your chosen book — even a single title out of a multi-terabyte package — verifies
+its md5, and seeds it. No accounts, no trackers. See [`README.upstream.md`](README.upstream.md).
 
-## ✨ What it does
+## What this fork adds
 
-<table>
-<tr>
-<td width="50%" valign="top">
+| Area | This fork |
+|---|---|
+| **VPN isolation** | Runs in an existing **gluetun** container's network namespace — *all* catalog + torrent traffic egresses through the VPN; if gluetun is down the app has **no network at all** (fail-closed, no IP leak). |
+| **CLI** | [`deploy/lastshelf`](deploy/lastshelf) + [`deploy/cli.py`](deploy/cli.py): `search / get / pick / library / status / prune / …` driven over the local API via `docker exec` (no published ports needed). |
+| **Auto-pick** | `lastshelf get "title"` searches and **chooses the best fetchable copy** automatically — skips container-only (`[pkg]`) entries, requires seeders, prefers `epub → azw3 → mobi → fb2 → pdf`. |
+| **Calibre / CWA** | Finished books are copied once into a CWA ingest folder; CWA imports them into your library. |
+| **Auto-prune** | A systemd timer stops seeding and deletes each download **7 days** after it was fetched (the library copy stays). |
 
-### 🎯 Only what you choose
-Mark books with **Want**, take *everything by this author*, or write **rules** (language, format,
-series, publisher, year, size…). Only those files are fetched, never the whole torrent.
+## Architecture
 
-</td>
-<td width="50%" valign="top">
-
-### 🧩 Books inside giant packages
-Some books only live inside multi-terabyte `.tar` packages. The **piece engine** asks the swarm only
-for the pieces holding your book, checks its md5 and seeds them. One book from a 3 TB package ≈ 256 MB.
-
-</td>
-</tr>
-<tr>
-<td valign="top">
-
-### 📖 A library on your computer
-Shelf or list view with covers, filters, and a reader for EPUB, PDF, CBZ, FB2, TXT, HTML and images.
-It even recognises files without extensions.
-
-</td>
-<td valign="top">
-
-### 🌱 Keep books alive
-**Adopt** suggests books from nearly dead torrents; **Donate space** hands each person a different
-~1 GB block of the rarest torrents (or whole torrents when they fit), so many small disks cover
-everything. **What I keep** lists every piece you hold for the library, with a link that opens the
-[torrent map](https://thelastshelf.org/map/) right on it (you show up as “anonymous” unless you choose otherwise).
-
-</td>
-</tr>
-<tr>
-<td valign="top">
-
-### 💬 A community, no accounts
-Comment on any book and flag bad files (won't open, wrong book, wrong details, malware…).
-Pick a nickname and get a token: **no email, no password.** Forum at
-[thelastshelf.org/community](https://thelastshelf.org/community/).
-
-</td>
-<td valign="top">
-
-### 🔒 Yours, and private
-Your lists and settings are kept on your computer: the catalog gets your rules and lists only to make a plan, and
-does not save them. **Donate space**
-tells the server which torrents Last Shelf handles, never the rest of your qBittorrent. No accounts, no tracking, no ads. Anonymous stats are off
-until you turn them on in Settings; with them on, the torrents of the library that you already shared in qBittorrent by
-yourself count too. They are recognised on your computer, and the rest is never sent. To show titles and covers, the app asks the catalog about your files by hash.
-English, Español and Português; light and dark.
-
-</td>
-</tr>
-</table>
-
-## 🔄 How it works
-
-```mermaid
-flowchart LR
-    A["🔎 Search<br>157M records"] --> B["✅ Choose<br>books or rules"]
-    B --> C["🧮 Check sources<br>which torrents, which files"]
-    C --> D["⬇ Built-in engine or qBittorrent<br>only those files"]
-    C --> E["🧩 Piece engine<br>books inside packages"]
-    D --> F["📖 Read<br>& keep seeding"]
-    E --> F
+```
+  lastshelf (this container)  ──network_mode: container:gluetun──►  gluetun (your VPN)
+   :8765 API  (basic auth, netns-only)                                 │ all catalog + torrent
+   :6891 libtorrent piece engine                                       ▼ traffic over the VPN
+        │ copies each finished *chosen* book once
+        ▼
+   CWA ingest folder  ──►  Calibre-Web-Automated imports it, then deletes it from ingest
+        │
+        ▼ 7 days after download
+   systemd timer  ──►  stop seeding + delete the /downloads copy (library copy stays)
 ```
 
-The catalog lives on the project's servers (with mirrors), so nobody has to download it: the app
-asks it what each book is and which torrent holds it, then downloads it with its built-in
-engine, or with your own qBittorrent if you prefer.
+## Prerequisites
 
-## 🖼️ A look inside
+- A Docker host (built for **Saltbox**, but any host works) with:
+  - a running **gluetun** container (named `gluetun`) — e.g. the Saltbox `sandbox` gluetun;
+  - **Calibre-Web-Automated** (or Calibre auto-add) watching an **ingest folder**;
+  - local disk for torrent data (not a cloud/union mount — it must support seeding).
+- The app image: `git.thelastshelf.org/thelastshelf/lastshelf` (built in public by upstream).
 
-<table>
-  <tr>
-    <td><img src="assets/screenshots/search.jpg" alt="Search"></td>
-    <td><img src="assets/screenshots/book.jpg" alt="Book page"></td>
-  </tr>
-  <tr><td align="center"><b>Search</b></td><td align="center"><b>Book page</b></td></tr>
-  <tr>
-    <td><img src="assets/screenshots/library.jpg" alt="My books"></td>
-    <td><img src="assets/screenshots/download.jpg" alt="Downloading and seeding"></td>
-  </tr>
-  <tr><td align="center"><b>My books</b></td><td align="center"><b>Downloading &amp; seeding</b></td></tr>
-</table>
-
-## 🚀 Getting started
-
-Nothing else to install: the app downloads and shares by itself. Already use
-**[qBittorrent](https://www.qbittorrent.org/) 4.5+**? Turn on its Web UI (Tools → Options → **Web UI**) and the app
-will use it instead; you choose in **Settings**.
-
-| | How | |
-|---|---|---|
-| 🪟 **Windows** | Download `LastShelf.exe` and double-click it. No Python needed. | [Download](https://git.thelastshelf.org/thelastshelf/lastshelf/releases/latest) |
-| 🐍 **Without the .exe** (Windows, Linux, macOS) | Python 3.9 to 3.13, unzip, then `LastShelf.bat` (Windows) or `./lastshelf.sh`. The first run installs `libtorrent` by itself. | [.tar.gz / .zip](https://git.thelastshelf.org/thelastshelf/lastshelf/releases/latest) |
-| 🐳 **Docker · NAS** | `docker compose up -d` brings up The Last Shelf **and** qBittorrent, password-protected. | [See below](#-docker) |
-
-It opens in your browser at http://127.0.0.1:8765. Then:
-
-1. **Search** and mark books with **Want**, or set **Rules**.
-2. **Downloads** → *Check sources* → *Download N books*.
-3. Read and manage everything in **My books**.
-
-On Windows it has no window, only an icon next to the clock: a click opens the page, and right click → **Quit** closes
-it. **Settings → Background** can open it when the computer starts (off by default).
-
-**Updates.** When there is a new version you get a notice. `LastShelf.exe` can update itself: it downloads the new
-one from Releases, compares its SHA-256 and reopens. Your books and settings stay. Turn the notice off in **Settings**.
-Most updates only replace the app inside, not `LastShelf.exe`, so the one you download may be from an earlier release:
-the first time you open it, it gets the newest app.
-
-### 📖 calibre
-
-In **Settings → Folder for calibre**, choose an empty folder. The app leaves there a copy of each finished book you asked
-for, once. In calibre, choose the same folder in *Preferences → Adding books → Automatic adding*, accept its warning, and
-close and open calibre. It deletes what it takes from that folder, but it only takes the copy, and you keep sharing the
-original. Never point calibre at your download folder.
-
-### 🐳 Docker
+## Deploy
 
 ```sh
-cp .env.example .env      # set your passwords
-docker compose up -d      # The Last Shelf + qBittorrent, already wired together
+# 1. Put the deployment somewhere on the host, e.g. /opt/lastshelf
+mkdir -p /opt/lastshelf && cp -r deploy/* deploy/.env.example /opt/lastshelf/
+cd /opt/lastshelf
+
+# 2. Credentials (required — the UI/API is served on 0.0.0.0 inside the VPN netns)
+cp .env.example .env
+python3 -c 'import secrets;print("LASTSHELF_PASSWORD="+secrets.token_urlsafe(24))'   # paste into .env
+
+# 3. Settings the app can't take from env: the Calibre ingest folder
+mkdir -p data && cp config.example.json data/config.json   # edit "calibre_folder" if needed
+
+# 4. Adjust docker-compose.yml: the gluetun container name, and the two host paths
+#    (/downloads torrent data, and your CWA ingest folder). Pin the image by digest if you like.
+docker compose up -d
+
+# 5. Install the CLI wrapper + the auto-prune timer (paths assume /opt/lastshelf)
+sudo install -m 0755 lastshelf /usr/local/bin/lastshelf
+sudo install -m 0644 systemd/lastshelf-prune.service systemd/lastshelf-prune.timer /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now lastshelf-prune.timer
 ```
 
-Open `http://YOUR-SERVER:8765`; it asks for the user and password from `.env`. The image is built in
-public: `docker pull git.thelastshelf.org/thelastshelf/lastshelf:latest`.
+The container runs as uid **1000** — make sure `data/`, the torrent-data dir and the ingest
+folder are writable by uid 1000.
 
-## 🔏 Built in public: check your download
+> **Why no published port?** A container in gluetun's netns can't publish ports (that's
+> gluetun's job). The CLI reaches the API via `docker exec`, so none is needed. To expose the
+> web UI on `:8765`, add the port to the **gluetun** container itself.
 
-Every file in [Releases](https://git.thelastshelf.org/thelastshelf/lastshelf/releases) is built by this repository's
-[public workflow](.forgejo/workflows/build.yml) from the tagged source, never on someone's computer.
-Each release lists the SHA-256 of its files and links to its build log. On Windows:
+## CLI usage
 
-```bat
-certutil -hashfile LastShelf.exe SHA256
+```sh
+lastshelf get "Dune Frank Herbert"     # auto-pick the best fetchable copy + download
+lastshelf get "Dune" --pdf             # prefer a format (--epub/--pdf/--fmt EXT)
+lastshelf get <md5>                    # download one exact md5
+lastshelf pick "Dune"                  # show what get would pick (no download)
+lastshelf search "Dune" [--limit N]    # raw catalog results ([pkg] = container-only)
+lastshelf library                      # downloaded / in-progress books
+lastshelf status                       # current task + ingest count + library
+lastshelf wanted | want <md5> | unwant <md5> | download
+lastshelf prune [--days N] [--dry-run] [<btih>]   # stop seeding + delete old downloads
+lastshelf config | logs [-f|N] | restart | shell
+lastshelf raw GET|POST /api/... [json]  # escape hatch to any endpoint
 ```
 
-The app needs no admin rights, installs no services, only talks to the catalog, this repository (to see if
-there is a new version), the torrent network and your qBittorrent if you use it. To remove it, delete its folder and
-`%LOCALAPPDATA%\TheLastShelf`, where the .exe unpacks its files.
+### The everyday workflow
 
-**What is inside the .exe?** A [small launcher](windows/launcher.c) and an ordinary zip with Python, libtorrent and this
-repository's files as they are. You can open it with 7-Zip and compare. The same source always gives the same .exe.
+```
+lastshelf get "some book"
+   → searches the catalog over the VPN
+   → auto-picks the best fetchable copy (skips [pkg], needs seeders, prefers epub)
+   → the piece engine downloads just that book's pieces over the VPN and md5-verifies it
+   → the book is copied into the CWA ingest folder
+   → CWA imports it into your Calibre library (new book = "1 added"; already-have = "duplicate")
+   → 7 days later the download is auto-pruned (stops seeding, frees disk; library copy stays)
+```
 
-**Does your antivirus complain?** The .exe isn't signed, and some antivirus distrust any new unsigned program. Check its
-SHA-256, or run it from source: it is the same program.
+## Auto-prune (seed 7 days, then delete)
 
-## 🗂️ The catalog
+Age is measured from the newest file in each torrent's `/downloads` folder. After the cutoff
+the engine stops seeding (and drops piece data) and the download folder is deleted. Books are
+already in Calibre, so only the seeding copy is removed. "Donate space" torrents are never touched.
 
-Served by the project from several mirrors. In **Settings → Catalog server** you can list several
-addresses separated by spaces: if one doesn't answer, the next one is used.
+```sh
+lastshelf prune --dry-run                 # preview what the 7-day rule would remove
+systemctl list-timers lastshelf-prune.timer
+sudo journalctl -u lastshelf-prune.service
+```
 
-**Known limits:** the catalog comes from the last public metadata dump (2026-02-08), so later files
-appear without a record; positions for the 33 scihub packages from 2026 are still missing; the piece
-engine seeds while The Last Shelf is open.
+Change the window by editing `--days 7` in `systemd/lastshelf-prune.service`, then
+`sudo systemctl daemon-reload`.
 
-> **Independent project.** The Last Shelf is not part of Anna's Archive, Library Genesis, Z-Library,
-> Sci-Hub or any other library, and does not speak for them. It hosts no books: it only uses the
-> metadata and torrent lists those libraries made public. Everyone downloads and shares over
-> BitTorrent at their own responsibility. When seeding, your IP is visible to the swarm, as with
-> any torrent.
+## Configuration reference
 
-## 🤝 Contributing
+**`.env`** — `LASTSHELF_USER`, `LASTSHELF_PASSWORD` (required); optional `LASTSHELF_SERVER`,
+`LASTSHELF_SERVER_KEY`.
 
-Translations, testing, code and docs are all welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md), ask in
-the [community](https://thelastshelf.org/community/) or open an issue.
+**compose `environment:`** — `LASTSHELF_HOST=0.0.0.0`, `LASTSHELF_FOLDER=/downloads`,
+`LASTSHELF_PIECES_FOLDER=/downloads/pieces`, `LASTSHELF_PIECES_PORT=6891`,
+`LASTSHELF_DOWNLOAD_METHOD=engine`.
 
-## 💜 Support the project
+**`data/config.json`** — settings not available as env vars, notably `calibre_folder` (the
+ingest path inside the container). Keys are English (`download_method`, `calibre_folder`,
+`readable_names`, `pieces`).
 
-Free forever: no paywalls, no accounts, no paid speed. The most valuable donation is **keeping the
-app open and seeding**. To help pay for servers and disks, the donation addresses are on
-[thelastshelf.org](https://thelastshelf.org/#support) and behind the 💜 link in the app.
+## Caveats
 
-## 📬 Contact
+- **Seeding reach** depends on gluetun **port-forwarding**. With it off, downloads work
+  (outbound to seeders) but there are no inbound connections, so your seeding reach is reduced.
+  Enable it on gluetun and set `pieces_port` to the forwarded port to seed fully.
+- **"Extras"**: a torrent piece (~MBs) can span several small files, so fetching one book
+  sometimes completes neighbours for free. They appear in `library` tagged `(extra)` and are
+  **not** copied to Calibre — only the books you chose are.
+- **Container-only (`[pkg]`) items**: some records (often scihub/zlib) live only inside huge
+  packages whose internal position isn't in the catalog; these can't be isolated and are
+  skipped by auto-pick. Prefer non-`[pkg]` copies.
+- **Legal / privacy**: this seeds from public torrents; your IP is visible to the swarm — which
+  is why it runs behind a VPN. Use at your own responsibility.
 
-Questions, press or security reports: **thelastshelf@qrypty.com**
+## Upstream & license
 
-## 📜 License
+Licensed **AGPL-3.0-or-later** (see [`LICENSE`](LICENSE)) — the same license as upstream.
+Because AGPL is copyleft, any changes you deploy publicly must be shared under the same license.
 
-[AGPL-3.0-or-later](LICENSE): use, study, change and share it, as long as you share your changes
-under the same license.
+Sync with upstream:
 
-## 📚 Thanks
+```sh
+git remote add upstream https://git.thelastshelf.org/thelastshelf/lastshelf
+git fetch upstream && git merge upstream/main
+```
 
-To **Anna's Archive**, **Library Genesis**, **Z-Library**, **Sci-Hub** and everyone who seeds.
-Their work and the data they made public make The Last Shelf possible. We don't speak for them.
+## Credits
+
+- **The Last Shelf** and all application code: the upstream project at
+  <https://thelastshelf.org> / <https://git.thelastshelf.org/thelastshelf/lastshelf>, and
+  everyone who seeds. This fork does not speak for them.
+- Deployment layer (`deploy/`, this README): maintained in this fork.
